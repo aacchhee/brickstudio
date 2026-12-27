@@ -12,7 +12,11 @@ function createEditor(blocks, groups) {
   // replace the dropdown and removing the variable brings the menu back.
   const sensorPorts = ['1','2','3','4'];
   const portSockets = new Map();
-  function portMenu(block) {
+  function upgradeShadows(block) {
+    if (block.type === 'ev_note') {
+      const note = block.inputs?.A0?.shadow;
+      if (note?.type === 'lit_number') note.type = 'lit_note';
+    }
     const name = portSockets.get(block.type);
     const shadow = name && block.inputs?.[name]?.shadow;
     if (shadow?.type !== 'lit_number') return;
@@ -30,6 +34,32 @@ function createEditor(blocks, groups) {
       }
     });
   }
+  if (!B.registry.hasItem(B.registry.Type.FIELD,'field_note_pitch')) {
+    const pitches = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+    const accidentals = {'#':1, '♯':1, b:-1, '♭':-1};
+    B.fieldRegistry.register('field_note_pitch',class extends B.FieldNumber {
+      getEditorText_(midi) {
+        if (!Number.isInteger(midi) || midi < 0 || midi > 127) return super.getEditorText_(midi);
+        return pitches[midi%12]+(Math.floor(midi/12)-1);
+      }
+      getText_() {
+        return super.getText_() ?? this.getEditorText_(this.getValue());
+      }
+      getValueFromEditorText_(text) {
+        const value = text.trim().replaceAll('−','-').replaceAll(',','.');
+        const note = /^([a-g])([#♯b♭]?)(-?\d+)$/i.exec(value);
+        if (!note) {
+          const midi = Number(value);
+          // NaN reaches Blockly's invalid-edit styling instead of cancelling validation.
+          return Number.isFinite(midi) && /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(value) ? midi : NaN;
+        }
+        const [,letter,accidental,octave] = note;
+        const midi = (Number(octave)+1)*12+pitches.indexOf(letter.toUpperCase())+
+          (accidentals[accidental.toLowerCase()] || 0);
+        return Number.isSafeInteger(midi) ? midi : NaN;
+      }
+    });
+  }
   const literal = {
     number: {type:'field_lesson_number', value:1},
     string: {type:'field_input', text:'Hello'},
@@ -41,6 +71,8 @@ function createEditor(blocks, groups) {
   }));
   definitions.push({type:'lit_port', message0:'%1', output:null, colour:groups.Sensors,
     args0:[{type:'field_dropdown', name:'VALUE', options:sensorPorts.map(port => [port,port])}]});
+  definitions.push({type:'lit_note', message0:'%1', output:null, colour:groups.Sound, tooltip:t('noteTip'),
+    args0:[{type:'field_note_pitch', name:'VALUE', value:60}]});
   const categories = Object.entries(groups).map(([name, colour]) => ({
     kind:'category', name, colour, contents:[]
   }));
@@ -66,6 +98,7 @@ function createEditor(blocks, groups) {
     if (['angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
     if (['steer','start_steer','drive','start_drive'].includes(op)) def.tooltip = t('steeringTip');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
+    if (op === 'note') def.tooltip = t('noteTip');
     if (op === 'motor_to') {
       // The Python method has three inputs. Its target is always in degrees.
       def.args0.push(
@@ -164,7 +197,7 @@ function createEditor(blocks, groups) {
     else if (b.body?.length) inputs.BODY = stack(b.body);
     if (b.otherwise?.length) inputs.OTHER = stack(b.otherwise);
     const result = {type:'ev_'+b.op, fields, inputs};
-    portMenu(result);
+    upgradeShadows(result);
     if (next) result.next = {block:next};
     return result;
   }
@@ -177,7 +210,7 @@ function createEditor(blocks, groups) {
     if (!b) throw Error(t('socket'));
     if (b.type.startsWith('lit_')) {
       const v = b.getFieldValue('VALUE');
-      if (b.type === 'lit_number' || b.type === 'lit_port') return Number(v);
+      if (['lit_number','lit_port','lit_note'].includes(b.type)) return Number(v);
       return b.type === 'lit_boolean' ? v === 'true' : v;
     }
     const op = b.type.slice(3), {kind,args} = blocks[op];
@@ -207,7 +240,7 @@ function createEditor(blocks, groups) {
       throw Error(t('blockComment'));
   }
   const restore = data => {
-    B.serialization.workspaces.load(upgradeWorkspace(data,portMenu),workspace);
+    B.serialization.workspaces.load(upgradeWorkspace(data,upgradeShadows),workspace);
     workspace.clearUndo();
     home();
   };

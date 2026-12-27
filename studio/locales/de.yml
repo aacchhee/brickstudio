@@ -660,6 +660,7 @@ ui:
   steeringTip: "Der Lenkwert hat keine Einheit und reicht von −100 bis +100. Bei Vorwärtsfahrt bedeutet 0 geradeaus, Minus links und Plus rechts. Bei ±50 steht ein Rad still. Bei ±100 dreht sich der Roboter auf der Stelle."
   brakeTip: "Wähle, wie die Motoren anhalten. Halten und Bremsen wirken beim Standard-EV3 gleich."
   motorTargetTip: "Wähle „auf“ für eine Zielposition ab dem Nullpunkt oder „um“ für eine Drehung ab der aktuellen Position. Steht der Zähler auf 90°, endet „auf 180°“ bei 180° und „um 180°“ bei 270°. Eine Umdrehung entspricht 360°."
+  noteTip: "Gib einen Notennamen mit Oktave ein, zum Beispiel C4. Verwende # oder ♯ für ein Kreuz und b oder ♭ für ein Be. MIDI-Nummern gehen auch. Der EV3 spielt C4 bis D♯9 (60–123)."
   gyroTip: "Wenn sich der Winkel ändert, obwohl der Roboter stillsteht, ziehe den Gyrosensor ab und stecke ihn wieder ein. Bewege den Roboter dabei nicht."
   loadingPython: "Python wird geladen …"
   loadingTools: "Roboter-Werkzeuge werden geladen …"

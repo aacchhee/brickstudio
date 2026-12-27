@@ -102,7 +102,7 @@ The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://
 | Motors | 12 | Timed or measured movement, turning to an angle, ports, direction, speed, power, stop settings, encoder reset and readings |
 | Movement | 11 | Wheel selection, steering and tank moves, start, stop, speed and braking |
 | Display | 8 | Temporary and persistent images, line or coordinate text, lines, dots, clear and status light |
-| Sound | 7 | Four local effect presets, timed and continuous tones, note number, stop and volume |
+| Sound | 7 | Four local effect presets, timed and continuous tones, note names, stop and volume |
 | Events | 11 | Start, sensor and timer edges, conditions, receiving, sending and waiting for messages |
 | Control | 9 | Wait, repeats, forever, until, branches and stopping stacks |
 | Sensors | 28 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote and beacon, touch, distance, gyro, buttons and timer |
@@ -136,6 +136,8 @@ These do not run on the EV3 and are explained in the Problems bar: `class`, dict
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
+
+In **play note**, enter a note name with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. The block also accepts the corresponding MIDI number. Python and variables use MIDI numbers, so `C4` is `60` and `G♯5` is `80`. The EV3 plays notes from C4 to D♯9 (60–123).
 
 In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
 

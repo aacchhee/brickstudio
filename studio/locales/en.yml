@@ -684,6 +684,7 @@ ui:
   steeringTip: "Steering has no units. It ranges from −100 to +100. At positive speed, 0 goes straight, negative steers left and positive steers right. At ±50 one wheel stops. At ±100 the robot spins in place."
   brakeTip: "Choose how the motors stop. Hold and brake have the same effect on a standard EV3."
   motorTargetTip: "Choose ‘to’ for a target measured from the counter’s zero, or ‘by’ to move from the current angle. Starting at 90°, ‘to 180°’ ends at 180° and ‘by 180°’ ends at 270°. One full turn is 360°."
+  noteTip: "Type a note name with its octave, such as C4. Use # or ♯ for a sharp and b or ♭ for a flat. MIDI numbers work too. The EV3 plays C4 through D♯9 (60–123)."
   gyroTip: "If the angle changes while the robot stands still, unplug the gyro sensor and plug it in again. Do not move the robot meanwhile."
   loadingPython: "Loading Python…"
   loadingTools: "Loading the robot tools…"

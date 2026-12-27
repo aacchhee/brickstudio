@@ -660,6 +660,7 @@ ui:
   steeringTip: "Sving er et tall uten enhet fra −100 til +100. 0 er rett fram. Ved kjøring framover gir minus venstresving og pluss høyresving. Ved ±50 står det ene hjulet stille. Ved ±100 snur roboten på stedet."
   brakeTip: "Velg hva motorene skal gjøre ved neste stopp. På en vanlig EV3 virker «holde igjen» og «bremse» likt."
   motorTargetTip: "Velg «til» for et mål målt fra nullpunktet, eller «med» for å dreie videre fra gjeldende vinkel. Viser telleren 90°, ender «til 180°» på 180° og «med 180°» på 270°. Én omdreining (omdr.) er 360°."
+  noteTip: "Skriv en tone med oktav, for eksempel C4. Bruk # eller ♯ for kryss og b eller ♭ for b-tegn. MIDI-numre virker også. EV3 spiller fra C4 til D♯9 (60–123)."
   gyroTip: "Hvis vinkelen endrer seg mens roboten står stille, trekker du ut gyrosensoren og setter den inn igjen. Ikke rør roboten imens."
   loadingPython: "Laster Python …"
   loadingTools: "Laster robotverktøyene …"
