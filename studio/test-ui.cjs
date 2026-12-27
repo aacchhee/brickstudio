@@ -371,6 +371,7 @@ let browser, page, file;
     editor.load(program);
     const saved=editor.snapshot();
     delete saved.blocks.blocks[0].next.block.fields.UNIT;
+    delete saved.blocks.blocks[0].next.block.fields.MODE;
     editor.restore(saved);
     const motor=editor.workspace.getBlocksByType('ev_motor_to')[0];
     motor.getField('UNIT').getSvgRoot().setAttribute('data-test','motor-unit');
@@ -450,6 +451,40 @@ let browser, page, file;
     mask:8,
     fallback:{op:'multiply',args:[1,360]}
   });
+
+  // From +30°, a move to −80° travels −110°. A move by −80° finishes at −50°.
+  const fromThirty=[{op:'start',args:[],body:[
+    {op:'motor_to',args:['D',30,15]}, {op:'motor_to',args:['D',-80,15]}
+  ]}];
+  const checkMove=()=>page.evaluate(async ()=>{
+    const program=editor.read(), motor=editor.workspace.getTopBlocks()[0].getNextBlock().getNextBlock();
+    const simulation=await send('simulate',{program}), compiled=await send('compile',{program});
+    return [motor.getFieldValue('MODE'),motor.getFieldValue('UNIT'),simulation.angles.D,compiled.mask];
+  });
+  await page.evaluate(program=>{
+    editor.load(program);
+    const motor=editor.workspace.getTopBlocks()[0].getNextBlock().getNextBlock();
+    motor.getField('MODE').getSvgRoot().setAttribute('data-test','motor-mode');
+  },fromThirty);
+  assert.deepEqual(await checkMove(),['absolute','degrees',-80,8]);
+  await page.locator('[data-test=motor-mode]').click();
+  assert.equal(await dropdown.count(),2);
+  await dropdown.nth(1).click();
+  assert.deepEqual(await checkMove(),['relative','degrees',-50,8]);
+  await click('python');
+  assert.match(await asPython(),/robot\.degrees\(['"]D['"]\)\s*\+\s*-80/);
+  await require('./type-python.cjs')(page,
+    "robot.motor_to('D', 30, 15)\nrobot.motor_to('D', robot.degrees('D') + -0.25 * 360, 15)");
+  await click('blocks');
+  for (const lang of ['en','ru','de','nb']) {
+    await language(lang);
+    assert.deepEqual(await checkMove(),['relative','rotations',-60,8]);
+  }
+  const differentCounter={op:'plus',args:[{op:'degrees',args:['A']},30]};
+  fromThirty[0].body[1].args[1]=differentCounter;
+  await page.evaluate(program=>editor.load(program),fromThirty);
+  assert.deepEqual(await checkMove(),['absolute','degrees',30,8]);
+  assert.deepEqual(await page.evaluate(()=>editor.read()),fromThirty);
 
   // A decimal comma or point means the same duration, regardless of UI language.
   const timed = [{op:'start',args:[],body:[{op:'motor_at',args:['D',1,'seconds',15]}]}];

@@ -139,7 +139,11 @@ Choose a sensor port from **1–4**. You can also drag a variable into the port 
 
 In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
 
-**One full turn is 360°.** Choose degrees or turns before entering the target. Switching the unit keeps the number. You can enter fractions, negative numbers or variables. **Run to** measures the target from zero or from the last counter reset. Starting at 90°, running **to** one turn moves another 270°. Running **for** one turn moves another 360°. The EV3 program rounds the converted target to the nearest whole degree. The simulator uses the fractional target during motion. In Python, `robot.motor_to('D', turns * 360, 15)` uses a variable named `turns` and a speed of 15%. This expression opens in blocks with the turns unit, while `robot.motor_to('D', 360, 15)` opens in degrees.
+**Run to** uses an angle measured from the counter’s zero. **Run by** adds an amount to the current angle. Starting at 90°, running **to** 180° ends at 180° and running **by** 180° ends at 270°.
+
+**One full turn is 360°.** Choose degrees or turns before entering the amount. You can enter fractions, negative numbers or variables. Switching the unit or reference point keeps the number in the block. The EV3 program rounds the resulting target to the nearest whole degree. The simulator uses the fractional target during motion.
+
+In Python, `robot.motor_to('D', 360, 15)` runs motor D to 360° at 15% speed. `robot.motor_to('D', robot.degrees('D') + turns * 360, 15)` runs it by the number of turns stored in `turns`. When opened in blocks, an expression that adds an amount to the same motor’s counter selects **by**. Multiplying that amount by 360 selects turns.
 
 **Steering** is a number without units. At positive speed, 0 drives straight, negative values turn left and positive values turn right. At −50 or +50 the inside wheel stops. At −100 or +100 the wheels turn in opposite directions and the robot spins in place. Speed is a separate percentage.
 
@@ -206,7 +210,7 @@ If the gyro angle changes while the robot stands still, unplug the gyro sensor a
 
 ## Building and reviewing
 
-The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
+The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown and `%5` is the reference-point dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
 
 Edit model instructions using the [step plan standard](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md) in ev3-models. Regenerate and check the reader before staging it.
 

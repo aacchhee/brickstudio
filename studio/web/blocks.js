@@ -68,8 +68,10 @@ function createEditor(blocks, groups) {
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (op === 'motor_to') {
       // The Python method has three inputs. Its target is always in degrees.
-      def.args0.push({type:'field_dropdown', name:'UNIT',
-        options:[['°','degrees'],[choice('rotations'),'rotations']]});
+      def.args0.push(
+        {type:'field_dropdown', name:'UNIT', options:[['°','degrees'],[choice('rotations'),'rotations']]},
+        {type:'field_dropdown', name:'MODE', options:['absolute','relative'].map(v => [choice(v),v])}
+      );
       def.tooltip = t('motorTargetTip');
     }
     definitions.push(def);
@@ -129,18 +131,27 @@ function createEditor(blocks, groups) {
       if (next) result.next = {block:next};
       return result;
     }
-    // Recognise the exact conversion emitted by decode, including variables.
-    // A plain degree target, including 360, must reopen as degrees.
-    const target = b.args[1];
-    const turns = b.op === 'motor_to' && target?.op === 'multiply' && target.args[1] === 360;
-    if (turns) fields.UNIT = 'rotations';
+    let target = b.args[1];
+    if (b.op === 'motor_to') {
+      // Recognise the relative move only when the counter is for this motor.
+      const origin = target?.op === 'plus' ? target.args[0] : null;
+      if (origin?.op === 'degrees' && origin.args[0] === b.args[0]) {
+        fields.MODE = 'relative';
+        target = target.args[1];
+      }
+      // A plain angle, including 360, is already in degrees.
+      if (target?.op === 'multiply' && target.args[1] === 360) {
+        fields.UNIT = 'rotations';
+        target = target.args[0];
+      }
+    }
     const defaults = Object.values(blocks[b.op].args);
     b.args.forEach((v,i) => {
       const name = 'A'+i;
       let d = defaults[i];
-      if (turns && i === 1) {
-        v = target.args[0];
-        d = 1;
+      if (b.op === 'motor_to' && i === 1) {
+        v = target;
+        if (fields.UNIT === 'rotations') d = 1;
       }
       if (Array.isArray(d) || isName(d)) fields[name] = v;
       else {
@@ -176,8 +187,12 @@ function createEditor(blocks, groups) {
       const name = 'A'+i;
       return Array.isArray(x) || isName(x) ? b.getFieldValue(name) : decode(b.getInputTargetBlock(name));
     })};
-    if (op === 'motor_to' && b.getFieldValue('UNIT') === 'rotations')
-      result.args[1] = {op:'multiply', args:[result.args[1],360]};
+    if (op === 'motor_to') {
+      const [port,amount] = result.args;
+      const angle = b.getFieldValue('UNIT') === 'rotations' ? {op:'multiply', args:[amount,360]} : amount;
+      result.args[1] = b.getFieldValue('MODE') === 'relative' ?
+        {op:'plus', args:[{op:'degrees',args:[port]},angle]} : angle;
+    }
     if (kind === 'hat') result.body = sequence(b.getNextBlock());
     if (['loop','branch'].includes(kind)) result.body = sequence(b.getInputTargetBlock('BODY'));
     if (kind === 'branch') result.otherwise = sequence(b.getInputTargetBlock('OTHER'));

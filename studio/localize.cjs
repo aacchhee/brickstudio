@@ -8,7 +8,7 @@ const python = ['../.venv/Scripts/python.exe','../.venv/bin/python'].find(s => f
   || (process.platform === 'win32' ? 'python' : 'python3');
 const command = "import json,sys; sys.path.insert(0,'..'); from studio.catalog import BLOCKS, GROUPS; print(json.dumps([BLOCKS,GROUPS]))";
 const [blocks,groups] = JSON.parse(execFileSync(python,['-I','-c',command], {encoding:'utf8'}));
-const choices = new Set(['true','false']);
+const choices = new Set(['true','false','absolute','relative']);
 for (const spec of Object.values(blocks)) {
   for (const d of Object.values(spec.args)) if (Array.isArray(d)) d.forEach(x => choices.add(x));
 }
@@ -16,8 +16,8 @@ const names = {en:'English', nb:'Norsk bokmål', ru:'Русский', de:'Deutsc
 const packs = {}, messages = {};
 const keys = obj => Object.keys(obj).sort();
 const placeholders = text => (text.match(/%\d+|\{\w+\}/g) || []).sort();
-// The motor target block has a unit dropdown in addition to its Python arguments.
-const editorFields = {motor_to:1};
+// The motor target block also has unit and reference-point dropdowns.
+const editorFields = {motor_to:2};
 function validate(pack, id, base) {
   const schema = {groups, blocks, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
   assert.deepEqual(keys(pack),keys(schema),id);
