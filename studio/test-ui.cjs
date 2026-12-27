@@ -68,7 +68,8 @@ let browser, page, file;
   await page.waitForFunction(()=>!playing);
   assert.match(await page.getAttribute('#screen','aria-label'),/523 Hz.*784 Hz/);
   assert.match(await page.textContent('#cue'),/523 Hz.*784 Hz/);
-  assert.equal(await page.locator('[data-robot]:disabled').count(),2);
+  assert.deepEqual(await page.locator('[data-robot]:disabled').evaluateAll(buttons=>buttons.map(b=>b.id).sort()),
+    ['direct','stopRecording','stopRobot','upload']);
   await page.click('#play');
   assert.ok(await page.isVisible('#pair'));
   await page.click('#pair [value=cancel]');
