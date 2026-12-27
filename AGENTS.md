@@ -4,10 +4,26 @@ Prioritise a clear classroom workflow, reliable core models and offline operatio
 
 - Build with the pinned library and model sources. Never edit staged copies. Follow the model repository's AGENTS.md for admission and release decisions.
 - Keep the main catalogue for complete guides with working APIs and the existing red API entries awaiting steps. Exclude proprietary robots and drafts from cards, filters and search. One footer link leads to source links and a distinct work-in-progress list. Reports must reference main/robots/<id>, never a temporary branch.
+- Follow the [guide rules](https://github.com/aacchhee/ev3-models/blob/main/BUILDING-GUIDE-RULES.md) for each version. Show and open the best version matching all filters, green before yellow before red. Show each option’s own symbol, colour and translated label in Versions. Keep explicit choices and deep links, wiring and reports tied to that version. Test a mixed family in all four languages.
 - Ask about actual wiring at the start of model setup. Use named physical assignments passed as parameters. Detect duplicates. Keep physical connections separate from simulated values. Show last-read types in the virtual brick panel. Never deduce left and right from identical motors or silently edit student code.
 - Read ports without driving motors. Check actual hardware afresh before Run, including cached programs. On a mismatch stop before transfer, name the port and offer reconnecting or editing the code. Retain on-brick checks and keep simulation available offline.
 - Do not alter the live site or old repositories during migration. Keep private reports, development conversations and restricted material out of public files and history. Use Andrey Chesnokov <aacchhee@gmail.com> without co-author trailers.
 
+## Editor and releases
+
+Keep the primary controls in one row, with zoom, connection and battery status and mint-green Run on robot first. Explain block errors in terms of blocks. Hide generated wrapper lines. Use ordinary Python conditions, loops and sensor values in student examples. Keep simulation available and report unsupported commands clearly. Preserve the current conversion warning until the approved editor transition.
+
+Check the built reader against the intended model revision, on phone and desktop, including chapter overflow and direct version links. Preview visible redesigns before deployment. Leave app releases to the owner. Do not ship the EV3 firmware source.
+
 ## Licences
 
 Use AGPL-3.0-or-later for original app code. Keep the deployed source link pinned to the served revision. Retain GPL-3.0-or-later notices for the library and driver. Our original robot drawings use CC BY-SA 4.0. Keep source-specific licences on adaptations.
+
+## Shutdown and resumption
+
+On **shutdown soon** or **shutdown now**, immediately save and push work from every assigned cloud workspace and worktree to the project’s private GitHub repository. Include unfinished changes, new source files and a short recovery brief. Start the backup before waiting for any process. Never put private checkpoints in public history. Verify the remote commit. Do not start new work under either command.
+
+- **Shutdown soon** allows running tasks, including long ones, about 20 minutes in total to finish. Save results as they arrive. Stop anything still running in time to save the final state.
+- **Shutdown now** interrupts running work immediately. Do not wait for reviews, renders or tests. Preserve partial results and mark interrupted checks as unfinished.
+
+For both commands, update the brief and push again for any changes since the first snapshot. Include the base revision, last completed step, open issues, evidence, interrupted work and exact next action. Report any unsynced files. On resumption read the latest private brief first and restore in an isolated checkout before continuing.

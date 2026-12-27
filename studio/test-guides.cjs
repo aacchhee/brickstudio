@@ -6,14 +6,53 @@ const stepDrawings=id=>tracked.filter(name=>name.startsWith(id+'-step-')).length
 // The list shows one row of each kind, so tests open a robot with an event instead of a visible click.
 // Colours come with words, and a report leaves nothing to type.
 async function checkReports(book) {
-  const words={green:/^Follows/,yellow:/^Our own work/,red:/^Not certain/};
+  // Simulate three results for one family without changing the published evidence.
+  const original=await book.evaluate(()=>{
+    const saved={...status};
+    Object.assign(status,{discovery:'review-pending','discovery-range':'checked','discovery-dual':'built'});
+    drawCards();
+    return saved;
+  });
+  const discovery=book.locator('#cards [data-id=discovery]');
+  assert.equal(await discovery.locator('.mark').getAttribute('data-colour'),'green');
+  await discovery.dispatchEvent('click');
+  assert.equal(await book.locator('#mark').textContent(),'Built with real bricks');
+  await book.locator('#variantsTab').click();
+  const choices=book.locator('#versions .mark');
+  assert.deepEqual(await choices.evaluateAll(all=>all.map(m=>m.dataset.colour)),['red','yellow','green']);
+  assert.equal(await book.locator('#versions [aria-pressed=true]').getAttribute('data-version'),'discovery-dual');
+  for (const lang of ['nb','ru','de','en']) {
+    await book.locator('#lang').selectOption(lang);
+    assert.equal(new Set(await choices.allTextContents()).size,3);
+    assert.ok(await choices.evaluateAll(all=>all.every(m=>m.textContent.trim() && m.title)));
+    assert.ok(await book.evaluate(()=>document.body.scrollWidth<=innerWidth+1));
+  }
+  await book.locator('[data-version=discovery-range]').click();
+  assert.equal(await book.locator('#mark').getAttribute('data-colour'),'yellow');
+  await book.locator('#problem').click();
+  const report=new URL(await book.locator('#reportOpen').getAttribute('href'));
+  assert.match(report.searchParams.get('body'),/discovery-range · discovery · [a-f0-9]{7} · yellow/);
+  await book.locator('#closeReport').click();
+  await book.locator('#list').click();
+  const words={green:/^(Follows the official manual|Built with real bricks)/,
+    yellow:/^Our steps, checked but unbuilt/,red:/^Incomplete or unverified/};
   for (const [colour,text] of Object.entries(words)) {
     await book.locator('#colour').selectOption(colour);
     const marks=await book.locator('#cards .mark').evaluateAll(all=>all.map(mark=>mark.getAttribute('aria-label')));
     assert.ok(marks.length && marks.every(mark=>text.test(mark)),colour);
+    assert.equal(await discovery.locator('.mark').getAttribute('data-colour'),colour);
+    await discovery.dispatchEvent('click');
+    assert.equal(await book.locator('#mark').getAttribute('data-colour'),colour);
+    await book.locator('#list').click();
     assert.equal(await book.locator('#cards .grid>button').count(),marks.length);
   }
   await book.locator('#colour').selectOption('');
+  await book.locator('#kit').selectOption('core');
+  assert.equal(await discovery.locator('.mark').getAttribute('data-colour'),'red');
+  await book.locator('#colour').selectOption('green');
+  assert.equal(await discovery.count(),0);
+  await book.locator('#clear').click();
+  await book.evaluate(saved=>{Object.assign(status,saved); drawCards();},original);
   assert.deepEqual(await book.locator('#kit option').evaluateAll(all=>all.map(option=>option.value)),['','core','home','two','more']);
   for (const [set,shown,hidden] of [['core','cor3','rac3r'],['home','rac3r','cor3'],['two','porter','cor3'],['more','seesaw','cor3']]) {
     await book.locator('#kit').selectOption(set);
@@ -22,7 +61,7 @@ async function checkReports(book) {
   }
   await book.locator('#kit').selectOption('');
   await book.locator('[data-id=homi3]').dispatchEvent('click');
-  assert.equal(await book.locator('#mark').textContent(),"Follows the author's guide");
+  assert.equal(await book.locator('#mark').textContent(),"Follows the official manual");
   assert.equal(await book.locator('#problem').isVisible(),false);
   // The first step names the set to have ready. Later steps leave the room to the drawing.
   assert.equal(await book.locator('#variantsTab').isVisible(),false);
