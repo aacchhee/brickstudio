@@ -16,6 +16,8 @@ const names = {en:'English', nb:'Norsk bokmål', ru:'Русский', de:'Deutsc
 const packs = {}, messages = {};
 const keys = obj => Object.keys(obj).sort();
 const placeholders = text => (text.match(/%\d+|\{\w+\}/g) || []).sort();
+// The motor target block has a unit dropdown in addition to its Python arguments.
+const editorFields = {motor_to:1};
 function validate(pack, id, base) {
   const schema = {groups, blocks, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
   assert.deepEqual(keys(pack),keys(schema),id);
@@ -24,7 +26,8 @@ function validate(pack, id, base) {
     for (const [key,text] of Object.entries(pack[group])) {
       const path = id+'/'+group+'/'+key;
       assert.ok(typeof text === 'string' && text.trim(),path);
-      const required = group === 'blocks' ? keys(blocks[key].args).map((_,i) => '%'+(i+1)) :
+      const required = group === 'blocks' ?
+        Array.from({length:keys(blocks[key].args).length+(editorFields[key] || 0)},(_,i) => '%'+(i+1)) :
         placeholders(base[group][key]);
       assert.deepEqual(placeholders(text),required,path);
     }

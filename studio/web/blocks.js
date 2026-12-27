@@ -8,6 +8,20 @@ function createEditor(blocks, groups) {
     if (isName(x)) return {type:'field_input', name, text:x.slice(1)};
     return {type:'input_value', name};
   };
+  // A sensor port stays numeric in Python. Use a shadow so a variable can
+  // replace the dropdown and removing the variable brings the menu back.
+  const sensorPorts = ['1','2','3','4'];
+  const portSockets = new Map();
+  function portMenu(block) {
+    const name = portSockets.get(block.type);
+    const shadow = name && block.inputs?.[name]?.shadow;
+    if (shadow?.type !== 'lit_number') return;
+    const value = String(shadow.fields?.VALUE);
+    // Preserve invalid values in saved files for the usual validation message.
+    if (!sensorPorts.includes(value)) return;
+    shadow.type = 'lit_port';
+    shadow.fields.VALUE = value;
+  }
   const literal = {
     number: {type:'field_number', value:1},
     string: {type:'field_input', text:'Hello'},
@@ -17,12 +31,15 @@ function createEditor(blocks, groups) {
     type:'lit_'+type, message0:'%1', args0:[{...spec, name:'VALUE'}],
     output:type === 'boolean' ? 'Boolean' : null, colour:'#445071'
   }));
+  definitions.push({type:'lit_port', message0:'%1', output:null, colour:groups.Sensors,
+    args0:[{type:'field_dropdown', name:'VALUE', options:sensorPorts.map(port => [port,port])}]});
   const categories = Object.entries(groups).map(([name, colour]) => ({
     kind:'category', name, colour, contents:[]
   }));
   for (const [op, spec] of Object.entries(blocks)) {
     const {group, args, kind} = spec, label = pack().blocks[op];
     if (OWN.includes(op)) continue;
+    if (typeof args.port === 'number') portSockets.set('ev_'+op,'A'+Object.keys(args).indexOf('port'));
     const def = {type:'ev_'+op, message0:label.replace(/%(?!\d)/g,'%%'),
       args0:Object.values(args).map((d,i) => field(d,'A'+i)), inputsInline:true, colour:groups[group]};
     if (['bool','value'].includes(kind)) def.output = kind === 'bool' ? 'Boolean' : null;
@@ -39,6 +56,14 @@ function createEditor(blocks, groups) {
       }
     }
     if (['angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
+    if (['steer','start_steer','drive','start_drive'].includes(op)) def.tooltip = t('steeringTip');
+    if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
+    if (op === 'motor_to') {
+      // The Python method has three inputs. Its target is always in degrees.
+      def.args0.push({type:'field_dropdown', name:'UNIT',
+        options:[['°','degrees'],[choice('rotations'),'rotations']]});
+      def.tooltip = t('motorTargetTip');
+    }
     definitions.push(def);
     const argsDefault = Object.values(args).map(x => Array.isArray(x) ? x[0] : isName(x) ? x.slice(1) : x);
     const initial = encode({op, args:argsDefault});
@@ -96,7 +121,13 @@ function createEditor(blocks, groups) {
       if (next) result.next = {block:next};
       return result;
     }
+    // Recognise the exact conversion emitted by decode, including variables.
+    // A plain degree target, including 360, must reopen as degrees.
+    const target = b.args[1];
+    const turns = b.op === 'motor_to' && target?.op === 'multiply' && target.args[1] === 360;
+    if (turns) fields.UNIT = 'rotations';
     b.args.forEach((v,i) => {
+      if (turns && i === 1) v = target.args[0];
       const name = 'A'+i, d = Object.values(blocks[b.op].args)[i];
       if (Array.isArray(d) || isName(d)) fields[name] = v;
       else {
@@ -109,6 +140,7 @@ function createEditor(blocks, groups) {
     else if (b.body?.length) inputs.BODY = stack(b.body);
     if (b.otherwise?.length) inputs.OTHER = stack(b.otherwise);
     const result = {type:'ev_'+b.op, fields, inputs};
+    portMenu(result);
     if (next) result.next = {block:next};
     return result;
   }
@@ -121,7 +153,7 @@ function createEditor(blocks, groups) {
     if (!b) throw Error(t('socket'));
     if (b.type.startsWith('lit_')) {
       const v = b.getFieldValue('VALUE');
-      if (b.type === 'lit_number') return Number(v);
+      if (b.type === 'lit_number' || b.type === 'lit_port') return Number(v);
       return b.type === 'lit_boolean' ? v === 'true' : v;
     }
     const op = b.type.slice(3), {kind,args} = blocks[op];
@@ -131,6 +163,8 @@ function createEditor(blocks, groups) {
       const name = 'A'+i;
       return Array.isArray(x) || isName(x) ? b.getFieldValue(name) : decode(b.getInputTargetBlock(name));
     })};
+    if (op === 'motor_to' && b.getFieldValue('UNIT') === 'rotations')
+      result.args[1] = {op:'multiply', args:[result.args[1],360]};
     if (kind === 'hat') result.body = sequence(b.getNextBlock());
     if (['loop','branch'].includes(kind)) result.body = sequence(b.getInputTargetBlock('BODY'));
     if (kind === 'branch') result.otherwise = sequence(b.getInputTargetBlock('OTHER'));
@@ -145,7 +179,7 @@ function createEditor(blocks, groups) {
       throw Error(t('blockComment'));
   }
   const restore = data => {
-    B.serialization.workspaces.load(upgradeOwnBlocks(data),workspace);
+    B.serialization.workspaces.load(upgradeWorkspace(data,portMenu),workspace);
     workspace.clearUndo();
     home();
   };
@@ -169,10 +203,11 @@ function createEditor(blocks, groups) {
   }
   // The program as a list of what each block says, for a reader without the picture.
   function say(b) {
-    return b.inputList.flatMap(input => [...input.fieldRow.map(f => f.getText()),
+    const words = b.inputList.flatMap(input => [...input.fieldRow.map(f => f.getText()),
       input.type === B.inputs.inputTypes.VALUE ? (child => child ?
         child.type.startsWith('lit_') ? say(child) : '('+say(child)+')' : '…')(input.connection.targetBlock()) : ''])
       .filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
+    return b.type === 'ev_motor_to' ? words.replace(/(^|[ (])-(?=\d)/g,'$1−').replace(' °','°') : words;
   }
   function outline() {
     const rows = [];

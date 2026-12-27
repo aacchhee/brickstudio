@@ -364,6 +364,125 @@ let browser, page, file;
   assert.equal(await asPython(),typed);
   await require('./type-python.cjs')(page,initial);
   await click('blocks');
+  // Motor targets use degrees internally, even for a variable in full turns.
+  await language('nb');
+  const motorTarget = [{op:'start',args:[],body:[{op:'motor_to',args:['D',-80,15]}]}];
+  const oldTarget = await page.evaluate(program=>{
+    editor.load(program);
+    const saved=editor.snapshot();
+    delete saved.blocks.blocks[0].next.block.fields.UNIT;
+    editor.restore(saved);
+    const motor=editor.workspace.getBlocksByType('ev_motor_to')[0];
+    motor.getField('UNIT').getSvgRoot().setAttribute('data-test','motor-unit');
+    return [motor.getFieldValue('UNIT'),editor.read(),editor.outline()[1].words];
+  },motorTarget);
+  assert.deepEqual(oldTarget,['degrees',motorTarget,'kjør motor D til −80° · fart 15 %']);
+  const dropdown = page.locator('.blocklyDropDownDiv:visible .blocklyMenuItem');
+  await page.locator('[data-test=motor-unit]').click();
+  assert.deepEqual((await dropdown.allTextContents()).map(word=>word.trim()),['°','omdr.']);
+  await dropdown.filter({hasText:'omdr.'}).click();
+  for (const [n,angle] of [[1,360],[-0.25,-90],[0.5,180]]) {
+    const [actual,actualAngle]=await page.evaluate(async n=>{
+      const motor=editor.workspace.getBlocksByType('ev_motor_to')[0];
+      motor.getInputTargetBlock('A1').setFieldValue(String(n),'VALUE');
+      const program=editor.read();
+      const result=await send('simulate',{program});
+      return [program,result.angles.D];
+    },n);
+    motorTarget[0].body[0].args[1]={op:'multiply',args:[n,360]};
+    assert.deepEqual(actual,motorTarget);
+    assert.equal(actualAngle,angle);
+  }
+  for (const [id,label] of [['ru','об.'],['de','Umdrehungen'],['en','turns']]) {
+    await language(id);
+    assert.deepEqual(await page.evaluate(()=>{
+      const field=editor.workspace.getBlocksByType('ev_motor_to')[0].getField('UNIT');
+      return [field.getText(),editor.read()];
+    }),[label,motorTarget]);
+  }
+  await click('python');
+  assert.match(await asPython(),/0\.5\s*\*\s*360/);
+  await require('./type-python.cjs')(page,
+    "turns = -0.5\nrobot.motor_to('D', 360, 15)\nrobot.motor_to('D', turns * 360, 15)");
+  await click('blocks');
+  const motorMove = await page.evaluate(async ()=>{
+    const program=editor.read(), [degreeMove,turnMove]=editor.workspace.getTopBlocks()[0]
+      .getDescendants(false).filter(b=>b.type==='ev_motor_to');
+    const simulation=await send('simulate',{program});
+    const compiled=await send('compile',{program});
+    return {
+      units:[degreeMove.getFieldValue('UNIT'),turnMove.getFieldValue('UNIT')],
+      targets:program[0].body.slice(1).map(b=>b.args[1]),
+      degrees:simulation.angles.D,
+      mask:compiled.mask
+    };
+  });
+  assert.deepEqual(motorMove,{
+    units:['degrees','rotations'],
+    targets:[360,{op:'multiply',args:[{op:'variable',args:['turns']},360]}],
+    degrees:-180,
+    mask:8
+  });
+
+  // The port dropdown keeps its numeric value and can be replaced by a variable.
+  await language('nb');
+  const distance = [{op:'start',args:[],body:[
+    {op:'move_brake',args:['brake']},
+    {op:'start_drive',args:[0,10]},
+    {op:'wait_distance',args:[4,'<=',5,'cm']},
+    {op:'stop_moving',args:[]}
+  ]}];
+  const checkPort = () => page.evaluate(() => {
+    const sensor=editor.workspace.getBlocksByType('ev_wait_distance')[0];
+    const port=sensor.getInputTargetBlock('A0');
+    return [port.type,port.getField('VALUE').getOptions().map(row=>row[1]),editor.read()];
+  });
+  await page.evaluate(program => editor.load(program),distance);
+  assert.deepEqual(await checkPort(),['lit_port',['1','2','3','4'],distance]);
+  const words=await page.evaluate(() => editor.outline().map(row=>row.words));
+  assert.equal(words[1],'drivmotorene skal bremse ved stopp');
+  assert.equal(words[2],'start å kjøre · fart 10 % · sving 0');
+  assert.equal(words[3],'vent til sensoren i port 4 måler <= 5 cm');
+  await page.evaluate(() => {
+    const port=editor.workspace.getBlocksByType('ev_wait_distance')[0].getInputTargetBlock('A0');
+    port.getField('VALUE').getSvgRoot().setAttribute('data-test','sensor-port');
+  });
+  await page.locator('[data-test=sensor-port]').click();
+  assert.deepEqual((await dropdown.allTextContents()).map(word=>word.trim()),['1','2','3','4']);
+  await dropdown.filter({hasText:/^2$/}).click();
+  distance[0].body[2].args[0]=2;
+  await language('en');
+  assert.deepEqual(await checkPort(),['lit_port',['1','2','3','4'],distance]);
+  await click('python');
+  assert.match(await asPython(),/wait_distance\(2, ['"]<=['"], 5, ['"]cm['"]\)/);
+  await click('blocks');
+  const restored=await page.evaluate(() => {
+    const saved=editor.snapshot();
+    const sensor=saved.blocks.blocks[0].next.block.next.block.next.block;
+    const shadow=sensor.inputs.A0.shadow;
+    const check=value=>{
+      shadow.type='lit_number';
+      shadow.fields.VALUE=value;
+      editor.restore(saved);
+      const port=editor.workspace.getBlocksByType('ev_wait_distance')[0].getInputTargetBlock('A0');
+      return [port.type,editor.read()[0].body[2].args[0]];
+    };
+    return [check(3),check(5)];
+  });
+  assert.deepEqual(restored,[['lit_port',3],['lit_number',5]]);
+  await click('python');
+  await require('./type-python.cjs')(page,"sensor_port = 2\nreading = robot.distance(sensor_port, 'cm')");
+  await click('blocks');
+  await language('de');
+  const variablePort = await page.evaluate(async ()=>{
+    const program=editor.read();
+    const {variables}=await send('simulate',{program,inputs:{distance2:240}});
+    const sensor=editor.workspace.getBlocksByType('ev_distance')[0];
+    sensor.getInputTargetBlock('A0').unplug();
+    const shadow=sensor.getInputTargetBlock('A0');
+    return [program[0].body[1].args[1].args[0],variables.reading,shadow.type,shadow.getFieldValue('VALUE')];
+  });
+  assert.deepEqual(variablePort,[{op:'variable',args:['sensor_port']},24,'lit_port','4']);
   const sweep = () => page.evaluate(async () => {
     const {blocks} = await send('init');
     const start = body => [{op:'start', args:[], body}];
@@ -376,6 +495,11 @@ let browser, page, file;
         [{op:'set',args:['result', b]}] : [b]);
       editor.load(program);
       const actual = editor.read();
+      if (typeof args.port === 'number') {
+        const sensor=editor.workspace.getBlocksByType('ev_'+op)[0];
+        const port=sensor.getInputTargetBlock('A'+Object.keys(args).indexOf('port'));
+        if (port.type !== 'lit_port') throw Error('Missing sensor port menu on '+op);
+      }
       if (JSON.stringify(actual) !== JSON.stringify(program)) throw Error(op+' was changed by Blockly');
     }
     const toolbox = editor.workspace.getToolbox();

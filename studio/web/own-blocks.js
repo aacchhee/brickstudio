@@ -15,8 +15,8 @@ function pythonName(text) {
   return /^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(name) && name.length <= 32 && !RESERVED.has(name) ? name : '';
 }
 
-// Lessons saved before blocks had slots kept the name and the inputs as text.
-function upgradeOwnBlocks(data) {
+// Upgrade saved numeric sensor ports and older My Blocks on a copy of the workspace.
+function upgradeWorkspace(data,portMenu) {
   const copy = structuredClone(data), known = {};
   const parts = b => b.type === 'ev_args' ? ['A0','A1'].flatMap(key => {
     const inner = b.inputs?.[key];
@@ -30,6 +30,7 @@ function upgradeOwnBlocks(data) {
   }
   const all = change => (copy.blocks?.blocks || []).forEach(b => visit(b,change));
   all(b => {
+    portMenu(b);
     if (b.type !== 'ev_define') return;
     if (!b.extraState) {
       b.extraState = {name:b.fields?.A0 || 'greet', params:names(b.fields?.A1 || '')};

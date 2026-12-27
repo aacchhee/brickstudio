@@ -135,7 +135,13 @@ These do not run on the EV3 and are explained in the Problems bar: `class`, dict
 
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
 
-The classroom steering block uses −100 for a left spin and +100 for a right spin. The existing Python method uses the opposite sign and twice the magnitude. A block with steering −25, speed 30 and two seconds exports as `robot.drive(2, speed=30, turn=50)`. Tests compare the compiled bytes against the original library.
+Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
+
+**One full turn is 360°.** Choose degrees or turns next to the target on the motor block. You can enter fractions, negative numbers or variables. **Run to** measures the target from zero or from the last counter reset. Starting at 90°, running **to** one turn moves another 270°. Running **for** one turn moves another 360°. In Python, `robot.motor_to('D', turns * 360, 15)` uses a variable named `turns` and a speed of 15%. This expression opens in blocks with the turns unit, while `robot.motor_to('D', 360, 15)` opens in degrees.
+
+**Steering** is a number without units. At positive speed, 0 drives straight, negative values turn left and positive values turn right. At −50 or +50 the inside wheel stops. At −100 or +100 the wheels turn in opposite directions and the robot spins in place. Speed is a separate percentage.
+
+The Python method for a timed drive uses the opposite sign and twice the magnitude. A block with steering −25, speed 30 and two seconds exports as `robot.drive(2, speed=30, turn=50)`. Tests compare the compiled bytes against the original library.
 
 | Target | What it does |
 | --- | --- |
@@ -198,7 +204,7 @@ If the gyro angle changes while the robot stands still, unplug the gyro sensor a
 
 ## Building and reviewing
 
-The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
+The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
 
 Edit model instructions using the [step plan standard](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md) in ev3-models. Regenerate and check the reader before staging it.
 

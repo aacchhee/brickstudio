@@ -14,7 +14,7 @@ groups:
 blocks:
   motor: "Motor %1 %2 für %3 %4 drehen"
   motor_at: "Motor %1 für %2 %3 mit %4 %"
-  motor_to: "Motor %1 auf %2 Grad drehen mit %3 %"
+  motor_to: "Motor %1 auf %2 %4 drehen mit %3 %"
   motor_start: "%1 %2 starten"
   motor_stop: "Motor %1 stoppen"
   motor_speed: "Geschwindigkeit von %1 auf %2 % setzen"
@@ -651,6 +651,9 @@ ui:
   layoutText: "Wenn du dieses Programm in Blöcken änderst, sehen einige Zeilen danach in Python anders aus. Das Programm macht dasselbe, und deine Kommentare bleiben."
   layoutSkip: "Zu den Blöcken"
   stoppedOnRobot: "Das Programm wurde am EV3 gestoppt, wahrscheinlich mit der Zurück-Taste."
+  steeringTip: "Der Lenkwert hat keine Einheit und reicht von −100 bis +100. Bei Vorwärtsfahrt bedeutet 0 geradeaus, Minus links und Plus rechts. Bei ±50 steht ein Rad still. Bei ±100 dreht sich der Roboter auf der Stelle."
+  brakeTip: "Wähle, wie die Motoren anhalten. Halten und Bremsen wirken beim Standard-EV3 gleich."
+  motorTargetTip: "Das Ziel zählt ab dem Nullpunkt. Eine Umdrehung entspricht 360°. Zeigt der Zähler 90° an, dreht sich der Motor noch um 270°, um eine Umdrehung zu erreichen."
   gyroTip: "Wenn sich der Winkel ändert, obwohl der Roboter stillsteht, ziehe den Gyrosensor ab und stecke ihn wieder ein. Bewege den Roboter dabei nicht."
   loadingPython: "Python wird geladen …"
   loadingTools: "Roboter-Werkzeuge werden geladen …"
