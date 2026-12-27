@@ -310,7 +310,7 @@ function fields() {
   for (const [key,[title,lo,hi]] of [...Object.entries(sensors),...rare]) {
     const label = document.createElement('label'), k = key+$('port').value;
     const input = document.createElement(Array.isArray(lo) ? 'select' : 'input');
-    if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(choice(txt.toLowerCase()),i)));
+    if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(txt === 'None' ? t('noColor') : choice(txt.toLowerCase()),i)));
     else { input.type = 'number'; input.min = lo; input.max = hi; }
     input.value = inputs[k] ?? 0;
     input.oninput = () => inputs[k] = Number(input.value);

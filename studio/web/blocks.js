@@ -6,8 +6,16 @@ function createEditor(commands, groups) {
   const blocks = {...commands,...music.specs};
   const B = Blockly;
   const isName = x => typeof x === 'string' && x.startsWith('@');
-  const field = (x, name) => {
-    if (Array.isArray(x)) return {type:'field_dropdown', name, options:x.map(v => [choice(v),v])};
+  const option = (op,v) => {
+    if (v === 'none' && ['when_color','color_is','wait_color'].includes(op)) return t('noColor');
+    if (['when_button','wait_button','button_is'].includes(op)) {
+      if (v === 'pressed') return t('buttonPressed');
+      if (v === 'released') return t('buttonReleased');
+    }
+    return choice(v);
+  };
+  const field = (x, name, op) => {
+    if (Array.isArray(x)) return {type:'field_dropdown', name, options:x.map(v => [option(op,v),v])};
     if (isName(x)) return {type:'field_input', name, text:x.slice(1)};
     return {type:'input_value', name};
   };
@@ -84,7 +92,7 @@ function createEditor(commands, groups) {
     if (OWN.includes(op)) continue;
     if (typeof args.port === 'number') portSockets.set('ev_'+op,'A'+Object.keys(args).indexOf('port'));
     const def = {type:'ev_'+op, message0:label.replace(/%(?!\d)/g,'%%'),
-      args0:Object.values(args).map((d,i) => field(d,'A'+i)), inputsInline:true, colour:groups[group]};
+      args0:Object.values(args).map((d,i) => field(d,'A'+i,op)), inputsInline:true, colour:groups[group]};
     if (['bool','value'].includes(kind)) def.output = kind === 'bool' ? 'Boolean' : null;
     else {
       def.nextStatement = null;
@@ -101,6 +109,7 @@ function createEditor(commands, groups) {
     if (['angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
     if (['steer','start_steer','drive','start_drive'].includes(op)) def.tooltip = t('steeringTip');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
+    if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
     if (spec.tip) def.tooltip = t(spec.tip);
     if (op === 'note') def.tooltip = t('noteTip');
     if (op === 'motor_to') {

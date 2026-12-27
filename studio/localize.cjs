@@ -24,6 +24,21 @@ function validate(pack, id, base) {
     assert.ok(pack.ui[name] && pack.ui[spec.tip],id+'/ui/'+name);
     assert.deepEqual(placeholders(pack.ui[name]),keys(spec.args).map((_,i) => '%'+(i+1)),id+'/ui/'+name);
   }
+  // A missing unit can make two different readings look like the same number.
+  const units = {
+    '%':['motor_at','motor_to','motor_speed','motor_start_at','motor_power','speed','move_speed',
+      'drive','start_drive','volume','light_is','reflection','ambient_is','ambient'],
+    '°':['degrees','when_angle','wait_angle','angle_is','angle'],
+    [id === 'ru' ? '°/с' : '°/s']:['gyro_rate']
+  };
+  for (const [unit,ops] of Object.entries(units)) {
+    for (const op of ops) {
+      const label = pack.blocks[op].replace(/%\d+/g,'');
+      assert.ok(label.includes(unit),id+'/'+op+' needs '+unit);
+    }
+  }
+  for (const op of ['tank','start_tank'])
+    assert.equal(pack.blocks[op].match(/%(?!\d)/g)?.length,2,id+'/'+op+' needs two speeds in %');
   const schema = {groups, blocks, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
   assert.deepEqual(keys(pack),keys(schema),id);
   for (const group of keys(schema)) {

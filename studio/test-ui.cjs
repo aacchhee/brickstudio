@@ -246,11 +246,11 @@ let browser, page, file;
   await language('ru');
   assert.equal(await asPython(),edited);
   await click('blocks');
-  assert.match((await page.textContent('#canvas')).replaceAll('\u00a0',' '),/когда программа запущена/);
+  assert.match((await page.textContent('#canvas')).replaceAll('\u00a0',' '),/при запуске программы/);
   await click('save');
   assert.equal(file,framed(edited));
   await page.screenshot({path:'russian.png'});
-  const target = {nb:'når programmet starter',de:'wenn das Programm startet',en:'when program starts'};
+  const target = {nb:'når programmet starter',de:'wenn das Programm startet',en:'when the program starts'};
   for (const id of ['nb','de','en']) {
     await language(id);
     assert.ok(((await page.textContent('#canvas')).replaceAll('\u00a0',' ')).includes(target[id]));
@@ -526,7 +526,7 @@ let browser, page, file;
   const words=await page.evaluate(() => editor.outline().map(row=>row.words));
   assert.equal(words[1],'drivmotorene skal bremse ved stopp');
   assert.equal(words[2],'start å kjøre · fart 10 % · sving 0');
-  assert.equal(words[3],'vent til sensoren i port 4 måler <= 5 cm');
+  assert.equal(words[3],'vent til sensoren i port 4 måler ≤ 5 cm');
   await page.evaluate(() => {
     const port=editor.workspace.getBlocksByType('ev_wait_distance')[0].getInputTargetBlock('A0');
     port.getSvgRoot().setAttribute('data-test','sensor-port');
