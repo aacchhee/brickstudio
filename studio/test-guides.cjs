@@ -22,10 +22,14 @@ async function checkCompactGuide(book) {
           controls.every(control=>control.getAttribute('aria-label') && control.scrollWidth<=control.clientWidth+1),
           row.every(rect=>visible(rect) && onRow(rect,row[0])),
           feedback.every(rect=>visible(rect) && onRow(rect,feedback[0])),
+          [...document.querySelectorAll('#guideWiring,#ports div,#attribution,#modelDirectory')].every(item=>{
+            const rect=item.getBoundingClientRect();
+            return rect.left>=0 && rect.right<=viewport+1 && item.scrollWidth<=item.clientWidth+1;
+          }),
           document.documentElement.scrollWidth<=viewport+1
         ];
       });
-      assert.deepEqual(layout,[true,true,true,true],width+' '+language);
+      assert.deepEqual(layout,[true,true,true,true,true],width+' '+language);
     }
   }
 
@@ -54,7 +58,7 @@ async function checkCompactGuide(book) {
     const panel=book.locator('#'+await tab.getAttribute('aria-controls'));
     const bounds=await panel.boundingBox();
     const bottom=bounds.y+bounds.height;
-    for (const secondary of ['#wireStart','#modelDirectory','#builtIt','#problem'])
+    for (const secondary of ['#guideWiring','#modelDirectory','#builtIt','#problem'])
       assert.ok((await book.locator(secondary).boundingBox()).y>bottom,id+' '+secondary);
   }
   await book.locator('#lang').selectOption('en');
@@ -73,9 +77,37 @@ async function checkCompactGuide(book) {
       assert.equal(notes.length,2);
       assert.match(notes[0],/55981.*20896/);
       assert.match(notes[1],/45544/);
+      const source=book.locator('#credits a');
+      assert.match(await source.getAttribute('href'),/^https:\/\/ev3lessons\.com\/RobotDesigns\/instructions\/EV3SuGo\.pdf(#page=\d+)?$/);
+      assert.equal(await source.getAttribute('target'),'_blank');
+      assert.match(await source.getAttribute('rel'),/noopener/);
+      const credit=await book.locator('#attribution').innerText();
+      assert.equal(credit.split('Phil Malone').length,2);
+      assert.match(await source.innerText(),/Phil Malone, GEARS · © 2020 EV3Lessons\.com$/);
+      assert.match(credit,/Brick Studio/);
+      assert.equal(await book.locator('#licence').getAttribute('href'),'https://creativecommons.org/licenses/by-nc-sa/4.0/');
+      assert.equal(await book.locator('#lesson,#access,#credit,#wireStart,#wiringDialog').count(),0);
+      const video=book.locator('#videoLink');
+      assert.equal(await video.getAttribute('href'),'https://www.youtube.com/watch?v=WTfB839J_Ew');
+      assert.equal(await video.getAttribute('target'),'_blank');
+      assert.equal(await book.locator('iframe,video').count(),0);
+      const wiring=await book.locator('#guideWiring').innerText();
+      assert.doesNotMatch(wiring+credit,/simple-sugo|WebP|Illustrated guide|Lesson wiring/);
+      assert.deepEqual(await book.locator('#ports b').allTextContents(),['A','D','1','4']);
+      if (language==='en') {
+        assert.match(credit,/Core Set-only adaptation by Brick Studio/);
+        assert.equal(await book.locator('#wiring').innerText(),'Ports');
+        assert.match(wiring,/Left motor[\s\S]*Right motor/);
+      }
+    } else {
+      assert.equal(await book.locator('#videoLink').getAttribute('href'),null);
     }
     await book.locator('#list').click();
   }
+  await book.locator('[data-id=egg-decorator]').dispatchEvent('click');
+  assert.equal(await book.locator('#link').getAttribute('href'),'https://www.youtube.com/watch?v=1yc62Ku6-4I');
+  assert.equal(await book.locator('#videoLink:visible,#seePage:visible').count(),0);
+  await book.locator('#list').click();
   await book.setViewportSize(size);
 }
 
@@ -190,7 +222,8 @@ async function checkReports(book) {
     assert.equal(await steps.locator('option').count(),model.steps.length,id);
     assert.equal(await book.locator('#modelDirectory').getAttribute('href'),prefix+'/tree/main/robots/'+id);
     // A redrawn LEGO robot names its designer and keeps the link to LEGO's guide.
-    assert.equal(await book.locator('.source').isVisible(),!!(model.designer || model.license));
+    assert.equal(await book.locator('#link').isVisible(),!!(model.designer || model.variantOf));
+    if (!model.designer && !model.variantOf) assert.equal(await book.locator('#link').getAttribute('href'),null);
     if (model.designer) assert.ok((await book.locator('#credits').textContent()).startsWith(model.designer+' · LEGO · '));
     else if (model.license) assert.ok((await book.locator('#credits').textContent()).startsWith(model.credit[0]));
     else assert.match(await book.locator('#credits').textContent(),/^Model inspired by Fllcasts .*LDraw\.org/);

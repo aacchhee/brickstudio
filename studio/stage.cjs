@@ -29,6 +29,21 @@ fs.writeFileSync(dist+'/Blockly-LICENSE.txt',
 require('./localize.cjs')(dist);
 require('./stage-dependencies.cjs')();
 require('./guides/stage.cjs')(dist);
+const yaml = require('yaml');
+const catalogue = JSON.parse(fs.readFileSync('guides/catalogue.json','utf8'));
+const guideLabels = yaml.parse(fs.readFileSync('guides/labels.yml','utf8'));
+const variants = yaml.parse(fs.readFileSync('guides/lessons/variants.yml','utf8'));
+for (const id of fs.readdirSync('guides/own').filter(id=>id!=='parts').sort()) {
+  const model=JSON.parse(fs.readFileSync('guides/own/'+id+'/model.json','utf8'));
+  if (model.variantOf) catalogue.find(item=>item.id===model.variantOf).profiles.push({...model,id});
+  else if (!model.designer) catalogue.push({id,profiles:[{...model,id}]});
+}
+const names = profile => guideLabels[profile.id] || Array(4).fill(profile.name);
+const wiring = catalogue.flatMap(({profiles})=>profiles.map(({id,ports,optional,drive})=>({
+  id,ports,optional,drive,
+  names:names(profiles[0]).map((name,index)=>variants[id] ? name+' · '+variants[id].name[index] : name)
+})));
+fs.writeFileSync(dist+'/port-profiles.js','const PortProfiles='+JSON.stringify(wiring)+';\n');
 execFileSync(require('./localize.cjs').python,['-I','ctm.py',dist],{stdio:'inherit'});
 for (const file of ['blockly_compressed.js']) {
   fs.copyFileSync(base + file, path.join(dist, path.basename(file)));

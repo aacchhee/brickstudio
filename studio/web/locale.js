@@ -27,6 +27,7 @@ function localize(id) {
     '#guideGroup h2':'groupGuides','#viewGroup h2':'groupView','#blocks':'blocks','#new':'newFile','#open':'open','#save':'save',
     '#inspect':'brick','#compile span':'compile','#play span':'play','#upload span':'upload','#direct span':window.mobile?'fromTablet':'direct',
     '#recordings span':'captureTitle','#recordData':'captureTitle',
+    '#mapPorts span':'mapPorts','#mapPhysicalPorts':'mapPorts',
     '#connectionTitle':'connect','#stepsToConnect':'portHelp','#connectionReload':'reloadPage',
     'aside h2':'brick','aside .badge':'offline','summary':'sensors','#logHeading':'log',
     '#pair h2':'pair','#pair p':'addressHint',

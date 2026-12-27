@@ -175,15 +175,6 @@ window.browserStudio = true;
     document.getElementById('language').hidden=true;
     document.getElementById('ai').hidden=true;
   }
-  // The guides share this editor's connection. Only expose a fresh device snapshot.
-  window.readBrickPorts=async()=>{
-    if (!serial || busy || [...requests.values()].some(r=>r.port)) return null;
-    const result=JSON.parse(await invoke('{"method":"ports"}',serial));
-    if (result.transportError) await release();
-    if (!result.ports) throw Error('ports');
-    showPorts(result.ports);
-    return result.ports;
-  };
   window.pywebview={api:{request}};
   window.addEventListener('pagehide',release);
   navigator.serial?.addEventListener('disconnect',event=>{

@@ -13,7 +13,7 @@ Prioritise a clear classroom workflow, reliable core models and offline operatio
 
 Keep the primary controls in one row, with zoom, connection and battery status and mint-green Run on robot first. Explain block errors in terms of blocks. Hide generated wrapper lines. Use ordinary Python conditions, loops and sensor values in student examples. Keep simulation available and report unsupported commands clearly. Preserve the current conversion warning until the approved editor transition.
 
-Check the built reader against the intended model revision, on phone and desktop, including chapter overflow and direct version links. Preview visible redesigns before deployment. Keep zoom on the navigation row on phones and tablets. Allow long titles to wrap beside the status symbol. Keep wiring, model files and the feedback row below the guide. Run native builds on request and leave release tags to the owner. Do not ship the EV3 firmware source.
+Check the built reader against the intended model revision, on phone and desktop, including chapter overflow and direct version links. Preview visible redesigns before deployment. Keep zoom on the navigation row on phones and tablets. Allow long titles to wrap beside the status symbol. Keep the port diagram static. Map ports and read the EV3 only in the coding workspace, independently of guide navigation. Keep the diagram, linked credits, external video links, model files and feedback below the guide. Never embed a player or preload videos. Run native builds on request and leave release tags to the owner. Do not ship the EV3 firmware source.
 
 ## Licences
 

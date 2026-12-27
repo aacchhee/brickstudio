@@ -279,6 +279,29 @@ header #sample { field-sizing:content; max-width:13rem }
 .symbols :is(#simulate,#compile) { width:var(--bar); padding:0; font-size:17px }
 .tight #fit { display:none }
 .tight :is(header,#robot) { gap:3px }
+
+#wiringDialog { color:var(--ink); width:460px; max-height:calc(94dvh / var(--size)); padding:16px; overflow:auto }
+#wiringDialog .dataHeading { display:flex; justify-content:space-between; align-items:center; gap:8px }
+#wiringDialog p { margin:7px 0; line-height:1.4; overflow-wrap:anywhere }
+#wiringDialog :is(button,select,summary) { min-height:44px; max-width:100% }
+#wiringDialog button { white-space:normal; padding-inline:9px }
+#closeWiring { min-width:44px; font-size:20px }
+.wireChoice,.wireColumns { display:grid; grid-template-columns:minmax(0,1fr) minmax(80px,48%); gap:8px; align-items:center }
+.wireChoice select,.wireColumns select { width:100%; min-width:0 }
+.wireTools { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px }
+.wireColumns { margin:0; padding:3px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.wireColumns select[aria-invalid=true] { border:2px solid #b12020 }
+#wireSockets { margin:8px 0; padding:5px; border:1px solid var(--line); border-radius:8px; background:#eef1f5 }
+#wireSockets>div { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
+#wireSockets>div+div { margin-top:4px }
+#wireSockets span { display:grid; align-content:start; text-align:center; padding:3px; border-radius:4px; background:white }
+#wireSockets small { color:inherit; font-size:.8rem; line-height:1.15 }
+#wireSockets .occupied { background:#334569; color:white }
+#wiringDialog .conflict { color:#9a1717; background:#ffe8e8; font-weight:600; padding:3px; border-radius:4px }
+#wireStatus { font-weight:600 }
+#wirePython { margin:6px 0 0; padding:0 }
+#wirePython summary { align-content:center; white-space:normal }
+#wirePython pre { background:#f3f6fa; padding:8px; white-space:pre-wrap; overflow-wrap:anywhere; user-select:all }
 .tight header { padding-inline:4px }
 .tight :is(#menu,#simulate,#compile) { width:40px }
 .tight #blockZoom button { min-width:32px }
@@ -369,4 +392,5 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #dataDialog p,#savedRuns { font-size:.9rem; line-height:1.4 }
 #dataMessage { color:#394f77; margin-bottom:0 }
 #dataDialog[aria-busy] :is(#dataForm,#refreshData,#savedRuns) { opacity:.6; pointer-events:none }
-#physical #recordData { width:100%; margin-top:6px; font-weight:600 }
+#physicalActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin-top:6px }
+#physicalActions button { font-weight:600; white-space:normal }

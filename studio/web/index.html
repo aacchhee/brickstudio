@@ -19,6 +19,8 @@
   <script defer src="ai.js"></script>
   <script defer src="problems.js"></script>
   <script defer src="capture.js"></script>
+  <script defer src="port-profiles.js"></script>
+  <script defer src="wiring.js"></script>
   <script defer src="editor.js"></script>
 </head>
 <body>
@@ -75,6 +77,7 @@
       <section id="modeGroup"><h2>Blocks or Python</h2></section>
       <section id="robotGroup">
         <h2>EV3 robot</h2>
+        <button id="mapPorts" type="button" aria-haspopup="dialog">⇄ <span>Map ports</span></button>
         <button id="recordings" disabled>▥ <span>Record data</span></button>
         <button id="upload" data-robot disabled>⇧ <span>Send to robot</span></button>
         <button id="direct" data-robot disabled>▷ <span>Run from PC</span></button>
@@ -118,7 +121,10 @@
         <div><strong id="portsLabel"></strong><button id="readPorts" type="button"></button></div>
         <div id="portGrid"></div>
         <div id="deviceName" aria-live="polite"></div>
-        <button id="recordData" type="button"></button>
+        <div id="physicalActions">
+          <button id="mapPhysicalPorts" type="button" aria-haspopup="dialog">Map ports</button>
+          <button id="recordData" type="button"></button>
+        </div>
       </section>
       <div class="title"><h2 id="logHeading">Run log</h2><span id="elapsed"></span></div>
       <div id="events">Run a simulation to see the lesson here.</div>
@@ -133,6 +139,24 @@
   </main>
   <section id="problems" hidden></section>
   <footer role="status">Starting the offline editor…</footer>
+  <dialog id="wiringDialog" aria-labelledby="wireTitle">
+    <div class="dataHeading"><h2 id="wireTitle"></h2><button id="closeWiring" type="button">×</button></div>
+    <label class="wireChoice"><span id="wireModelLabel"></span><select id="wireModel"></select></label>
+    <div class="wireTools">
+      <button id="scanPorts" type="button"></button><button id="useGuide" type="button" hidden></button>
+      <button id="manualPorts" type="button" hidden></button>
+    </div>
+    <p id="wireScanInfo" role="status"></p>
+    <div id="wireSockets" hidden></div>
+    <div id="wireFields" hidden></div>
+    <p id="wireStatus" role="status" hidden></p>
+    <details id="wirePython" hidden>
+      <summary id="wireExport"></summary>
+      <p id="wireInstructions"></p>
+      <button id="copyWiring" type="button"></button>
+      <pre tabindex="0"></pre>
+    </details>
+  </dialog>
   <dialog id="dataDialog" aria-labelledby="dataTitle">
     <div class="dataHeading"><h2 id="dataTitle"></h2><button id="closeData" type="button">×</button></div>
     <form id="dataForm">

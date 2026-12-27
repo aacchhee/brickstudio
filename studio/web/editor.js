@@ -81,6 +81,7 @@ function showPorts(ports) {
 }
 function renderConnection() {
   showPorts(connected?.ports);
+  $('scanPorts').disabled = !connected;
   $('recordings').disabled = !connected;
   if (!panel.classList.contains('running')) panel.querySelector('.badge').textContent=t(connected?'simulated':'offline');
   const button = $('connect');
@@ -549,6 +550,7 @@ async function start() {
     status(t('compiled',{size:result.size}),false,true);
   });
   setupRecording();
+  setupWiring();
   $('readPorts').onclick=action(async()=>{
     showPorts(null);
     await send('ports');
