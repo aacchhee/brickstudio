@@ -195,8 +195,41 @@ async function checkFirstMobileConnection(browser,root) {
     await editor.locator('#connect[aria-label*="93%"]').waitFor();
     assert.equal(await editor.locator('header #play').isEnabled(),true);
     assert.equal(await editor.locator('#connecting').isVisible(),false);
+    await checkTabletGuide(page,root);
   } finally {
     await page.context().close();
+  }
+}
+
+// The apps enter the same site through a guide link. Rotate a touch screen while
+// reading a specific variant, including the change of toolbar at higher zoom.
+async function checkTabletGuide(page,root) {
+  await page.goto(root+'editor/build.html?view=guides&robot=discovery-range&lang=ru');
+  const book=page.frameLocator('#buildFrame');
+  await book.locator('[data-version=discovery-range][aria-pressed=true]').waitFor({state:'attached'});
+  await book.locator('#stepNext').tap();
+  const step=await book.locator('#stepNumber').inputValue();
+  for (const [width,height] of [[600,960],[960,600],[820,1180],[1180,820]]) {
+    await page.setViewportSize({width,height});
+    const narrow=width<760;
+    await (narrow?page.locator('#siteLanguage'):book.locator('header #lang')).waitFor();
+    const menu=book.locator('#zoomMenu');
+    if (narrow) await menu.tap();
+    await book.locator('#more').tap();
+    const percentage=await menu.isVisible()?menu:book.locator('#scale');
+    assert.equal(await percentage.textContent(),'125%');
+    if (!await book.locator('#scale').isVisible()) await menu.tap();
+    await book.locator('#scale').tap();
+    await book.locator('#ideasTab').tap();
+    await book.locator('#projects').waitFor();
+    await book.locator('#variantsTab').tap();
+    await book.locator('[data-version=discovery-range][aria-pressed=true]').waitFor();
+    await book.locator('#buildTab').tap();
+    assert.equal(await book.locator('#stepNumber').inputValue(),step);
+    await book.locator('#sure summary').tap();
+    await book.locator('#why').waitFor();
+    await book.locator('#sure summary').tap();
+    assert.ok(await book.locator('html').evaluate(root=>root.scrollWidth<=innerWidth+1),String(width));
   }
 }
 
@@ -439,8 +472,9 @@ async function checkFirstMobileConnection(browser,root) {
         await book.locator('#lang').selectOption(language);
         await app.waitForFunction(id=>!busy && language===id,language);
         const fits=await book.locator('header').evaluate(bar=>{
-          const controls=[...bar.querySelectorAll('button:not([hidden]),select:not([hidden])')]
-            .map(control=>control.getBoundingClientRect());
+          const buttons=[...bar.querySelectorAll('button:not([hidden]),select:not([hidden])')];
+          if (buttons.some(control=>control.tagName==='BUTTON' && control.scrollWidth>control.clientWidth+1)) return false;
+          const controls=buttons.map(control=>control.getBoundingClientRect());
           return controls.length>=8 && bar.scrollWidth<=bar.clientWidth && controls.every(rect=>
             rect.width>0 && rect.right<=bar.clientWidth && rect.top<controls[0].bottom && rect.bottom>controls[0].top);
         });
@@ -455,7 +489,8 @@ async function checkFirstMobileConnection(browser,root) {
     await page.setViewportSize({width:768,height:1024});
     await book.locator('#more').click();
     await page.locator('#siteLanguage').waitFor();
-    assert.equal(await book.locator('#guideNav #scale').textContent(),'125%');
+    assert.equal(await book.locator('#guideNav #zoomMenu').textContent(),'125%');
+    await book.locator('#zoomMenu').click();
     await book.locator('#scale').click();
     await book.locator('header #lang').waitFor();
     await page.setViewportSize({width:700,height:820});
@@ -480,7 +515,7 @@ async function checkFirstMobileConnection(browser,root) {
     await page.locator('#siteLanguage').selectOption('ru');
     await page.locator('.nav-link').filter({hasText:'Инструкции'}).waitFor();
     await app.waitForFunction(()=>!busy && language==='ru');
-    assert.match(await book.locator('#ideasTab').innerText(),/Проекты/);
+    assert.equal(await book.locator('#ideasTab').getAttribute('aria-label'),'Проекты');
     assert.match(await book.locator('#ideas').innerText(),/восьмёрка/i);
     await book.locator('#buildTab').click();
     assert.match(await book.locator('.step:visible').innerText(),/балки/);

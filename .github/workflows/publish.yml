@@ -1,13 +1,20 @@
 name: Publish Brick Studio
-run-name: Publish ${{ inputs.revision }} on GitHub Pages
+run-name: Publish ${{ inputs.revision || github.sha }} on GitHub Pages
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       revision:
         description: Full commit SHA to build, test and publish
         type: string
         required: true
+
+# Keep a slower previous build from overtaking the next deployment.
+concurrency:
+  group: classroom-pages
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -16,7 +23,7 @@ jobs:
   offline-browser:
     if: github.ref == 'refs/heads/main'
     env:
-      REVISION: ${{ inputs.revision }}
+      REVISION: ${{ inputs.revision || github.sha }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -25,7 +32,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-          ref: ${{ inputs.revision }}
+          ref: ${{ env.REVISION }}
       - run: test "$(git rev-parse HEAD)" = "$REVISION"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -36,7 +43,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-models
-          ref: v1.1.2
+          ref: v1.1.3
           path: .deps/ev3-models
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -68,9 +75,6 @@ jobs:
     permissions:
       pages: write
       id-token: write
-    concurrency:
-      group: classroom-pages
-      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

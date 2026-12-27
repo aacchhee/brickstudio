@@ -27,7 +27,7 @@ The two editor views share one Python lesson. VS Code uses the
 
 ## Check the actual cables
 
-Choose **Set up wiring** beside the robot name. Switch off the brick before changing cables. Power it on, connect in Studio and choose **Read EV3 ports** in the web guide. Enter the wiring manually if you are offline. Only unique matches are filled automatically. Check the wheel sides and the direction of each sensor yourself. The Python snippet is for the EV3 Models package. It does not rewrite existing blocks or Python lessons.
+Choose **Set up wiring** below the guide, next to **Model files**. Switch off the brick before changing cables. Power it on, connect in Studio and choose **Read EV3 ports** in the web guide. Enter the wiring manually if you are offline. Only unique matches are filled automatically. Check the wheel sides and the direction of each sensor yourself. The Python snippet is for the EV3 Models package. It does not rewrite existing blocks or Python lessons.
 
 In **Virtual brick**, the angles and sensor inputs are simulated. The separate **Connected EV3** diagram shows the last device scan. Blue motor and green sensor icons mean a device was detected. A grey dash means empty. Amber means the device is starting, unknown or reporting an error. Tap a port to see its type. Choose **Refresh** after rewiring.
 
@@ -68,14 +68,25 @@ Both use the same reserved file `PyRBF/Lesson.rbf`. Keep a copy of anything you
 want to keep elsewhere. **Run from PC** sends tones one by one without copying a file.
 Stay connected. After an interruption check the EV3 before trying again.
 
-## Enterprise and Discovery
+## Using the build guides
+
+On smaller screens, the arrow returns to the catalogue. The book opens **Build**,
+the light bulb opens **Projects** and the stacked squares open **Variants** when
+available. Tap the percentage to show the zoom controls. Tap the middle button
+to reset to 100%.
+
+Tap the coloured symbol beside the model name to read the status of this version.
+For guides awaiting confirmation, **I built it** and **Report a problem** are at
+the bottom. For a problem, check the step number before opening the report on GitHub.
+
+### Enterprise and Discovery
 
 Use the chapter buttons, step picker or arrows. Tap a parts list, detail or assembly
 to enlarge it. **Full page** opens the original illustrated sheet. Browse with arrows,
 page number, slider or thumbnails. Return to the steps on the selected page.
-All eight illustrated pages per robot are included. On tablets, the guide toolbar
-combines the catalogue, build, projects, language and zoom controls in one row.
-The language menu updates the editor, both tabs, chapter titles and step instructions in English,
+All eight illustrated pages per robot are included. On wider tablets the language
+menu joins the guide toolbar. On narrower screens it stays in the classroom bar.
+It updates the editor, tabs, chapter titles and step instructions in English,
 Norwegian Bokmål, Russian or German. The original illustrations and Python stay unchanged.
 
 Edit the [Quarto lessons](https://github.com/aacchhee/ev3-models/tree/main/studio/guides/lessons) once for Windows, Android and the
@@ -136,7 +147,7 @@ Use Quarto 1.9.35, Node 22+ and Python 3.12 with the project requirements.
 The build uses the current CTM Assessment bundle and records its archive digest. The Windows and Android apps open the guides in the browser.
 
 ```sh
-git clone --branch v1.1.2 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
+git clone --branch v1.1.3 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
 npm --prefix classroom ci --ignore-scripts
@@ -149,11 +160,11 @@ python -m http.server 3000 --bind 127.0.0.1 --directory build/quarto/_site
 The browser test uses installed Edge on Windows. On Linux install Chromium
 with `node studio/node_modules/playwright/cli.js install chromium`. Visit
 [localhost](http://127.0.0.1:3000/) for local development. The
-[workflow](../.github/workflows/classroom.yml) tests the site under
-`/brickstudio/` with simulated serial I/O and an offline reload. To publish a revision,
-use [Publish Brick Studio](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml)
-on `main` and supply its full commit SHA. The manual workflow is the only route to
-GitHub Pages and can publish a tested draft before it merges.
+[website checks](../.github/workflows/classroom.yml) test the site under
+`/brickstudio/` with simulated serial I/O and an offline reload. Each push to
+`main` runs [Publish Brick Studio](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
+It runs the same checks, then deploys the tested files to GitHub Pages. To republish
+a particular revision, run that workflow from `main` with its full commit SHA.
 Students use the URL directly. They need no GitHub account, local
 Python installation or brick. Student files and imported books stay on
 the device. The information menu links to the deployed source, licences and changes.

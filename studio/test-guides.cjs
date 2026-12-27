@@ -3,6 +3,65 @@ const own=require('node:fs').readdirSync(require('node:path').join(__dirname,'gu
 const tracked=require('node:fs').readdirSync(require('node:path').join(__dirname,'guides/lessons/cad-tracked'));
 const stepDrawings=id=>tracked.filter(name=>name.startsWith(id+'-step-')).length;
 
+async function checkCompactGuide(book) {
+  const size=book.viewportSize();
+  const zoom=book.locator('#guideZoom'), menu=book.locator('#zoomMenu');
+  await book.locator('[data-id=discovery]').dispatchEvent('click');
+  for (const width of [320,360,375,390,600]) {
+    await book.setViewportSize({width,height:820});
+    for (const language of ['en','nb','ru','de']) {
+      await book.locator('#lang').selectOption(language);
+      const layout=await book.locator('#guideNav').evaluate(nav=>{
+        const controls=[...nav.querySelectorAll('#list,[role=tab],#zoomMenu,#lang')];
+        const row=controls.map(control=>control.getBoundingClientRect());
+        const viewport=document.documentElement.clientWidth;
+        const visible=rect=>rect.left>=0 && rect.right<=viewport+1 && rect.width>=44 && rect.height>=44;
+        const onRow=(rect,first)=>rect.top<first.bottom && rect.bottom>first.top;
+        const feedback=[...document.querySelectorAll('#feedback button')].map(button=>button.getBoundingClientRect());
+        return [
+          controls.every(control=>control.getAttribute('aria-label') && control.scrollWidth<=control.clientWidth+1),
+          row.every(rect=>visible(rect) && onRow(rect,row[0])),
+          feedback.every(rect=>visible(rect) && onRow(rect,feedback[0])),
+          document.documentElement.scrollWidth<=viewport+1
+        ];
+      });
+      assert.deepEqual(layout,[true,true,true,true],width+' '+language);
+    }
+  }
+
+  await book.setViewportSize({width:320,height:820});
+  await menu.click();
+  for (let scale=125;scale<=300;scale+=25) {
+    await book.locator('#more').click();
+    assert.equal(await menu.textContent(),scale+'%');
+    assert.ok(await book.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
+  }
+  await book.locator('#less').click();
+  assert.equal(await menu.textContent(),'275%');
+  await book.locator('#scale').click();
+  assert.equal(await menu.textContent(),'100%');
+  await book.keyboard.press('Escape');
+  assert.equal(await zoom.evaluate(control=>control.open),false);
+  assert.equal(await menu.evaluate(control=>control===document.activeElement),true);
+
+  await book.locator('#sure summary').click();
+  assert.equal(await book.locator('#sure').evaluate(status=>status.open),true);
+  await book.keyboard.press('Escape');
+  assert.equal(await book.locator('#sure').evaluate(status=>status.open),false);
+  for (const id of ['buildTab','ideasTab','variantsTab']) {
+    const tab=book.locator('#'+id);
+    await tab.click();
+    const panel=book.locator('#'+await tab.getAttribute('aria-controls'));
+    const bounds=await panel.boundingBox();
+    const bottom=bounds.y+bounds.height;
+    for (const secondary of ['#wireStart','#modelDirectory','#builtIt','#problem'])
+      assert.ok((await book.locator(secondary).boundingBox()).y>bottom,id+' '+secondary);
+  }
+  await book.locator('#lang').selectOption('en');
+  await book.locator('#list').click();
+  await book.setViewportSize(size);
+}
+
 // The list shows one row of each kind, so tests open a robot with an event instead of a visible click.
 // Colours come with words, and a report leaves nothing to type.
 async function checkReports(book) {
@@ -150,6 +209,7 @@ module.exports=async book=>{
     assert.match(await book.locator('#credits').textContent(),/Brick Studio.*LDraw\.org/);
   };
   const oldSize=book.viewportSize();
+  await checkCompactGuide(book);
   await book.setViewportSize({width:390,height:820});
   // Kinds are the way in. One row of each stays in view until a kind or a filter is chosen.
   const kinds=book.locator('#kinds button');

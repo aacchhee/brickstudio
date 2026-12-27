@@ -15,7 +15,7 @@ See [checking the cables](classroom/README.md#check-the-actual-cables) for physi
 Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:
 
 ```sh
-git clone --branch v1.1.2 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
+git clone --branch v1.1.3 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts --no-audit
 npm --prefix classroom ci --ignore-scripts --no-audit
@@ -34,10 +34,11 @@ npm --prefix studio test
 node classroom/test.cjs
 ```
 
-The workflows under [Actions](https://github.com/aacchhee/brickstudio/actions)
-verify the site and apps. [Publish Brick Studio](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml)
-deploys a tested revision to GitHub Pages. A version tag builds and tests both
-native apps before attaching them to the GitHub release.
+Each push to `main` [builds, tests and publishes the website](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
+Other branches and pull requests run the website checks without deploying.
+Use [Windows and Android apps](https://github.com/aacchhee/brickstudio/actions/workflows/studio.yml)
+to request a native build. A push of a `v*` release tag builds and tests both
+apps and attaches the packages to the GitHub release.
 
 ## Licences and source
 

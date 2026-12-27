@@ -7,13 +7,13 @@ Prioritise a clear classroom workflow, reliable core models and offline operatio
 - Follow the [guide rules](https://github.com/aacchhee/ev3-models/blob/main/BUILDING-GUIDE-RULES.md) for each version. Show and open the best version matching all filters, green before yellow before red. Show each option’s own symbol, colour and translated label in Versions. Keep explicit choices and deep links, wiring and reports tied to that version. Test a mixed family in all four languages.
 - Ask about actual wiring at the start of model setup. Use named physical assignments passed as parameters. Detect duplicates. Keep physical connections separate from simulated values. Show last-read types in the virtual brick panel. Never deduce left and right from identical motors or silently edit student code.
 - Read ports without driving motors. Check actual hardware afresh before Run, including cached programs. On a mismatch stop before transfer, name the port and offer reconnecting or editing the code. Retain on-brick checks and keep simulation available offline.
-- Do not alter the live site or old repositories during migration. Keep private reports, development conversations and restricted material out of public files and history. Use Andrey Chesnokov <aacchhee@gmail.com> without co-author trailers.
+- Push to main only after reviewing the website changes. A passing main build publishes the tested site to GitHub Pages. Keep the old repositories separate. Keep private reports, development conversations and restricted material out of public files and history. Use Andrey Chesnokov <aacchhee@gmail.com> without co-author trailers.
 
 ## Editor and releases
 
 Keep the primary controls in one row, with zoom, connection and battery status and mint-green Run on robot first. Explain block errors in terms of blocks. Hide generated wrapper lines. Use ordinary Python conditions, loops and sensor values in student examples. Keep simulation available and report unsupported commands clearly. Preserve the current conversion warning until the approved editor transition.
 
-Check the built reader against the intended model revision, on phone and desktop, including chapter overflow and direct version links. Preview visible redesigns before deployment. Leave app releases to the owner. Do not ship the EV3 firmware source.
+Check the built reader against the intended model revision, on phone and desktop, including chapter overflow and direct version links. Preview visible redesigns before deployment. Keep zoom on the navigation row on phones and tablets. Allow long titles to wrap beside the status symbol. Keep wiring, model files and the feedback row below the guide. Run native builds on request and leave release tags to the owner. Do not ship the EV3 firmware source.
 
 ## Licences
 
