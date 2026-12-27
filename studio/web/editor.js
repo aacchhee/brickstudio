@@ -207,9 +207,15 @@ async function blocked(simulating=false) {
   const {problems:found} = await send('problems',active());
   for (const p of found) {
     if (python || p.code !== 'Unset') continue;
-    const type = p.path && editor.blockAt(p.path)?.type;
+    const step = p.path && editor.blockAt(p.path);
+    const type = step?.type;
     if (p.params.name === 'tempo_bpm' && ['ev_rhythm','ev_rest'].includes(type)) p.text = t('tempoTip');
-    if (p.params.name === 'note_pitch' && ['ev_rhythm','ev_note'].includes(type)) p.text = t('pitchTip');
+    if (p.params.name === 'note_pitch' && step) {
+      const usesPitch = block => block.type === 'ev_pitch' || block.inputList.some(input =>
+        input.type === Blockly.inputs.inputTypes.VALUE && input.connection.targetBlock() &&
+        usesPitch(input.connection.targetBlock()));
+      if (usesPitch(step)) p.text = t('pitchTip');
+    }
   }
   return problems.report(found.filter(p => !simulating || p.stage === 'python' || p.text));
 }

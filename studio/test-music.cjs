@@ -103,5 +103,11 @@ module.exports = async function checkMusic({page,click,language,asPython}) {
   assert.deepEqual((await check()).tone,[263,.25]);
   await click('python');
   assert.match(await asPython(),/60 - 69/);
+  await require('./type-python.cjs')(page,
+    'import math\nrobot.beep(round(442 * math.exp((note_pitch - 69) * math.log(2) / 12)), 0.25)');
   await click('blocks');
+  for (const button of ['compile','simulate']) {
+    await click(button);
+    assert.ok(await page.evaluate(()=>$('warning').textContent.includes(t('pitchTip'))));
+  }
 };

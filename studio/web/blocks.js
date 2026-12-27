@@ -106,7 +106,7 @@ function createEditor(commands, groups) {
         }
       }
     }
-    if (['angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
+    if (['when_angle','wait_angle','angle_is','angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
     if (['steer','start_steer','drive','start_drive'].includes(op)) def.tooltip = t('steeringTip');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
@@ -281,11 +281,28 @@ function createEditor(commands, groups) {
   }
   // The program as a list of what each block says, for a reader without the picture.
   function say(b) {
-    const words = b.inputList.flatMap(input => [...input.fieldRow.map(f => f.getText()),
-      input.type === B.inputs.inputTypes.VALUE ? (child => child ?
-        child.type.startsWith('lit_') ? say(child) : '('+say(child)+')' : '…')(input.connection.targetBlock()) : ''])
-      .filter(Boolean).join(' ').replace(/\s+/g,' ').trim();
-    return b.type === 'ev_motor_to' ? words.replace(/(^|[ (])-(?=\d)/g,'$1−').replace(' °','°') : words;
+    // The other branch has its own row. Keep punctuation inside student text intact.
+    const words = [];
+    for (const input of b.inputList) {
+      if (input.name === 'OTHER') continue;
+      for (const field of input.fieldRow) {
+        if (b.type === 'ev_define' && field instanceof B.FieldImage) continue;
+        const text = field.getText();
+        if (text) words.push(b.type === 'ev_define' ? text.replaceAll('\u200b','') : text);
+      }
+      if (input.type !== B.inputs.inputTypes.VALUE) continue;
+      const child = input.connection.targetBlock();
+      if (!child) words.push('…');
+      else if (!child.type.startsWith('lit_')) words.push('('+say(child)+')');
+      else {
+        const text = say(child);
+        words.push(b.type === 'ev_motor_to' && child.type === 'lit_number' ? text.replace(/^-/,'−') : text);
+      }
+    }
+    return words.reduce((line,word) => {
+      const space = line && !/[«„(]$/.test(line) && !/^[»“),°]/.test(word);
+      return line+(space ? ' ' : '')+word;
+    },'');
   }
   function outline() {
     const rows = [];

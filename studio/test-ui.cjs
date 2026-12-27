@@ -568,6 +568,29 @@ let browser, page, file;
   });
   assert.deepEqual(variablePort,[{op:'variable',args:['sensor_port']},24,'lit_port','4']);
   await require('./test-music.cjs')({page,click,language,asPython});
+  // Menu labels fit their subject. The stored state is identical in every language.
+  await language('ru');
+  const states = await page.evaluate(()=>{
+    const program=[{op:'start',args:[],body:[
+      {op:'wait_button',args:['left','pressed']},{op:'wait_touch',args:[1,'pressed']},
+      {op:'wait_color',args:[3,'none']},{op:'wait_angle',args:[2,'>=',45]}
+    ]}];
+    editor.load(program);
+    return [editor.outline().slice(1).map(row=>row.words),editor.read()[0].body.map(b=>b.args[1])];
+  });
+  assert.match(states[0][0],/«влево» будет нажата/);
+  assert.match(states[0][1],/будет нажат$/);
+  assert.match(states[0][2],/нет цвета$/);
+  assert.match(states[0][3],/≥ 45°$/);
+  assert.deepEqual(states[1],['pressed','pressed','none','>=']);
+  await language('nb');
+  assert.equal(await page.evaluate(()=>editor.outline()[3].words),'vent til fargesensor 3 viser ingen farge');
+  const branchWords = await page.evaluate(()=>{
+    editor.load([{op:'start',args:[],body:[{op:'if_else',args:[true],
+      body:[{op:'broadcast',args:['hello , ( world )']}],otherwise:[{op:'wait',args:[1]}]}]}]);
+    return editor.outline().slice(1).map(row=>row.words);
+  });
+  assert.deepEqual(branchWords,['hvis sann','send meldingen hello , ( world )','ellers','vent 1 s']);
   const sweep = () => page.evaluate(async () => {
     const {blocks} = await send('init');
     const start = body => [{op:'start', args:[], body}];
