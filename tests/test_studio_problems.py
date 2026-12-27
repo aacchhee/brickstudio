@@ -110,6 +110,28 @@ class ProblemTest(unittest.TestCase):
         problem, = find({"program": list(program)})
         self.assertEqual((problem["code"], problem["path"]), ("Range", [0, "body", 1, "otherwise", 1]))
 
+    def test_motor_target_range_is_in_degrees(self):
+        for target in (1000001, node("multiply", -3000, 360)):
+            with self.subTest(target=target):
+                program = [node("start", body=[node("motor_to", "D", target, 15)])]
+                compiled, = find({"program": program})
+                simulated = respond({"method": "simulate", "program": program})["problem"]
+                for problem in (compiled, simulated):
+                    self.assertEqual(problem["code"], "MotorTargetRange")
+                    self.assertEqual(problem["params"], {"low": "-1000000", "high": "1000000"})
+                    self.assertEqual(problem["path"], [0, "body", 0])
+
+        speed = node("random", 0, 1000001)
+        problem, = find({"program": [node("start", body=[node("motor_to", "D", 10, speed)])]})
+        self.assertEqual(problem["code"], "Range")
+
+    def test_steering_range_is_separate_from_speed(self):
+        program = [node("start", body=[node("steer", 101, 1, "seconds")])]
+        problem, = find({"program": program})
+        self.assertEqual((problem["code"], problem["path"]), ("SteeringRange", [0, "body", 0]))
+        program[0]["body"][0]["args"][0] = 0
+        self.assertEqual(find({"program": program}), [])
+
     def test_every_block_compiles_or_has_an_explanation(self):
         for op, spec in BLOCKS.items():
             args = [v[0] if isinstance(v, list) else v[1:] if str(v).startswith("@") else v

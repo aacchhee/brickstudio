@@ -381,17 +381,31 @@ let browser, page, file;
   await page.locator('[data-test=motor-unit]').click();
   assert.deepEqual((await dropdown.allTextContents()).map(word=>word.trim()),['°','omdr.']);
   await dropdown.filter({hasText:'omdr.'}).click();
-  for (const [n,angle] of [[1,360],[-0.25,-90],[0.5,180]]) {
-    const [actual,actualAngle]=await page.evaluate(async n=>{
-      const motor=editor.workspace.getBlocksByType('ev_motor_to')[0];
-      motor.getInputTargetBlock('A1').setFieldValue(String(n),'VALUE');
+  const enterNumber = async (value,type='ev_motor_to') => {
+    await page.evaluate(type=>{
+      const target=editor.workspace.getBlocksByType(type)[0].getInputTargetBlock('A1');
+      target.getSvgRoot().setAttribute('data-test',type);
+    },type);
+    await page.locator(`[data-test=${type}]`).click();
+    const input=page.locator('.blocklyHtmlInput:visible');
+    await input.fill(value);
+    await input.press('Enter');
+  };
+  for (const [value,n,angle] of [['1',1,360],['−0,25',-0.25,-90],['0.5',0.5,180]]) {
+    await enterNumber(value);
+    const [actual,actualAngle]=await page.evaluate(async ()=>{
       const program=editor.read();
       const result=await send('simulate',{program});
       return [program,result.angles.D];
-    },n);
+    });
     motorTarget[0].body[0].args[1]={op:'multiply',args:[n,360]};
     assert.deepEqual(actual,motorTarget);
     assert.equal(actualAngle,angle);
+    if (n < 0) {
+      await click('python');
+      assert.match(await asPython(),/-0\.25\s*\*\s*360/);
+      await click('blocks');
+    }
   }
   for (const [id,label] of [['ru','об.'],['de','Umdrehungen'],['en','turns']]) {
     await language(id);
@@ -399,30 +413,65 @@ let browser, page, file;
       const field=editor.workspace.getBlocksByType('ev_motor_to')[0].getField('UNIT');
       return [field.getText(),editor.read()];
     }),[label,motorTarget]);
+    await enterNumber('0,4');
+    assert.equal(await page.evaluate(()=>editor.read()[0].body[0].args[1].args[0]),0.4);
+    await enterNumber('0.5');
+    assert.deepEqual(await page.evaluate(()=>editor.read()),motorTarget);
   }
   await click('python');
   assert.match(await asPython(),/0\.5\s*\*\s*360/);
   await require('./type-python.cjs')(page,
     "turns = -0.5\nrobot.motor_to('D', 360, 15)\nrobot.motor_to('D', turns * 360, 15)");
   await click('blocks');
+  await language('nb');
+  await enterNumber('−0,25','ev_set');
   const motorMove = await page.evaluate(async ()=>{
     const program=editor.read(), [degreeMove,turnMove]=editor.workspace.getTopBlocks()[0]
       .getDescendants(false).filter(b=>b.type==='ev_motor_to');
     const simulation=await send('simulate',{program});
     const compiled=await send('compile',{program});
+    const variable=turnMove.getInputTargetBlock('A1');
+    variable.unplug();
+    variable.dispose();
     return {
       units:[degreeMove.getFieldValue('UNIT'),turnMove.getFieldValue('UNIT')],
       targets:program[0].body.slice(1).map(b=>b.args[1]),
+      turns:program[0].body[0].args[1],
       degrees:simulation.angles.D,
-      mask:compiled.mask
+      mask:compiled.mask,
+      fallback:editor.read()[0].body[2].args[1]
     };
   });
   assert.deepEqual(motorMove,{
     units:['degrees','rotations'],
     targets:[360,{op:'multiply',args:[{op:'variable',args:['turns']},360]}],
-    degrees:-180,
-    mask:8
+    turns:-0.25,
+    degrees:-90,
+    mask:8,
+    fallback:{op:'multiply',args:[1,360]}
   });
+
+  // A decimal comma or point means the same duration, regardless of UI language.
+  const timed = [{op:'start',args:[],body:[{op:'motor_at',args:['D',1,'seconds',15]}]}];
+  await page.evaluate(program=>editor.load(program),timed);
+  let durationDigest;
+  for (const lang of ['en','ru','de','nb']) {
+    await language(lang);
+    for (const value of ['0.75','0,75']) {
+      await enterNumber(value,'ev_motor_at');
+      const [seconds,digest]=await page.evaluate(async ()=>{
+        const program=editor.read();
+        return [program[0].body[0].args[1],(await send('compile',{program})).digest];
+      });
+      assert.equal(seconds,0.75);
+      assert.ok(digest);
+      durationDigest ??= digest;
+      assert.equal(digest,durationDigest);
+    }
+  }
+  await click('python');
+  assert.match(await asPython(),/0\.75/);
+  await click('blocks');
 
   // The port dropdown keeps its numeric value and can be replaced by a variable.
   await language('nb');
@@ -445,7 +494,7 @@ let browser, page, file;
   assert.equal(words[3],'vent til sensoren i port 4 måler <= 5 cm');
   await page.evaluate(() => {
     const port=editor.workspace.getBlocksByType('ev_wait_distance')[0].getInputTargetBlock('A0');
-    port.getField('VALUE').getSvgRoot().setAttribute('data-test','sensor-port');
+    port.getSvgRoot().setAttribute('data-test','sensor-port');
   });
   await page.locator('[data-test=sensor-port]').click();
   assert.deepEqual((await dropdown.allTextContents()).map(word=>word.trim()),['1','2','3','4']);

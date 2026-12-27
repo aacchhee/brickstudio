@@ -22,8 +22,16 @@ function createEditor(blocks, groups) {
     shadow.type = 'lit_port';
     shadow.fields.VALUE = value;
   }
+  // Interpret decimal commas before Blockly removes commas as digit separators.
+  if (!B.registry.hasItem(B.registry.Type.FIELD,'field_lesson_number')) {
+    B.fieldRegistry.register('field_lesson_number',class extends B.FieldNumber {
+      getValueFromEditorText_(text) {
+        return text.replaceAll(',','.').replaceAll('−','-');
+      }
+    });
+  }
   const literal = {
-    number: {type:'field_number', value:1},
+    number: {type:'field_lesson_number', value:1},
     string: {type:'field_input', text:'Hello'},
     boolean: {type:'field_dropdown', options:['true','false'].map(v => [choice(v),v])}
   };
@@ -126,9 +134,14 @@ function createEditor(blocks, groups) {
     const target = b.args[1];
     const turns = b.op === 'motor_to' && target?.op === 'multiply' && target.args[1] === 360;
     if (turns) fields.UNIT = 'rotations';
+    const defaults = Object.values(blocks[b.op].args);
     b.args.forEach((v,i) => {
-      if (turns && i === 1) v = target.args[0];
-      const name = 'A'+i, d = Object.values(blocks[b.op].args)[i];
+      const name = 'A'+i;
+      let d = defaults[i];
+      if (turns && i === 1) {
+        v = target.args[0];
+        d = 1;
+      }
       if (Array.isArray(d) || isName(d)) fields[name] = v;
       else {
         const value = typeof v === 'object' ? d : v;

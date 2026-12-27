@@ -72,7 +72,8 @@ ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"Put the smaller number first", "Order"),
     (r"Use a whole number|must be an integer", "Whole"),
     (r"choose a sensor port", "Port"),
-    (r"speed must be|nonzero speed|turn must be", "Speed"),
+    (r"turn must be from -100 to 100", "SteeringRange"),
+    (r"speed must be|nonzero speed", "Speed"),
     (r"Choose a number from (?P<low>\S+) to (?P<high>\S+)", "Range"),
     (r"at most \d+ blocks|too large", "Long"),
     (r"different left and right", "Wheels"),
@@ -188,6 +189,11 @@ def describe(error, block=None, statement=None):
             code = name
             params = {k.rstrip("0123456789"): v.strip("'\"") for k, v in found.groupdict().items() if v}
             break
+    # A nested expression in the speed socket can have its own numeric limits.
+    if (code == "Range" and block is not None and block["op"] == "motor_to"
+            and not isinstance(block["args"][2], dict)
+            and (params["low"], params["high"]) == ("-1000000", "1000000")):
+        return "MotorTargetRange", params
     values = list(arguments(statement)) if statement is not None else []
     if code == "Inputs":
         params.setdefault("name", block["op"] if block else "")

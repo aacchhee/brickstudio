@@ -137,7 +137,9 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
-**One full turn is 360°.** Choose degrees or turns next to the target on the motor block. You can enter fractions, negative numbers or variables. **Run to** measures the target from zero or from the last counter reset. Starting at 90°, running **to** one turn moves another 270°. Running **for** one turn moves another 360°. In Python, `robot.motor_to('D', turns * 360, 15)` uses a variable named `turns` and a speed of 15%. This expression opens in blocks with the turns unit, while `robot.motor_to('D', 360, 15)` opens in degrees.
+In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
+
+**One full turn is 360°.** Choose degrees or turns before entering the target. Switching the unit keeps the number. You can enter fractions, negative numbers or variables. **Run to** measures the target from zero or from the last counter reset. Starting at 90°, running **to** one turn moves another 270°. Running **for** one turn moves another 360°. The EV3 program rounds the converted target to the nearest whole degree. The simulator uses the fractional target during motion. In Python, `robot.motor_to('D', turns * 360, 15)` uses a variable named `turns` and a speed of 15%. This expression opens in blocks with the turns unit, while `robot.motor_to('D', 360, 15)` opens in degrees.
 
 **Steering** is a number without units. At positive speed, 0 drives straight, negative values turn left and positive values turn right. At −50 or +50 the inside wheel stops. At −100 or +100 the wheels turn in opposite directions and the robot spins in place. Speed is a separate percentage.
 
