@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = "GPL-3.0-or-later"
 license-files = ["LICENSE"]
-dependencies = ["ev3-lib==1.0.0"]
+dependencies = ["ev3-lib==1.0.1"]
 
 [project.optional-dependencies]
 windows = ["pywebview==6.1"]

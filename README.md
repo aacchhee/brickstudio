@@ -13,7 +13,7 @@ See [checking the cables](classroom/README.md#check-the-actual-cables) for physi
 Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:
 
 ```sh
-git clone --branch v1.0.0 --depth 1 https://github.com/aacchhee/ev3_models.git .deps/ev3_models
+git clone --branch v1.0.1 --depth 1 https://github.com/aacchhee/ev3_models.git .deps/ev3_models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts --no-audit
 npm --prefix classroom ci --ignore-scripts --no-audit

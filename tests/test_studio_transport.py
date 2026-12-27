@@ -179,3 +179,12 @@ class PortCheck(unittest.TestCase):
         failed = json.loads(request_json(json.dumps(dict(method="play", source=code)), link))
         self.assertTrue(failed["transportError"])
         self.assertEqual(len(link.commands), 1)
+
+    def test_named_range_sensor_only_needs_the_chosen_input(self):
+        source = "range_port = 4\nrobot.wait_distance(range_port, '<', 15, 'cm')\nrobot.beep(523, 0.15)"
+        run = json.dumps(dict(method="play", source=source))
+        link = MemoryChannel(bytes([126,0])*7 + bytes([30,0]), bytes([126,0])*8)
+        with patch("studio.api._run", return_value=False) as start:
+            self.assertFalse(json.loads(request_json(run, link))["running"])
+            self.assertEqual(json.loads(request_json(run, link))["mismatch"]["port"], "4")
+            start.assert_called_once()

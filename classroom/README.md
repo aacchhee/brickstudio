@@ -136,7 +136,7 @@ Use Quarto 1.9.35, Node 22+ and Python 3.12 with the project requirements.
 The build uses the current CTM Assessment bundle and records its archive digest. The Windows and Android apps open the guides in the browser.
 
 ```sh
-git clone --branch v1.0.0 --depth 1 https://github.com/aacchhee/ev3_models.git .deps/ev3_models
+git clone --branch v1.0.1 --depth 1 https://github.com/aacchhee/ev3_models.git .deps/ev3_models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
 npm --prefix classroom ci --ignore-scripts
@@ -177,3 +177,8 @@ The first web preview played a sound lesson on a user-paired EV3. New actions ha
 disconnect handling in each browser and native app before classroom use.
 Record actual transfer time, tone spacing and the stop result for future
 calibration. The practice brick neither models the radio nor measures motors.
+
+A named setting such as `range_port = 4` is checked against input 4. If an
+input number is calculated during execution, the brick checks the actual
+input when the program reads it. Put fixed assignments at the top so
+Studio can check them before a run.
