@@ -128,6 +128,43 @@ async function checkBlockWidths(browser,root) {
     }
   } finally { await page.close(); }
 }
+// Translations can push a dropdown beneath the scrollbar on a narrow phone.
+// Tap where a student sees the field, without scrolling the workspace first.
+async function checkPhoneMenus(browser,root) {
+  const page = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
+  try {
+    await page.goto(root);
+    await page.waitForSelector('#siteState.ready',{timeout:60000});
+    const app = page.frames().find(frame=>frame.url().includes('editor/index.html'));
+    await app.waitForSelector('#play:enabled');
+    await app.evaluate(()=>editor.load([{op:'start',args:[],body:[
+      {op:'motor_to',args:['D',-80,15]}, {op:'wait_distance',args:[4,'<=',5,'cm']}
+    ]}]));
+    for (const language of ['nb','ru','de','en']) {
+      await page.selectOption('#siteLanguage',language);
+      await app.waitForFunction(id=>document.documentElement.lang===id && !busy,language);
+      await page.waitForTimeout(300);
+      for (const name of ['MODE','UNIT','VALUE']) {
+        const point = await app.evaluate(name=>{
+          const [motor] = editor.workspace.getBlocksByType('ev_motor_to');
+          const port = editor.workspace.getBlocksByType('ev_wait_distance')[0].getInputTargetBlock('A0');
+          const field = (name==='VALUE' ? port : motor).getField(name);
+          const box = field.getSvgRoot().getBoundingClientRect();
+          return {x:box.x+box.width/2,y:box.y+box.height/2};
+        },name);
+        const frame = await page.locator('#studioFrame').boundingBox();
+        assert.ok(point.x>0 && point.x<frame.width-15,language+' '+name+' needs room beside the scrollbar');
+        await page.touchscreen.tap(frame.x+point.x,frame.y+point.y);
+        const menu = app.locator('.blocklyDropDownDiv:visible .blocklyMenuItem');
+        await menu.first().waitFor({timeout:3000});
+        assert.equal(await menu.count(),name==='VALUE' ? 4 : 2,language+' '+name);
+        await page.keyboard.press('Escape');
+        await menu.first().waitFor({state:'hidden'});
+      }
+    }
+  } finally { await page.close(); }
+}
+
 async function checkFirstMobileConnection(browser,root) {
   const page = await browser.newPage({viewport:{width:780,height:335},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(18000);
@@ -631,6 +668,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('#list').click();
     await checkBlockWidths(browser,root);
     await checkFirstMobileConnection(browser,root);
+    await checkPhoneMenus(browser,root);
     await new Promise(resolve=>{
       server.close(resolve);
       server.closeAllConnections();
