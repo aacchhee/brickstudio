@@ -48,7 +48,7 @@ function fakeBluetooth() {
       } else if (size===8 || size===10) {
         if (state.busySlot) body=[2,16,1,0,0,0,0,0,0]; // The slot belongs to another program.
         else if (state.running && state.keepRunning) body=[2,16,1,0,0,73,0,0,0];
-        else if (state.running && !state.backPressed && !state.poll++) body=[2,16,1,0,0,73,1,0,1];
+        else if (state.running && !state.backPressed && !state.poll++) body=[2,16,1,0,0,73,state.steps||3,0,1];
         else {state.running=false;body=[2,64,0,0,0,0,0,0,0];}
         if (size===8) {
           state.identifications++;
@@ -292,6 +292,7 @@ async function checkRobotStop(app) {
   await app.evaluate(()=>{
     link.running=false;
     link.keepRunning=false;
+    link.steps=1; // The new one-step lesson ends on step 1, the sample chime on step 3.
     editor.load([{op:'start',args:[],body:[{op:'wait',args:[0.1]}]}]);
   });
   if (await app.locator('#connecting').isVisible()) await app.locator('#connectionClose').tap();
@@ -538,7 +539,7 @@ async function checkTabletGuide(page,root) {
     assert.equal(await app.evaluate(()=>link.file.length),84);
     assert.equal(await app.evaluate(()=>link.starts),0);
     await click('play');
-    console.log('result',await status());
+    assert.equal(await status(),'Program finished on the EV3.');
     assert.equal(await app.evaluate(()=>link.starts),1);
     const bytes=Buffer.from(await app.evaluate(()=>link.file));
     const crypto=require('node:crypto');

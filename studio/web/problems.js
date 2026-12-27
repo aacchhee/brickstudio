@@ -42,13 +42,16 @@ function installProblems() {
       const row = make('div','row '+problem.stage), go = make('button','go'), text = make('span','text');
       row.classList.toggle('chosen',i === chosen);
       text.append(make('b','',what),make('small','',todo));
-      // Our words cover common mistakes. Keep Python's own for the rest.
-      if (['Syntax','Statement','Step'].includes(problem.code) && problem.detail)
-        text.append(make('small','exact',t('exact',{detail:problem.detail})));
       go.append(make('span','line',problem.line ? t('line',{number:problem.line}) : t('program')),text);
       go.onclick = () => choose(i);
       row.append(go);
       rows.append(row);
+      // Keep the original diagnostic available without mixing it into the translated advice.
+      if (['Syntax','Statement','Step'].includes(problem.code) && problem.detail) {
+        const detail=make('details','exact');
+        detail.append(make('summary','',t('details')),make('small','',t('exact',{detail:problem.detail})));
+        rows.append(detail);
+      }
       const ask = help.get(JSON.stringify(problem));
       if (ask) { row.append(ask.button); rows.append(ask.output); }
     });

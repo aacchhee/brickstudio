@@ -175,7 +175,8 @@ aside.running .device { box-shadow:inset 0 0 0 3px #23ac8f; background:#e2f6f3 }
 #problems .text { min-width:0; overflow-wrap:anywhere }
 #problems .text b { font-weight:620 }
 #problems .text small { display:block; font-size:.95em; color:#47556f }
-#problems .exact { font-style:italic }
+#problems .exact { margin:0; padding:0 16px 8px; border:0; color:#47556f; overflow-wrap:anywhere }
+#problems .exact summary { font-size:.9em; white-space:normal }
 #problems .ask,#warning .ask { flex:none; min-height:36px; padding:4px 12px; border:1px solid #d5cffa; border-radius:9px; background:#f6f4ff; color:var(--accent); font-weight:620 }
 #warning { flex-wrap:wrap }
 #warning p { min-width:60% }
@@ -409,8 +410,8 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 
 #stopRobot,#dataDialog #stopRecording {
   display:inline-flex; align-items:center; justify-content:center; gap:7px;
-  background:#e7c3ce; color:#522c40; font-weight:650; font-size:15px; border-color:transparent;
+  background:#d9c8e8; color:#463252; font-weight:650; font-size:15px; border-color:transparent;
 }
-#stopRobot:enabled:hover,#dataDialog #stopRecording:enabled:hover { background:#f2d4dc }
+#stopRobot:enabled:hover,#dataDialog #stopRecording:enabled:hover { background:#e7d9f2 }
 .robotStop::before { content:""; width:12px; height:12px; background:currentColor; border-radius:2px }
 #stopRecording { width:100%; margin-bottom:12px }
