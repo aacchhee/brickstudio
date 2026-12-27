@@ -62,7 +62,7 @@ body { margin:0; overflow:hidden; }
 }
 /* Keep the status light clear of Settings, including the longer Norwegian title. */
 @media(max-width:415px) {
-  #quarto-document-content .nav-tabs .nav-link { font-size:.78rem; padding-inline:.25rem; }
+  #quarto-document-content .nav-tabs .nav-link { font-size:clamp(12px, 3.33vw, .78rem); padding-inline:3px; }
   #quarto-document-content .nav-tabs .nav-item { flex-shrink:1; }
   #siteState:not(.failed) { flex:none; padding-inline:4px; gap:0; }
 }

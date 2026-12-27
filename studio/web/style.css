@@ -88,9 +88,11 @@ header svg { flex-shrink:0 }
 #canvas .blocklyToolboxCategoryLabel { font-size:calc(15px * var(--size)) }
 /* Reclaim the unused category icon column for block inputs on phones. */
 @media(max-width:490px) {
-  #canvas .blocklyToolboxCategoryIcon { display:none }
-  #canvas .blocklyToolboxCategoryLabel { font-size:calc(13px * var(--size)) }
-  html #canvas .blocklyToolbox .blocklyToolboxCategory { padding-right:3px; margin-inline:3px }
+  #canvas .blocklyToolboxCategoryIcon { width:0 }
+  #canvas .blocklyToolboxCategoryLabel {
+    display:inline-block; white-space:normal; width:min-content; line-height:1.15; font-size:calc(13px * var(--size))
+  }
+  #canvas .blocklyToolbox .blocklyToolboxCategory { padding-inline:2px 3px!important; margin-inline:3px }
 }
 #canvas .blocklyMainBackground { fill-opacity:.9 }
 /* Scale the pinned Blockly 12 sprite inside its translated drag target. */
