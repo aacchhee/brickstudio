@@ -2,7 +2,7 @@
 
 Prioritise a clear classroom workflow, reliable core models and offline operation. Check the editor, language switching and guide layout on desktop, tablet and phone. Keep English, Norwegian Bokmål, Russian and German in sync.
 
-- Build with the pinned library and model sources. Never edit staged copies. Follow the model repository's AGENTS.md for admission and release decisions.
+- Build with the pinned library and model sources. Never edit staged copies. Rebuild guide data from the [LDraw and JSON sources](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md). Keep step IDs stable when the displayed numbers change. Follow the model repository's AGENTS.md for admission and release decisions.
 - Keep the main catalogue for complete guides with working APIs and the existing red API entries awaiting steps. Exclude proprietary robots and drafts from cards, filters and search. One footer link leads to source links and a distinct work-in-progress list. Reports must reference main/robots/<id>, never a temporary branch.
 - Follow the [guide rules](https://github.com/aacchhee/ev3-models/blob/main/BUILDING-GUIDE-RULES.md) for each version. Show and open the best version matching all filters, green before yellow before red. Show each option’s own symbol, colour and translated label in Versions. Keep explicit choices and deep links, wiring and reports tied to that version. Test a mixed family in all four languages.
 - Ask about actual wiring at the start of model setup. Use named physical assignments passed as parameters. Detect duplicates. Keep physical connections separate from simulated values. Show last-read types in the virtual brick panel. Never deduce left and right from identical motors or silently edit student code.
