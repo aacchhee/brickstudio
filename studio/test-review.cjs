@@ -43,7 +43,8 @@ module.exports = async function review({page, click, methods}) {
       await click(id);
       const invoked = methods.slice(index);
       const message = await page.textContent('footer');
-      if (invoked.length || !await page.isVisible('footer.error') || !message.toLowerCase().includes(kind)) {
+      const expected = await page.evaluate(kind=>t(kind==='disabled'?'disabledBlock':'blockComment'),kind);
+      if (invoked.length || !await page.isVisible('footer.error') || message!==expected) {
         failures.push(kind+' / '+id+' called '+invoked.join(',')+' and reported '+message);
       }
       assert.deepEqual(await verify(),restored);
