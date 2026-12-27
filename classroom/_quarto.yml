@@ -1,0 +1,15 @@
+project:
+  type: website
+  output-dir: _site
+  render: [index.qmd]
+
+website:
+  title: Brick Studio
+  search: false
+
+format:
+  html:
+    page-layout: full
+    toc: false
+    theme: default
+    css: classroom.css

@@ -1,0 +1,77 @@
+"""Add the newest shared AI feedback from CTM Assessment to the editor.
+
+The version is not pinned: every build takes the bundle that courses install.
+Set CTM_BUNDLE to a downloaded ctm-assessment.zip to build without a network.
+"""
+
+from io import BytesIO
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from urllib.request import urlopen
+from zipfile import ZipFile
+
+URL = "https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip"
+FEEDBACK = "_extensions/ctm-libs/feedback/"
+FILES = {FEEDBACK + name: name for name in (
+    "feedback-core.js", "feedback-dom.js", "ai-feedback.js", "ai-feedback.css",
+    "anthropic-sdk.js", "anthropic-sdk.LICENSE")} | {
+    "LICENSE": "ctm-LICENSE.txt", "resolved-repos.json": "ctm-sources.json"}
+
+
+def upstream_brand(controller):
+    preset = re.search(r"""name: ['"]([A-Za-z]+) \(Anthropic\)['"]""", controller)
+    return preset[1] if preset else None
+
+
+def provider_copy(assets):
+    """Use the provider name in display copy and keep the API's model IDs."""
+    brand = upstream_brand(assets["ai-feedback.js"].decode("utf-8"))
+    if not brand:
+        return
+
+    for name, body in assets.items():
+        if not name.endswith(".js"):
+            continue
+        text = body.decode("utf-8")
+        if name in ("ai-feedback.js", "feedback-core.js"):
+            text = text.replace(f"{brand} (Anthropic)", "Anthropic").replace(
+                f"https://platform.{brand.lower()}.com", "https://console.anthropic.com")
+            text = re.sub(rf"(?<![a-zA-Z0-9_]){brand}(?![a-zA-Z0-9_-])", "Anthropic", text)
+        if name == "ai-feedback.js":
+            # Keep the provider's exact ID in the request, including after selection.
+            literal = "".join(f"\\u{ord(char):04x}" for char in brand)
+            label = ("const item = m => ({ value: m.id, title: m.id, "
+                     "detail: m.name && m.name !== m.id ? m.name : '' });")
+            text = text.replace(label,
+                f"const providerName = new RegExp({json.dumps(literal)}, 'gi');\n"
+                "        const displayModel = value => (value || '').replace(providerName, 'Anthropic');\n"
+                "        const item = m => ({ value: m.id, title: displayModel(m.id), "
+                "detail: m.name && m.name !== m.id ? displayModel(m.name) : '' });")
+        # JavaScript escapes preserve the provider's wire names and SDK properties.
+        text = re.sub(brand, lambda match: f"\\u{ord(match[0][0]):04x}" + match[0][1:],
+                      text, flags=re.IGNORECASE)
+        assets[name] = text.encode("utf-8")
+
+
+def main(dist):
+    local = os.environ.get("CTM_BUNDLE")
+    if local:
+        data = Path(local).read_bytes()
+    else:
+        with urlopen(URL, timeout=90) as response:
+            data = response.read()
+    target = Path(dist, "feedback")
+    target.mkdir(parents=True, exist_ok=True)
+    with ZipFile(BytesIO(data)) as bundle:
+        assets = {name: bundle.read(source) for source, name in FILES.items()}
+    provider_copy(assets)
+    for name, body in assets.items():
+        (target / name).write_bytes(body)
+    print("AI feedback from", local or URL)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

@@ -1,0 +1,38 @@
+---
+pagetitle: "Brick Studio"
+engine: markdown
+include-in-header:
+  text: |
+    <link rel="icon" href="data:,">
+---
+
+::: {.panel-tabset}
+
+## Brick Studio {#studio}
+
+```{=html}
+<iframe title="Brick Studio · EV3" src="editor/index.html" allow="serial 'self'" id="studioFrame"></iframe>
+```
+
+## Build guides {#build}
+
+```{=html}
+<iframe title="EV3 · Build guides" src="editor/build.html" id="buildFrame"></iframe>
+```
+
+:::
+
+```{=html}
+<select id="siteLanguage" aria-label="Language">
+<option value="en">English</option><option value="nb">Norsk bokmål</option>
+<option value="ru">Русский</option><option value="de">Deutsch</option>
+</select>
+<li id="siteState" role="presentation"><span role="status"></span><button type="button" hidden></button></li>
+<button id="siteAI" type="button" aria-label="AI settings"></button>
+<details id="credits"><summary aria-label="About Brick Studio">ⓘ</summary>
+<div><a href="https://github.com/aacchhee/brickstudio" id="sourceLabel">Brick Studio source</a> · <a href="./GPL-3.0.txt">GPL v3 or later</a> · <a href="https://github.com/aacchhee/ev3_lib/tree/v1.0.0">EV3 library source</a><br>
+<a href="https://github.com/ChristophGaukel/ev3-python3">ev3_dc</a> 0.9.10.2 · Christoph Gaukel (<a href="./ev3-dc-notice.txt" id="changesLabel">changes</a>)<br>
+<a href="./ctm-sources.json">CTM Assessment</a> · <a href="./ctm-LICENSE.txt">AGPL v3</a> · <a href="./coi-MIT.txt" id="workerLabel">Isolation worker</a><br>
+<span id="manualLabel">Manuals and redraws based on</span> <a href="https://ev3lessons.com/en/RobotDesigns.html">EV3Lessons</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a></div></details>
+<script src="boot.js"></script>
+```

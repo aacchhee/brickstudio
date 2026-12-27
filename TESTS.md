@@ -1,0 +1,36 @@
+# Offline test suites
+
+- [EV3 Library](https://github.com/aacchhee/ev3_lib/tree/main/tests) checks
+  commands, device protocols, the inspector, logic, loop limits, motion,
+  programs, readings, rehearsal, robot behavior, runtime and upload.
+- [EV3 Models](https://github.com/aacchhee/ev3_models/tree/main/tests) checks
+  axes, bench fixtures, builders, catalogue direction and bytecode, community
+  models, device profiles, EV3Lessons, examples, FLLCasts, navigation,
+  methods, profiles, result handling, Robotsquare, motion safety and waits.
+  Its guide tests check the catalogue, the local guide reader, step pictures
+  and translations. The LDraw check verifies CAD part references on model branches.
+- [Brick Studio](tests) checks lessons, file exchange, indentation, text
+  preservation, bytecode from blocks, diagnostics, Python, previews, practice
+  and transport. Browser tests cover the editor, guide reader, custom blocks,
+  step reviews, AI feedback and the full offline website. Android runs unit and
+  emulator tests. Windows opens the packaged app and compiles the chime.
+
+Shared simulator and wire fixtures live in
+[ev3_lib.testing](https://github.com/aacchhee/ev3_lib/blob/main/ev3_lib/testing.py).
+The workflows run Python suites in normal and optimized mode. The library
+workflow also compares rebuilt sample programs with the checked-in bytecode.
+
+## Python test file locations
+
+The names below omit the `test_` prefix and `.py` suffix.
+
+| Suite | Files |
+| --- | --- |
+| EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
+| EV3 Models | `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `classroom_guides`, `community`, `device_profiles`, `ev3lessons`, `examples`, `fllcasts`, `guidance`, `methods`, `models`, `profiles`, `review`, `robotsquare`, `stack_audit`, `studio_waits` |
+| Brick Studio | `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport` |
+
+The model-specific device cases are in `device_profiles`. The catalogue
+image check moved from `loop_limits` to `catalogue_images`. Guide inventory
+and publishing cases are in EV3 Models. Classroom rehearsal and transport
+cases are in Brick Studio.

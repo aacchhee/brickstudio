@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "brickstudio"
+version = "1.0.0"
+description = "Brick Studio lessons and editor for LEGO Mindstorms EV3"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+license-files = ["LICENSE"]
+dependencies = ["ev3-lib==1.0.0"]
+
+[project.optional-dependencies]
+windows = ["pywebview==6.1"]
+
+[tool.setuptools]
+packages = ["studio"]
+
+[tool.setuptools.package-data]
+studio = ["py.typed"]
