@@ -54,6 +54,9 @@ async function checkCompactGuide(book) {
   assert.equal(await zoom.evaluate(control=>control.open),false);
   assert.equal(await menu.evaluate(control=>control===document.activeElement),true);
 
+  // Optional hardware is a reference on every tab, never a wiring action.
+  const devices=book.locator('#ports [data-part]');
+  assert.deepEqual(await devices.allTextContents(),['99455','95648','99380','95650','95652']);
   await book.locator('#sure summary').click();
   assert.equal(await book.locator('#sure').evaluate(status=>status.open),true);
   await book.keyboard.press('Escape');
@@ -66,6 +69,11 @@ async function checkCompactGuide(book) {
     const bottom=bounds.y+bounds.height;
     for (const secondary of ['#guideWiring','#modelDirectory','#builtIt','#problem'])
       assert.ok((await book.locator(secondary).boundingBox()).y>bottom,id+' '+secondary);
+    await book.locator('#ports [data-part="99380"]').click();
+    assert.equal(await book.locator('#partNumber').innerText(),'99380');
+    assert.match(await book.locator('#partSets').innerText(),/45544/);
+    await book.locator('#closePart').click();
+    assert.equal(await tab.getAttribute('aria-selected'),'true');
   }
   await book.locator('#lang').selectOption('en');
   await book.locator('#list').click();
@@ -79,10 +87,25 @@ async function checkCompactGuide(book) {
     }
     assert.equal(await book.locator('.step:visible span[lang]:visible').getAttribute('lang'),language);
     if (id==='simple-sugo') {
-      const notes=await book.locator('#needs .line').allTextContents();
+      const notes=await book.locator('#needs li').allTextContents();
       assert.equal(notes.length,2);
       assert.match(notes[0],/55981.*20896/);
       assert.match(notes[1],/45544/);
+      assert.equal(await book.locator('#needs [data-part]').count(),3);
+      const sensor=book.locator('#needs [data-part="95650"]');
+      assert.equal(await book.locator('#needs img').count(),0);
+      await sensor.click();
+      assert.ok(await book.locator('#partPicture').isVisible());
+      assert.equal(await book.locator('#partNumber').innerText(),'95650');
+      assert.match(await book.locator('#partSets').innerText(),/45544[\s\S]*31313/);
+      assert.doesNotMatch(await book.locator('#partSets').innerText(),/45560/);
+      await book.locator('#closePart').click();
+      for (const part of [55981,20896]) {
+        await book.locator('[data-part="'+part+'"]').click();
+        assert.equal(await book.locator('#partNumber').innerText(),'55981 / 20896');
+        assert.equal(await book.locator('#partSets').isVisible(),false);
+        await book.locator('#closePart').click();
+      }
       const source=book.locator('#credits a');
       assert.match(await source.getAttribute('href'),/^https:\/\/ev3lessons\.com\/RobotDesigns\/instructions\/EV3SuGo\.pdf(#page=\d+)?$/);
       assert.equal(await source.getAttribute('target'),'_blank');
@@ -162,24 +185,93 @@ async function checkReports(book) {
   }
   await book.locator('#colour').selectOption('');
   await book.locator('#kit').selectOption('core');
-  assert.equal(await discovery.locator('.mark').getAttribute('data-colour'),'red');
+  // Basic and range need just one Core Set. Dual needs an extra colour sensor.
+  assert.equal(await discovery.locator('.mark').getAttribute('data-colour'),'yellow');
   await book.locator('#colour').selectOption('green');
   assert.equal(await discovery.count(),0);
+  await book.locator('#kit').selectOption('core-plus');
+  assert.match(await discovery.locator('small').innerText(),/Core \+ colour sensor/);
+  await discovery.dispatchEvent('click');
+  await book.locator('#stepNumber').selectOption('0');
+  assert.match(await book.locator('#needs').innerText(),/45544[\s\S]+1 colour sensor/);
+  await book.locator('#list').click();
   await book.locator('#clear').click();
   await book.evaluate(saved=>{Object.assign(status,saved); drawCards();},original);
-  assert.deepEqual(await book.locator('#kit option').evaluateAll(all=>all.map(option=>option.value)),['','core','home','two','more']);
-  for (const [set,shown,hidden] of [['core','cor3','rac3r'],['home','rac3r','cor3'],['two','porter','cor3'],['more','seesaw','cor3']]) {
+  assert.deepEqual(await book.locator('#kit option').evaluateAll(all=>all.map(option=>option.value)),['','core','core-plus','home','home-plus','two','more']);
+  for (const [set,shown,hidden] of [
+    ['core','cor3','droidbot-2'],['home','rac3r','porter'],
+    ['core-plus','droidbot-2','cor3'],['core-plus','simple-sugo','porter'],
+    ['home-plus','porter','rac3r'],['home-plus','enterprise','discovery'],
+    ['two','quadcopter','porter'],['two','seesaw','droidbot-2'],['more','sambot','cor3']
+  ]) {
     await book.locator('#kit').selectOption(set);
     assert.equal(await book.locator('#cards [data-id='+shown+']').count(),1);
     assert.equal(await book.locator('#cards [data-id='+hidden+']').count(),0);
   }
   await book.locator('#kit').selectOption('');
+  await book.locator('[data-id=quadcopter]').dispatchEvent('click');
+  assert.equal(await book.locator('#needsTitle').innerText(),'Base sets');
+  assert.match(await book.locator('#needs').innerText(),/2 Core Sets 45544[\s\S]+second EV3 brick/);
+  await book.locator('#list').click();
+  const oldSize=book.viewportSize();
+  await book.setViewportSize({width:320,height:720});
+  await book.locator('#lang').selectOption('ru');
+  await book.locator('[data-id=compact-bot]').dispatchEvent('click');
+  assert.ok(await book.evaluate(()=>{
+    zoom(300);
+    const rect=document.querySelector('#drawings .length').getBoundingClientRect();
+    const fits=rect.width>0 && rect.right<=document.documentElement.clientWidth+1;
+    zoom(100);
+    return fits;
+  }),'The square length label fits on a narrow screen');
+  const axle=book.locator('[data-part="6587"]');
+  await axle.click();
+  assert.equal(await book.locator('#partName').innerText(),'Ось 3L с шипом');
+  assert.equal(await book.locator('#partLength').innerText(),'3');
+  assert.match(await book.locator('#partSets').innerText(),/45544[\s\S]*31313[\s\S]*45560/);
+  assert.ok(await book.locator('#partPicture').evaluate(async img=>{
+    await img.decode();
+    return img.src.startsWith('data:image/webp;') && img.naturalWidth>0;
+  }));
+  await book.keyboard.press('ArrowRight');
+  await book.keyboard.press('Escape');
+  await book.locator('#partCard').waitFor({state:'hidden'});
+  assert.equal(await book.locator('#stepNumber').inputValue(),'0');
+  assert.ok(await axle.evaluate(b=>document.activeElement===b));
+  await book.locator('[data-part="4519"]').click();
+  assert.match(await book.locator('#partSets').innerText(),/45544[\s\S]*31313/);
+  await book.locator('#closePart').click();
+  await book.locator('#list').click();
+  await book.locator('[data-id=sambot]').dispatchEvent('click');
+  const note=book.locator('#needs');
+  for (const lang of ['ru','de','nb','en']) {
+    await book.locator('#lang').selectOption(lang);
+    const visible=await note.innerText();
+    assert.match(visible,/45544[\s\S]+95652[\s\S]+32526[\s\S]+64179[\s\S]+56145[\s\S]+55978/);
+    const headings=await note.locator('h3').allTextContents();
+    assert.equal(new Set(headings).size,4);
+    if (lang==='en') {
+      assert.deepEqual(headings,['Motors and sensors','Frame','Wheels','Scoop and weights']);
+      assert.equal(await note.locator('h3 + p').first().innerText(),'1 large motor (95658) and 1 ultrasonic sensor (95652)');
+    }
+    assert.equal(await note.locator('details[open]').count(),0);
+    assert.doesNotMatch(visible,/44309/);
+    await note.locator('summary').click();
+    assert.match(await note.innerText(),/44309/);
+    assert.ok(await note.evaluate(box=>box.scrollWidth<=box.clientWidth+1));
+  }
+  await book.locator('#stepNext').click();
+  assert.equal(await note.isVisible(),false);
+  await book.locator('#stepPrev').click();
+  assert.equal(await note.isVisible(),true);
+  await book.locator('#list').click();
+  await book.setViewportSize(oldSize);
   await book.locator('[data-id=homi3]').dispatchEvent('click');
   assert.equal(await book.locator('#mark').textContent(),"Follows the official manual");
   assert.equal(await book.locator('#problem').isVisible(),false);
   // The first step names the set to have ready. Later steps leave the room to the drawing.
   assert.equal(await book.locator('#variantsTab').isVisible(),false);
-  assert.match(await book.locator('#needs').innerText(),/^Before you start\s+You need one EV3 Home set, 31313/);
+  assert.match(await book.locator('#needs').innerText(),/^Base set\s+Home Set 31313$/);
   await book.locator('#stepNext').click();
   assert.equal(await book.locator('#needs').isVisible(),false);
   await book.locator('#stepPrev').click();

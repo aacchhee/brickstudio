@@ -72,6 +72,12 @@ Stay connected. After an interruption check the EV3 before trying again.
 
 ## Using the build guides
 
+Use **Sets** to find a build for the equipment you have. **Core 45544 + extras** and **Home 31313 + extras** include builds that need just a few additional parts. For example, both sets contain a colour sensor. If the guide calls for one more, a spare or borrowed sensor works. A second EV3 brick counts as an additional set, even when it controls the robot remotely.
+
+The first step names the **Base set** or **Base sets** for your version. When the guide says “+ the parts below”, add the quantities under **Motors and sensors**, **Frame**, **Wheels** and any special assemblies. Options and substitutes are listed separately. Open **Part details** where available for more information. Changing guides leaves your code and actual wiring choices alone.
+
+Tap an underlined part number to open a picture card. **Found in** lists all standard EV3 sets known to contain that part. For example, tap **95650** to see the colour sensor and its two sets. Optional motors and sensors also have clickable numbers in the suggested port list. Looking at a part leaves the program and wiring unchanged. A number in a black square gives the length of a beam or axle. Close the card to keep building at the same step. The pictures in these cards work offline.
+
 On smaller screens, the arrow returns to the catalogue. The book opens **Build**,
 the light bulb opens **Projects** and the stacked squares open **Variants** when
 available. Tap the percentage to show the zoom controls. Tap the middle button
@@ -107,7 +113,7 @@ building pictures in the browser. For additional illustrated EV3Lessons manuals,
 use the download control on the individual guide. Check offline access again
 after a site update.
 
-Choose a robot by its picture. Use **Back** or **Next** for one step at a time. Select the step count to jump anywhere in the build. **View this stage** shows the entire assembly for that group of steps. Tap a drawing to enlarge it. The picture download includes the step drawings. Follow the classroom port map when wiring your robot.
+Choose a robot by its picture. Use **Back** or **Next** for one step at a time. Select the step count to jump anywhere in the build. **View this stage** shows the entire assembly for that group of steps. Tap a drawing to enlarge it. The picture download includes the step drawings. The guide suggests a port for each device. In the editor, check the wiring against your program.
 
 Triple Torque has 50 steps. Flipper has 49, including the separate remote. For example, step 22 of Triple Torque shows LXF 19.4. The original numbers help teachers compare a detail with the source model. See the [plan for rotating assemblies](SIMULATION_PLAN.md#rotating-a-build).
 Other manuals link to the original sources, including PDFs, videos and books.
@@ -149,7 +155,7 @@ Use Quarto 1.9.35, Node 22+ and Python 3.12 with the project requirements.
 The build uses the current CTM Assessment bundle and records its archive digest. The Windows and Android apps open the guides in the browser.
 
 ```sh
-git clone --branch v1.1.6 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
+git clone --branch v1.1.7 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
 npm --prefix classroom ci --ignore-scripts

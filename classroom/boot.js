@@ -43,11 +43,19 @@ document.getElementById('studioFrame').addEventListener('load',()=>setTimeout(()
   if (!heard) showState({text:loading[current][1],failed:true,reload:loading[current][2]});
 },1500));
 const siteLanguage=document.getElementById('siteLanguage');
+// Paint the visible tab before updating a hidden editor or guide. Skip stale choices.
+function syncLanguage(frame) {
+  const studioLanguage=current;
+  const send=()=>{
+    if (current===studioLanguage) frame.contentWindow.postMessage({studioLanguage},location.origin);
+  };
+  if (frame.getClientRects().length) send();
+  else requestAnimationFrame(()=>requestAnimationFrame(send));
+}
 siteLanguage.onchange=()=>{
   setLanguage(siteLanguage.value);
   try { localStorage.setItem('lesson-language',current); } catch {}
-  for (const frame of [editorFrame,guideFrame])
-    frame.contentWindow.postMessage({studioLanguage:current},location.origin);
+  for (const frame of [editorFrame,guideFrame]) syncLanguage(frame);
 };
 // The settings belong to the editor, where the questions are asked.
 const siteAI=document.getElementById('siteAI');
@@ -102,7 +110,7 @@ window.addEventListener('message',event=>{
   }
   if (event.data?.guide!=='ready') setLanguage(event.data?.studioLanguage);
   const frame=event.data?.guide==='ready'||fromEditor ? guideFrame : editorFrame;
-  frame.contentWindow.postMessage({studioLanguage:current},location.origin);
+  syncLanguage(frame);
 });
 
 function setConnectionSetup(state) {
