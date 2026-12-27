@@ -89,6 +89,36 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   const call = async () => (await read()).find(b => b.op === 'start').body[0].args;
   const sum = {op:'plus',args:[3,4]};
   assert.deepEqual(await call(),['drive_square',{op:'args',args:[2,sum]}]);
+  // Selection must never paint over the rainbow fill or the block's labels.
+  const rainbow = await page.evaluate(() => {
+    const define=editor.workspace.getBlocksByType('ev_define')[0];
+    const call=editor.workspace.getBlocksByType('ev_call')[0];
+    const focus=Blockly.getFocusManager();
+    const style = block => {
+      const root=block.getSvgRoot();
+      const body=getComputedStyle(root.querySelector(':scope > .blocklyPath:not(.blocklyPathSelected)'));
+      const outline=getComputedStyle(root.querySelector(':scope > .blocklyPathSelected'));
+      const labels=[...block.getFields()].filter(field=>field instanceof Blockly.FieldLabel)
+        .map(field=>getComputedStyle(field.getSvgRoot().querySelector('text')).fill);
+      return {fill:body.fill, opacity:body.fillOpacity, outline:outline.fill, glow:outline.filter, labels};
+    };
+    focus.focusNode(define);
+    const selected=style(define);
+    focus.focusNode(call);
+    call.setDragging(true);
+    const dragging=style(call);
+    call.setDragging(false);
+    focus.focusNode(editor.workspace);
+    return [selected,dragging];
+  });
+  for (const state of rainbow) {
+    assert.match(state.fill,/#rainbow/);
+    assert.equal(state.opacity,'1');
+    assert.equal(state.outline,'none');
+    assert.match(state.glow,/#blocklySelectedGlowFilter/);
+    assert.ok(state.labels.length >= 3);
+    assert.ok(state.labels.every(fill=>fill==='rgb(255, 255, 255)'));
+  }
   await shot('4-used');
   await click('python');
   let code = await page.inputValue('#code');

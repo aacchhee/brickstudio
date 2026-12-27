@@ -353,7 +353,9 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 @media(prefers-reduced-motion:reduce) { * { transition:none!important } }
 /* Blocks that students make themselves. */
 .paint { position:absolute }
-#canvas .rainbow>.blocklyPath { fill:url(#rainbow) }
+/* Blockly draws a separate selection path above the block and its labels. */
+#canvas .rainbow>.blocklyPath:not(.blocklyPathSelected) { fill:url(#rainbow) }
+#canvas .rainbow.blocklyDragging>.blocklyPath:not(.blocklyPathSelected) { fill-opacity:1 }
 #canvas .rainbow .ownInput { font-weight:700 }
 #own { width:27rem; color:var(--ink) }
 #own h2 { margin-top:0 }
