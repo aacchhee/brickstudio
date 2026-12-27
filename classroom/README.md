@@ -27,7 +27,7 @@ The two editor views share one Python lesson. VS Code uses the
 
 ## Check the actual cables
 
-The build guide shows the suggested **Ports** for each version. It never reads the EV3. Its design credit opens the original instructions. A **YouTube** link, when available, opens the video externally.
+On the **Build** tab, tap **Ports** below any step to check the suggested connections for your version. The list opens automatically on the last step. You can close it again. The guide never reads the EV3. Its design credit opens the original instructions. A **YouTube** link, when available, opens the video externally.
 
 In either **Blocks** or **Python**, open the menu and choose **Map ports** under **EV3 robot**. Choose a model and specify the actual connections. Switch off the EV3 before changing cables. Power it on and connect in Studio to read the ports, or enter them manually. The preset fills only required ports. Select optional accessories yourself, even after a scan. Confirm wheel sides and sensor directions yourself. The optional Python snippet is for the EV3 Models package. The editor leaves your program unchanged.
 

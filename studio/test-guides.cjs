@@ -7,6 +7,22 @@ async function checkCompactGuide(book) {
   const size=book.viewportSize();
   const zoom=book.locator('#guideZoom'), menu=book.locator('#zoomMenu');
   await book.locator('[data-id=discovery]').dispatchEvent('click');
+  const ports=book.locator('#ports'), toggle=book.locator('#wiring'), steps=book.locator('#stepNumber');
+  assert.ok(await toggle.isVisible());
+  assert.equal(await ports.isVisible(),false);
+  await toggle.click();
+  await book.locator('#lang').selectOption('ru');
+  assert.ok(await ports.isVisible());
+  await steps.selectOption('25');
+  assert.equal(await ports.isVisible(),false);
+  await book.locator('#stepNext').click();
+  assert.ok(await ports.isVisible());
+  await toggle.click();
+  await book.locator('#lang').selectOption('en');
+  assert.equal(await ports.isVisible(),false);
+  await book.locator('#stepPrev').click();
+  await book.locator('#stepNext').click();
+  assert.ok(await ports.isVisible());
   for (const width of [320,360,375,390,600]) {
     await book.setViewportSize({width,height:820});
     for (const language of ['en','nb','ru','de']) {
@@ -57,7 +73,7 @@ async function checkCompactGuide(book) {
   assert.equal(await zoom.evaluate(control=>control.open),false);
   assert.equal(await menu.evaluate(control=>control===document.activeElement),true);
 
-  // Optional hardware is a reference on every tab, never a wiring action.
+  // The Build tab keeps optional parts within reach without crowding other tabs.
   const devices=book.locator('#ports [data-part]');
   assert.deepEqual(await devices.allTextContents(),['99455','95648','99380','95650','95652']);
   await book.locator('#sure summary').click();
@@ -70,14 +86,19 @@ async function checkCompactGuide(book) {
     const panel=book.locator('#'+await tab.getAttribute('aria-controls'));
     const bounds=await panel.boundingBox();
     const bottom=bounds.y+bounds.height;
-    for (const secondary of ['#guideWiring','#modelDirectory','#builtIt','#problem'])
+    for (const secondary of ['#modelDirectory','#builtIt','#problem'])
       assert.ok((await book.locator(secondary).boundingBox()).y>bottom,id+' '+secondary);
+    assert.equal(await toggle.isVisible(),id==='buildTab');
+    assert.equal(await ports.isVisible(),id==='buildTab');
+    if (id!=='buildTab') continue;
     await book.locator('#ports [data-part="99380"]').click();
     assert.equal(await book.locator('#partNumber').innerText(),'99380');
     assert.match(await book.locator('#partSets').innerText(),/45544/);
     await book.locator('#closePart').click();
     assert.equal(await tab.getAttribute('aria-selected'),'true');
   }
+  await book.locator('#buildTab').click();
+  await steps.selectOption('0');
   await book.locator('#lang').selectOption('en');
   await book.locator('#list').click();
   // Switching language in the catalogue must reach the next guide on opening.
@@ -123,6 +144,12 @@ async function checkCompactGuide(book) {
       assert.equal(await video.getAttribute('href'),'https://www.youtube.com/watch?v=WTfB839J_Ew');
       assert.equal(await video.getAttribute('target'),'_blank');
       assert.equal(await book.locator('iframe,video').count(),0);
+      assert.ok(await toggle.isVisible());
+      assert.equal(await ports.isVisible(),false);
+      for (const [step,open] of [[8,false],[9,false],[10,true]]) {
+        await steps.selectOption(String(step-1));
+        assert.equal(await ports.isVisible(),open,language+' SuGO step '+step);
+      }
       const wiring=await book.locator('#guideWiring').innerText();
       assert.doesNotMatch(wiring+credit,/simple-sugo|WebP|Illustrated guide|Lesson wiring/);
       assert.deepEqual(await book.locator('#ports b').allTextContents(),['A','D','1','4']);
@@ -131,6 +158,7 @@ async function checkCompactGuide(book) {
         assert.equal(await book.locator('#wiring').innerText(),'Ports');
         assert.match(wiring,/Left motor[\s\S]*Right motor/);
       }
+      await steps.selectOption('0');
     } else {
       assert.equal(await book.locator('#videoLink').getAttribute('href'),null);
     }
@@ -267,6 +295,11 @@ async function checkReports(book) {
   assert.equal(await note.isVisible(),false);
   await book.locator('#stepPrev').click();
   assert.equal(await note.isVisible(),true);
+  for (const [step,open] of [[38,false],[66,false],[67,true]]) {
+    await book.locator('#stepNumber').selectOption(String(step-1));
+    assert.equal(await book.locator('#ports').isVisible(),open,'SamBot step '+step);
+  }
+  await book.locator('#stepNumber').selectOption('0');
   await book.locator('#list').click();
   await book.setViewportSize(oldSize);
   await book.locator('[data-id=homi3]').dispatchEvent('click');
@@ -744,6 +777,12 @@ module.exports=async book=>{
   assert.equal(await book.locator('#page').inputValue(),'6');
   await book.locator('#picture').evaluate(image=>image.decode());
   assert.equal(await book.locator('#picture').evaluate(image=>image.naturalWidth),1701);
+  assert.equal(await book.locator('#ports').isVisible(),false);
+  await book.locator('#page').fill('8');
+  await book.locator('#page').press('Tab');
+  assert.ok(await book.locator('#ports').isVisible());
+  await book.locator('#prev').click();
+  assert.equal(await book.locator('#ports').isVisible(),false);
   await book.locator('#page').fill('1');
   await book.locator('#page').press('Tab');
   await book.locator('#next').click();
