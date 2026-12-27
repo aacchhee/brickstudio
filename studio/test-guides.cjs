@@ -59,6 +59,23 @@ async function checkCompactGuide(book) {
   }
   await book.locator('#lang').selectOption('en');
   await book.locator('#list').click();
+  // Switching language in the catalogue must reach the next guide on opening.
+  for (const [id,language] of [['simple-sugo','ru'],['discovery','de'],['simple-sugo','en']]) {
+    await book.locator('#lang').selectOption(language);
+    await book.locator('[data-id="'+id+'"]').dispatchEvent('click');
+    if (id==='simple-sugo' && await book.locator('#variantsTab').isVisible()) {
+      await book.locator('#variantsTab').click();
+      await book.locator('[data-version="simple-sugo"]').click();
+    }
+    assert.equal(await book.locator('.step:visible span[lang]:visible').getAttribute('lang'),language);
+    if (id==='simple-sugo') {
+      const notes=await book.locator('#needs .line').allTextContents();
+      assert.equal(notes.length,2);
+      assert.match(notes[0],/55981.*20896/);
+      assert.match(notes[1],/45544/);
+    }
+    await book.locator('#list').click();
+  }
   await book.setViewportSize(size);
 }
 

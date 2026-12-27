@@ -205,7 +205,7 @@ Edit model instructions using the [step plan standard](https://github.com/aacchh
 Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop package uses pywebview and PyInstaller. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares no internet permission and asks for Bluetooth access only on request.
 
 ```powershell
-git clone --branch v1.1.3 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
+git clone --branch v1.1.4 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
 npm.cmd --prefix studio run build
