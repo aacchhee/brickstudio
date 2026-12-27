@@ -34,10 +34,16 @@ async function checkCompactGuide(book) {
   }
 
   await book.setViewportSize({width:320,height:820});
+  const controls=()=>book.locator('#guideNav, .stepBar').evaluateAll(rows=>rows.map(row=>{
+    const box=row.getBoundingClientRect();
+    return [box.width,box.height];
+  }));
+  const normal=await controls();
   await menu.click();
   for (let scale=125;scale<=300;scale+=25) {
     await book.locator('#more').click();
     assert.equal(await menu.textContent(),scale+'%');
+    assert.deepEqual(await controls(),normal,'Keep both navigation rows fixed at '+scale+'%');
     assert.ok(await book.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
   }
   await book.locator('#less').click();
