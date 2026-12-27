@@ -357,3 +357,16 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #portGrid .uncertain { background:#ffdf9f; color:#653500 }
 #physical button:hover,#physical button:focus-visible { outline:2px solid #4767ae; outline-offset:1px }
 #deviceName { color:#43536b; overflow-wrap:anywhere }
+
+#dataDialog { width:31rem; color:var(--ink); max-height:calc(92dvh / var(--size)); padding:20px; overflow:auto }
+#dataDialog :is(h2,h3) { margin:0 }
+#dataDialog .dataHeading,#dataDialog label { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px; margin:7px 0 }
+#dataDialog button { background:#edf1f7; color:var(--ink); border-radius:8px; padding:9px 12px; font-weight:600; white-space:normal }
+#dataDialog button:hover { background:#dbe5f4 }
+#dataDialog #runData { background:#8be6cf }
+#dataDialog :is(select,input) { width:48%; min-width:8rem; margin:0; padding:6px 8px; font:inherit; border:1px solid #bcc9db; border-radius:6px }
+#dataDialog .timing,#dataForm { border-bottom:1px solid var(--line); padding:5px 0 10px; margin-bottom:12px }
+#dataDialog p,#savedRuns { font-size:.9rem; line-height:1.4 }
+#dataMessage { color:#394f77; margin-bottom:0 }
+#dataDialog[aria-busy] :is(#dataForm,#refreshData,#savedRuns) { opacity:.6; pointer-events:none }
+#physical #recordData { width:100%; margin-top:6px; font-weight:600 }

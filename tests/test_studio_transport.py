@@ -7,7 +7,7 @@ from unittest.mock import patch
 from lesson import lesson
 from studio.api import CHIME, request_json
 from studio.windows import Bridge, address
-from ev3_lib.testing import ACTIVE, IDLE, RUNNING, STOPPED, PATH
+from ev3libs.testing import ACTIVE, IDLE, RUNNING, STOPPED, PATH
 
 
 class MemoryChannel:
@@ -45,7 +45,7 @@ class MemoryChannel:
         return struct.pack("<H", len(body) + 2) + frame[2:4] + body
 
 
-@patch("ev3_lib.testing.connection.sleep", lambda _: None)
+@patch("ev3libs.testing.connection.sleep", lambda _: None)
 @patch("runner.time.sleep", lambda _: None)
 class StudioLink(unittest.TestCase):
     def test_android_chime_uses_existing_verified_image(self):
@@ -67,7 +67,7 @@ class StudioLink(unittest.TestCase):
             self.assertEqual(link.commands[-1][5], 0x94)
 
     def test_direct_sound_writes_no_file_and_only_sends_the_two_tones(self):
-        from ev3_lib.testing import ev
+        from ev3libs.testing import ev
         link = MemoryChannel(IDLE, IDLE, b"", IDLE, b"")
         result = json.loads(request_json(json.dumps(dict(method="direct", program=CHIME)), link))
         self.assertNotIn("error", result)
@@ -117,7 +117,7 @@ class StudioLink(unittest.TestCase):
     def test_windows_explicit_commands_need_no_overwrite_dialog(self):
         bridge = Bridge()
         bridge._device = "AA:BB:CC:DD:EE:FF"
-        with patch("ev3_lib.transport.ev.FileSystem") as connect, patch("studio.windows.respond", return_value={}) as respond:
+        with patch("ev3libs.transport.ev.FileSystem") as connect, patch("studio.windows.respond", return_value={}) as respond:
             for method in ("upload", "play", "direct", "play"):
                 request = {"method": method, "program": CHIME}
                 self.assertEqual(json.loads(bridge.request(json.dumps(request))), {})
@@ -126,7 +126,7 @@ class StudioLink(unittest.TestCase):
 
     def test_windows_no_connection_when_editing_or_cancelling(self):
         bridge = Bridge()
-        with patch("ev3_lib.transport.ev.FileSystem") as connect:
+        with patch("ev3libs.transport.ev.FileSystem") as connect:
             result = json.loads(bridge.request(json.dumps(dict(method="compile", program=CHIME))))
             self.assertEqual(result["size"], 84)
             self.assertIn("error", bridge.request('{"method":"play"}'))

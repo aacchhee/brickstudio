@@ -12,8 +12,8 @@ from unittest.mock import Mock, patch
 from outcomes import Result
 from studio import Lesson, from_python
 from studio.windows import Bridge
-from ev3_lib.testing import simulate
-from ev3_lib.testing import run_both
+from ev3libs.testing import simulate
+from ev3libs.testing import run_both
 from vm_trace import trace
 
 ROOT = Path(__file__).resolve().parents[1]

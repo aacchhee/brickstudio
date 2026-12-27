@@ -10,7 +10,7 @@ import shutil
 from urllib.request import urlopen
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from ev3_lib.build_resources import stage_web_backend
+from ev3libs.build_resources import stage_web_backend
 from studio.ctm import FEEDBACK, upstream_brand
 
 from quarto_build import BUILD, ROOT, SOURCE, render

@@ -11,7 +11,7 @@ from studio.practice import SimulatedBrick
 
 
 class Practice(unittest.TestCase):
-    @patch("ev3_lib.transport.ev.EV3", side_effect=AssertionError("unexpected Bluetooth"))
+    @patch("ev3libs.transport.ev.EV3", side_effect=AssertionError("unexpected Bluetooth"))
     def test_practice_reads_back_and_traces_the_same_bytes(self, _):
         lesson = Lesson(CHIME)
         rehearsal = respond(dict(method="practice", program=CHIME))
@@ -24,7 +24,7 @@ class Practice(unittest.TestCase):
             result = request_json(json.dumps(dict(method=method, source="robot.move('forward',1,'seconds')")))
             self.assertIn("error", json.loads(result))
 
-    @patch("ev3_lib.transport.read_ports", return_value={"B": 7})
+    @patch("ev3libs.transport.read_ports", return_value={"B": 7})
     def test_matching_program_may_run_on_the_robot(self, scan):
         moving = dict(source='robot.motor("B", "clockwise", 1, "seconds")\nrobot.beep(523, 0.1)')
         with patch("robot.run_lesson") as run:

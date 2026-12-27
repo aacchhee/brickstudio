@@ -1,9 +1,9 @@
 # Offline test suites
 
-- [EV3 Library](https://github.com/aacchhee/ev3_lib/tree/main/tests) checks
+- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/main/tests) checks
   commands, device protocols, the inspector, logic, loop limits, motion,
   programs, readings, rehearsal, robot behavior, runtime and upload.
-- [EV3 Models](https://github.com/aacchhee/ev3_models/tree/main/tests) checks
+- [EV3 Models](https://github.com/aacchhee/ev3-models/tree/main/tests) checks
   axes, bench fixtures, builders, catalogue direction and bytecode, community
   models, device profiles, EV3Lessons, examples, FLLCasts, navigation,
   methods, profiles, result handling, Robotsquare, motion safety and waits.
@@ -16,7 +16,7 @@
   emulator tests. Windows opens the packaged app and compiles the chime.
 
 Shared simulator and wire fixtures live in
-[ev3_lib.testing](https://github.com/aacchhee/ev3_lib/blob/main/ev3_lib/testing.py).
+[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/testing.py).
 The workflows run Python suites in normal and optimized mode. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 

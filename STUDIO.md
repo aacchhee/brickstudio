@@ -161,7 +161,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3_lib/blob/main/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/main/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -203,7 +203,7 @@ The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `ch
 Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop package uses pywebview and PyInstaller. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares no internet permission and asks for Bluetooth access only on request.
 
 ```powershell
-git clone --branch v1.0.1 --depth 1 https://github.com/aacchhee/ev3_models.git .deps/ev3_models
+git clone --branch v1.1.1 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
 npm.cmd --prefix studio run build
@@ -215,4 +215,10 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI also runs the packaged Windows executable with `--offline-check`. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3_lib/blob/main/ev3_lib/machine.py), [compilation](https://github.com/aacchhee/ev3_lib/blob/main/ev3_lib/compiler.py), [transport](https://github.com/aacchhee/ev3_lib/blob/main/ev3_lib/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+
+## Recording on the brick
+
+The Windows and Android apps share the [recording controls](classroom/README.md#record-measurements)
+with the browser. After a completed measurement, choose **Save CSV** and a
+local destination. Saving a CSV leaves the open lesson and its filename alone.

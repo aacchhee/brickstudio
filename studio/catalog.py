@@ -1,6 +1,6 @@
 """Editor palette and labels for the EV3 lesson operations."""
 
-from ev3_lib.operations import DEFAULTS, ROBOT_CALLS
+from ev3libs.operations import DEFAULTS, ROBOT_CALLS
 
 GROUPS = dict(Motors="#2465c5", Movement="#ad3782", Display="#7046c7", Sound="#b4387b",
               Events="#ac6500", Control="#bd510b", Sensors="#007e90", Operators="#26774e",

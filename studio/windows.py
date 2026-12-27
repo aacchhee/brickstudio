@@ -7,7 +7,7 @@ import socket
 from threading import Lock
 from urllib.parse import urlencode
 
-from ev3_lib.transport import open_bluetooth
+from ev3libs.transport import open_bluetooth
 
 from .api import respond
 from .language import MAX_SOURCE_CHARS
@@ -27,10 +27,13 @@ class Bridge:
 
     def request(self, raw):
         try:
-            if len(raw) > 120000:
+            if len(raw) > 8_000_000:
+                raise ValueError("tooLarge")
+            req = json.loads(raw)
+            if len(raw) > 120000 and req.get("method") != "exportCsv":
                 raise ValueError("tooLarge")
             with self._lock:
-                return json.dumps(self._handle(json.loads(raw)), allow_nan=False)
+                return json.dumps(self._handle(req), allow_nan=False)
         except Exception as error:
             return json.dumps({"error": str(error) or "Check the lesson or connection"})
 
@@ -52,18 +55,20 @@ class Bridge:
             if len(text) > MAX_SOURCE_CHARS:
                 raise ValueError("tooLarge")
             return {"source": text, "name": Path(paths[0]).name}
-        if method == "export":
+        if method in ("export", "exportCsv"):
             import webview
+            suffix, kind = ((".csv", "CSV (*.csv)") if method == "exportCsv"
+                            else (".py", "Python (*.py)"))
             path = self._window.create_file_dialog(
-                webview.FileDialog.SAVE, save_filename=Path(req.get("name") or "my_lesson.py").name, file_types=("Python (*.py)",))
+                webview.FileDialog.SAVE, save_filename=Path(req.get("name") or "my_lesson.py").name, file_types=(kind,))
             if not path:
                 raise ValueError("cancelled")
             path = Path(path if isinstance(path, str) else path[0])
-            if path.suffix.lower() != ".py":
+            if path.suffix.lower() != suffix:
                 raise ValueError("file")
             path.write_text(req["source"], encoding="utf-8", newline="\n")
             return {"name": path.name}
-        if method not in ("connect", "play", "upload", "direct", "ports"):
+        if method not in ("connect", "play", "upload", "direct", "ports", "runs", "csv"):
             return respond(req)
         if method == "connect":
             mac = address(req["address"])

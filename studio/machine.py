@@ -1,3 +1,3 @@
 """Compatibility imports for the EV3 library."""
 
-from ev3_lib.machine import Machine, Simulator
+from ev3libs.machine import Machine, Simulator

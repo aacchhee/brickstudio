@@ -2,10 +2,10 @@
 
 from textwrap import dedent, indent
 
-from ev3_lib.language import (MAX_SOURCE_CHARS, OPS, Located, every, parameters,
+from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, every, parameters,
                               render, suite, tidy, validate)
-from ev3_lib.language import from_python as parse_python, stacks_of as read_stacks
-from ev3_lib.reader import BUILTINS, node
+from ev3libs.language import from_python as parse_python, stacks_of as read_stacks
+from ev3libs.reader import BUILTINS, node
 
 from .catalog import BLOCKS
 from .comments import preserve

@@ -1,0 +1,90 @@
+'use strict';
+// A recording is an explicit run. Ordinary Run, Save and Simulate keep their usual behaviour.
+function setupRecording() {
+  const dialog=$('dataDialog'), note=$('dataMessage'), files=$('savedRuns');
+  const motors=['both','degrees','speed'];
+  const choices={7:motors,8:motors,1:['touch'],16:['touch'],29:['reflection','ambient','color','rgb'],
+    30:['distance'],32:['angle','gyro_rate'],33:['proximity']};
+  const guarded=fn=>action(async()=>{
+    dialog.setAttribute('aria-busy','true');
+    try { await fn(); }
+    catch(e) {
+      note.textContent=e.message;
+      if (!dialog.open) throw e;
+    } finally { dialog.removeAttribute('aria-busy'); }
+  });
+  function controls(ports) {
+    const grid=$('channels');
+    grid.replaceChildren();
+    for (const port of 'ABCD1234') {
+      const id=ports?.[port], modes=choices[id];
+      if (!modes) continue;
+      const label=document.createElement('label'), menu=document.createElement('select');
+      menu.name=port;
+      for (const mode of ['',...modes]) menu.add(new Option(t('measure_'+mode),mode));
+      label.append(port+' · '+t(deviceKey(id)),menu);
+      grid.append(label);
+    }
+    if (!grid.childElementCount) grid.textContent=t('captureChannels');
+  }
+  async function refresh() {
+    files.replaceChildren();
+    note.textContent=t('captureRead');
+    const {runs,free}=await send('runs');
+    note.textContent=t('captureFree',{free});
+    if (!runs.length) files.textContent=t('captureEmpty');
+    for (const {name,complete,size} of runs) {
+      const row=document.createElement('div'), save=document.createElement('button');
+      row.className='dataHeading';
+      save.textContent=t(complete?'captureSave':'capturePartial');
+      save.disabled=!complete;
+      save.onclick=guarded(async()=>{
+        note.textContent=t('captureRead');
+        const {source}=await send('csv',{name});
+        await send('exportCsv',{name,source});
+        note.textContent=t('captureCopy',{rows:source.split('\n').length-2});
+      });
+      row.append(name+' · '+Math.ceil(size/1024)+' KiB',save);
+      files.append(row);
+    }
+  }
+  $('recordData').onclick=$('recordings').onclick=guarded(async()=>{
+    if (!connected) return;
+    for (const [id,key] of Object.entries({dataTitle:'captureTitle',dataPeriod:'capturePeriod',
+      dataSeconds:'captureSeconds',stopHint:'captureHint',sampleData:'captureOnly',runData:'capturePlay',
+      dataFiles:'captureFiles',refreshData:'captureRefresh'})) $(id).textContent=t(key);
+    $('closeData').ariaLabel=t('cancel');
+    files.replaceChildren();
+    controls(null);
+    note.textContent=t('captureRead');
+    dialog.showModal();
+    const {ports}=await send('ports');
+    controls(ports);
+    await refresh();
+  });
+  $('refreshData').onclick=guarded(refresh);
+  $('closeData').onclick=()=>dialog.close();
+  $('dataForm').onsubmit=e=>e.preventDefault();
+  function start(withProgram) {
+    return guarded(async()=>{
+      if (!connected || !$('dataForm').reportValidity()) return;
+      const channels={};
+      for (const menu of $('channels').querySelectorAll('select')) if (menu.value) channels[menu.name]=menu.value;
+      if (!Object.keys(channels).length) throw Error(t('captureChannels'));
+      if (withProgram && await blocked()) { dialog.close(); return; }
+      const lesson=withProgram?active():{source:'while True:\n    robot.wait(1)'};
+      lesson.capture={channels,period:Number($('period').value),seconds:Number($('secondsData').value)};
+      const {mask}=await send('compile',lesson);
+      note.textContent=mask?t('moving'):t('captureStart');
+      status(note.textContent);
+      const result=await send('play',lesson);
+      const message=result.running==='stopped'?t('stoppedOnRobot'):
+        t(result.running?'captureActive':'captureDone',{name:result.recording});
+      status(message);
+      if (!result.running && dialog.open) await refresh();
+      note.textContent=message;
+    });
+  }
+  $('sampleData').onclick=start(false);
+  $('runData').onclick=start(true);
+}

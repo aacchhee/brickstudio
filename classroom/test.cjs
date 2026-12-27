@@ -25,6 +25,8 @@ function fakeBluetooth() {
         const start=new TextDecoder().decode(Uint8Array.from(frame)).includes('Lesson.rbf');
         if (start) {state.starts++;state.poll=0;}
         body=[2,start||state.busySlot?16:64];
+      } else if (size===8 && frame[7]===0xc5) {
+        body=[2,112,23,0,0,...(state.full?[0,0,0,0]:[136,19,0,0])];
       } else if (size===8) {
         // A program that isn't ours has no Studio mark in its memory.
         body=state.busySlot?[2,16,1,0,0,0,0,0,0]:state.backPressed||state.poll++?[2,64,0,0,0,0,0,0,0]:[2,16,1,0,0,73,3,0,1];
@@ -32,15 +34,16 @@ function fakeBluetooth() {
     } else {
       const code=frame[5];
       const text=at=>new TextDecoder().decode(Uint8Array.from(frame.slice(at,-1)));
-      const read=data=>[8,data.length,0,0,0,1,...data];
+      const read=data=>[8,data.length&255,data.length>>8,0,0,1,...data];
       let result;
       if (code===0x99) {
-        const file=state.file.length?'0'.repeat(32)+' '+state.file.length.toString(16)+' Lesson.rbf\n':'';
+        let file=state.file.length?'0'.repeat(32)+' '+state.file.length.toString(16)+' Lesson.rbf\n':'';
+        for (const [key,value] of Object.entries(state.recordings||{})) file+='0'.repeat(32)+' '+value.length.toString(16)+' '+key+'\n';
         result=read(Array.from(new TextEncoder().encode(text(8)==='../prjs'?'PyRBF/\n':file)));
       }
       else if (code===0x92 && text(10)==='../prjs/PyRBF/Lesson.rbf') result=[0,1];
       else if (code===0x93) {state.writes++;state.file=frame.slice(7);result=[8,1];}
-      else if (code===0x94) result=read(state.corrupt?[0]:state.file);
+      else if (code===0x94) result=read(state.recordings?.[text(8).split('/').pop()] || (state.corrupt?[0]:state.file));
       else throw Error('unexpected filesystem command');
       body=[3,code,...result];
     }
@@ -268,7 +271,26 @@ async function checkFirstMobileConnection(browser,root) {
     assert.equal(await editor.locator('#portGrid .motor').count(),3);
     await editor.locator('[data-socket="3"]').click();
     assert.match(await editor.locator('#deviceName').innerText(),/color sensor/);
-    await app.evaluate(()=>{link.ports[3]=126;});
+    await app.evaluate(()=>{
+      const data=Array.from(new TextEncoder().encode('elapsed_ms,p3_light_pct\n0,45\n50,46\n'));
+      link.recordings={'R260101010101.csv':data,'R260101010101.ok':[data.length,0,0,0,2,0,0,0],'R260101010102.csv':data};
+    });
+    await click('recordData');
+    assert.equal(await editor.locator('#channels select').count(),7);
+    assert.equal(await editor.locator('#savedRuns button:disabled').count(),1);
+    const csvDownload=page.waitForEvent('download');
+    await editor.locator('#savedRuns button:enabled').click();
+    const csv=await csvDownload;
+    assert.equal(csv.suggestedFilename(),'R260101010101.csv');
+    assert.equal(fs.readFileSync(await csv.path(),'ascii'),'elapsed_ms,p3_light_pct\n0,45\n50,46\n');
+    await app.waitForFunction(()=>!busy);
+    await editor.locator('#channels select[name="3"]').selectOption('reflection');
+    await app.evaluate(()=>{link.full=true;});
+    await click('sampleData');
+    assert.match(await editor.locator('#dataMessage').innerText(),/Too little space/);
+    assert.deepEqual(await app.evaluate(()=>[link.writes,link.starts]),[0,0]);
+    await click('closeData');
+    await app.evaluate(()=>{link.ports[3]=126;link.full=false;link.recordings={};});
     await click('readPorts');
     assert.equal(await editor.locator('#portGrid .motor').count(),2);
     await app.evaluate(()=>showPanel(false));

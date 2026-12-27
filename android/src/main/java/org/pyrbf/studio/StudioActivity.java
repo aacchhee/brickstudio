@@ -146,6 +146,8 @@ public final class StudioActivity extends Activity {
                                 requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, CONNECT);
                             } else choose(id);
                             break;
+                        case "runs":
+                        case "csv":
                         case "ports":
                         case "upload":
                         case "direct":
@@ -169,11 +171,13 @@ public final class StudioActivity extends Activity {
                             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                                 .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN);
                             break;
+                        case "exportCsv":
                         case "export":
                             pending = id;
                             exportText = req.getString("source");
                             startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE).setType("text/plain")
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType(
+                                    "exportCsv".equals(req.getString("method")) ? "text/csv" : "text/plain")
                                 .putExtra(Intent.EXTRA_TITLE, req.optString("name", "my_lesson.py")), EXPORT);
                             break;
                         default: submit(id, raw, null);

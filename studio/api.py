@@ -79,8 +79,14 @@ def respond(request, brick=None):
     if method == "stop":
         from runner import stop_lesson
         return {"stopped": stop_lesson(brick)}
+    if method == "runs":
+        from ev3libs.capture import runs, available
+        return dict(runs=runs(brick), free=available(brick))
+    if method == "csv":
+        from ev3libs.capture import download_csv
+        return dict(source=download_csv(brick, request["name"]))
     if method == "ports":
-        from ev3_lib.transport import read_ports
+        from ev3libs.transport import read_ports
         return {"ports": read_ports(brick)}
     if method == "battery":
         level = brick.battery.percentage
@@ -88,7 +94,7 @@ def respond(request, brick=None):
             raise ValueError("Check the connected brick")
         result = {"battery": level}
         if request.get("scan"):
-            from ev3_lib.transport import read_ports
+            from ev3libs.transport import read_ports
             result["ports"] = read_ports(brick)
         return result
     if method in ("wrap", "unwrap"):
@@ -116,14 +122,24 @@ def respond(request, brick=None):
                 raise
             return {"problem": refused(error)}
     if method in ("compile", "play", "upload", "direct", "download", "practice"):
-        robot, image, required = compiled(project)
+        capture = None
+        if "capture" in request:
+            if method not in ("play", "compile"):
+                raise ValueError("captureChannels")
+            from ev3libs.capture import Capture
+            options = request["capture"]
+            capture = Capture(options["channels"], options["period"], options["seconds"])
+            robot = project.robot(capture=capture)
+            image, required = robot.compile_with_ports()
+        else:
+            robot, image, required = compiled(project)
         if method == "download":
             from base64 import b64encode
             return dict(image=b64encode(image).decode("ascii"), size=len(image), mask=robot.motor_mask)
         # Recheck the physical brick even when compilation and upload are cached.
         actual = None
         if method == "play" and required.devices:
-            from ev3_lib.transport import read_ports
+            from ev3libs.transport import read_ports
             actual = read_ports(brick)
             problem = required.mismatch(actual)
             if problem:
@@ -152,7 +168,10 @@ def respond(request, brick=None):
                 else:
                     _stream_sound(brick, image)
         return dict(size=len(image), digest=sha256(image).hexdigest(), steps=robot.steps(lang=lang),
-                    mask=robot.motor_mask, tones=tones, running=running, **({"ports": actual} if actual else {}))
+                    mask=robot.motor_mask, tones=tones, running=running,
+                    **({"recording": capture.name, "maxRows": capture.rows,
+                        "requiredKiB": capture.required_kib} if capture else {}),
+                    **({"ports": actual} if actual else {}))
     raise ValueError("Unknown editor action")
 
 
@@ -175,7 +194,7 @@ def _run(robot, brick, lang):
 def _stream_sound(brick, image):
     """Send only finite tones from a checked sound program. Never send raw student bytes."""
     import time
-    from ev3_lib.transport import send_tone
+    from ev3libs.transport import send_tone
     from .practice import SimulatedBrick
 
     plan = SimulatedBrick().rehearse(image)

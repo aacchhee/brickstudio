@@ -49,7 +49,7 @@ window.browserStudio = true;
   }
   function download(data,name) {
     const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([data],{type:'application/octet-stream'}));
+    a.href=URL.createObjectURL(new Blob([data],{type:name.endsWith('.csv')?'text/csv;charset=utf-8':'application/octet-stream'}));
     a.download=name;
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
@@ -129,11 +129,11 @@ window.browserStudio = true;
   async function request(raw) {
     const req=JSON.parse(raw);
     if (req.method==='open') return JSON.stringify(await open());
-    if (req.method==='export') {
+    if (req.method==='export' || req.method==='exportCsv') {
       download(req.source,req.name || 'my_lesson.py');
       return '{}';
     }
-    if (['connect','upload','play','direct','ports'].includes(req.method)) {
+    if (['connect','upload','play','direct','ports','runs','csv'].includes(req.method)) {
       if (!navigator.serial?.requestPort || !isSecureContext) return connectionHelp('noSerial');
       if (!crossOriginIsolated || !window.SharedArrayBuffer) return connectionHelp(setupMessage(),true);
       let failure = 'interrupted';

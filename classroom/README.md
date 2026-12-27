@@ -78,16 +78,16 @@ combines the catalogue, build, projects, language and zoom controls in one row.
 The language menu updates the editor, both tabs, chapter titles and step instructions in English,
 Norwegian Bokmål, Russian or German. The original illustrations and Python stay unchanged.
 
-Edit the [Quarto lessons](https://github.com/aacchhee/ev3_models/tree/main/studio/guides/lessons) once for Windows, Android and the
+Edit the [Quarto lessons](https://github.com/aacchhee/ev3-models/tree/main/studio/guides/lessons) once for Windows, Android and the
 website. Android opens the published guides in a Custom Tab and Windows opens them
 in the default browser. Updates reach both apps as soon as Pages publishes them.
 Each `.course`
 uses a catalogue ID prefixed with `guide-`. Chapters contain numbered steps with
-page and view coordinates. See the [source credits and licence](https://github.com/aacchhee/ev3_models/blob/main/studio/guides/lessons/README.md).
+page and view coordinates. See the [source credits and licence](https://github.com/aacchhee/ev3-models/blob/main/studio/guides/lessons/README.md).
 
 ## Offline manuals
 
-The [model inventory](https://github.com/aacchhee/ev3_models/blob/main/studio/guides/INVENTORY.md) lists the robot profiles, originals, assembly instructions and redraws. Wiring and source credits are included in the guide catalogue.
+The [model inventory](https://github.com/aacchhee/ev3-models/blob/main/studio/guides/INVENTORY.md) lists the robot profiles, originals, assembly instructions and redraws. Wiring and source credits are included in the guide catalogue.
 The website initially loads catalogue pictures and fetches other illustrations as
 needed. **Download guides for offline use** saves the reconstructed guides and their
 building pictures in the browser. For additional illustrated EV3Lessons manuals,
@@ -136,7 +136,7 @@ Use Quarto 1.9.35, Node 22+ and Python 3.12 with the project requirements.
 The build uses the current CTM Assessment bundle and records its archive digest. The Windows and Android apps open the guides in the browser.
 
 ```sh
-git clone --branch v1.0.1 --depth 1 https://github.com/aacchhee/ev3_models.git .deps/ev3_models
+git clone --branch v1.1.1 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
 npm --prefix classroom ci --ignore-scripts
@@ -182,3 +182,31 @@ A named setting such as `range_port = 4` is checked against input 4. If an
 input number is calculated during execution, the brick checks the actual
 input when the program reads it. Put fixed assignments at the top so
 Studio can check them before a run.
+
+## Record measurements
+
+Connect the EV3. Open **Record data** in the robot menu or below the real
+port readings on the virtual brick. Choose the channels, interval and time
+limit. All channels start off. Selecting a motor reads its encoder without
+assigning it a role.
+
+- **Record only** starts a passive measuring program. The editor lesson
+  stays untouched. Try moving a wheel by hand or holding a card in front
+  of a sensor.
+- **Run code and record** starts the current block or Python lesson. Clear
+  the path. The EV3 ends the run when the lesson finishes or the recording
+  limit is reached, whichever comes first. Back interrupts it and can leave
+  an incomplete recording.
+- When the EV3 finishes, open **Record data** and choose **Refresh**,
+  then **Save CSV** beside the finished run. Reconnect and retry a failed
+  download. The original stays on the brick. Recording files have a UTC
+  start name and a matching completion file in PyRBF.
+
+The EV3 buffers readings in memory and writes the CSV after stopping the
+motors. It can finish without a Bluetooth connection. There is no live
+graph or computer control loop. For longer recordings, check free space
+and choose a slower interval if needed. Use the actual elapsed milliseconds,
+including gaps. For example, a 50 ms request permits up to 240 readings
+in 12 seconds. Sensor updates can be slower. See the [channel and timing
+reference](https://github.com/aacchhee/ev3-libs/blob/v1.1.1/CAPTURE.md).
+Hardware timing and transfer reliability still need classroom bench testing.

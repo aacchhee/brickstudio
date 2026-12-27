@@ -17,7 +17,7 @@ from studio.compiler import build, record
 from studio.language import node
 from studio.native import NativeLesson, slot
 from studio.wording import ascii_text, number_text
-from ev3_lib.testing import IDLE, QUIET, RUNNING, STOPPED, fake_brick
+from ev3libs.testing import IDLE, QUIET, RUNNING, STOPPED, fake_brick
 from tests.test_studio import demo
 
 

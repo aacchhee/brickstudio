@@ -18,6 +18,7 @@
   <script defer src="files.js"></script>
   <script defer src="ai.js"></script>
   <script defer src="problems.js"></script>
+  <script defer src="capture.js"></script>
   <script defer src="editor.js"></script>
 </head>
 <body>
@@ -74,6 +75,7 @@
       <section id="modeGroup"><h2>Blocks or Python</h2></section>
       <section id="robotGroup">
         <h2>EV3 robot</h2>
+        <button id="recordings" disabled>▥ <span>Record data</span></button>
         <button id="upload" data-robot disabled>⇧ <span>Send to robot</span></button>
         <button id="direct" data-robot disabled>▷ <span>Run from PC</span></button>
       </section>
@@ -116,6 +118,7 @@
         <div><strong id="portsLabel"></strong><button id="readPorts" type="button"></button></div>
         <div id="portGrid"></div>
         <div id="deviceName" aria-live="polite"></div>
+        <button id="recordData" type="button"></button>
       </section>
       <div class="title"><h2 id="logHeading">Run log</h2><span id="elapsed"></span></div>
       <div id="events">Run a simulation to see the lesson here.</div>
@@ -130,6 +133,24 @@
   </main>
   <section id="problems" hidden></section>
   <footer role="status">Starting the offline editor…</footer>
+  <dialog id="dataDialog" aria-labelledby="dataTitle">
+    <div class="dataHeading"><h2 id="dataTitle"></h2><button id="closeData" type="button">×</button></div>
+    <form id="dataForm">
+      <div id="channels"></div>
+      <div class="timing">
+        <label><span id="dataPeriod"></span><select id="period"><option>10</option><option>20</option><option selected>50</option><option>100</option><option>200</option><option>500</option><option>1000</option></select></label>
+        <label><span id="dataSeconds"></span><input type="number" id="secondsData" min="1" step="1" value="60" required></label>
+      </div>
+      <p id="stopHint"></p>
+      <div class="dataHeading">
+        <button id="sampleData" type="button"></button>
+        <button id="runData" type="button"></button>
+      </div>
+    </form>
+    <div class="dataHeading"><h3 id="dataFiles"></h3><button id="refreshData" type="button"></button></div>
+    <div id="savedRuns"></div>
+    <p id="dataMessage" role="status"></p>
+  </dialog>
   <dialog id="connecting" aria-labelledby="connectionTitle">
     <form method="dialog">
       <h2 id="connectionTitle">Connect EV3</h2>

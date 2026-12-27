@@ -14,7 +14,7 @@ import inspect
 import json
 from textwrap import dedent
 
-from ev3_lib import Lesson as CompiledLesson
+from ev3libs import Lesson as CompiledLesson
 
 from .language import from_python, to_python
 from .hints import ClassroomRobot as ClassroomRobot

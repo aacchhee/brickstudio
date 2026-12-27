@@ -15,7 +15,7 @@ See [checking the cables](classroom/README.md#check-the-actual-cables) for physi
 Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:
 
 ```sh
-git clone --branch v1.0.1 --depth 1 https://github.com/aacchhee/ev3_models.git .deps/ev3_models
+git clone --branch v1.1.1 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts --no-audit
 npm --prefix classroom ci --ignore-scripts --no-audit
@@ -45,9 +45,12 @@ Brick Studio's own code is licensed under [AGPL-3.0-or-later](NOTICE).
 The EV3 library and Christoph Gaukel’s [ev3_dc](ev3-dc-notice.txt) remain
 under [GPL-3.0-or-later](GPL-3.0.txt). See section 13 of both licences.
 Keep the source link pointing to the exact version served, including any
-changes and build instructions. See [drawing credits and licences](https://github.com/aacchhee/ev3_models/blob/main/DRAWINGS.md).
+changes and build instructions. See [drawing credits and licences](https://github.com/aacchhee/ev3-models/blob/main/DRAWINGS.md).
 
 The project
-uses [EV3 Library](https://github.com/aacchhee/ev3_lib) for compilation
-and hardware integration and [EV3 Models](https://github.com/aacchhee/ev3_models)
+uses [EV3 Library](https://github.com/aacchhee/ev3-libs) for compilation
+and hardware integration and [EV3 Models](https://github.com/aacchhee/ev3-models)
 for building guide source.
+
+[Record measurements and save CSV](classroom/README.md#record-measurements)
+from the connected EV3. Bench validation is still pending.

@@ -31,7 +31,7 @@ async function checkReports(book) {
   assert.equal(await book.locator('#needs').isVisible(),false);
   await book.locator('#stepPrev').click();
   await book.locator('#list').click();
-  const prefix='https://github.com/aacchhee/ev3_models';
+  const prefix='https://github.com/aacchhee/ev3-models';
   const link=async id=>{
     const url=new URL(await book.locator('#reportOpen').getAttribute('href'));
     assert.equal(url.origin+url.pathname,prefix+'/issues/new');

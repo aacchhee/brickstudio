@@ -145,7 +145,7 @@ class ProblemTest(unittest.TestCase):
                 problem = respond({"method": "simulate", "source": source})["problem"]
                 self.assertEqual((problem["line"], problem["code"]), (line, code))
         # A block the virtual brick has not learned yet is refused by name.
-        with patch("ev3_lib.machine.SENSORS", set()):
+        with patch("ev3libs.machine.SENSORS", set()):
             problem = respond({"method": "simulate", "source": "x = robot.distance(4, 'cm')"})["problem"]
         self.assertEqual((problem["code"], problem["params"]["op"]), ("Virtual", "distance"))
         for texts in TEXTS.values():
