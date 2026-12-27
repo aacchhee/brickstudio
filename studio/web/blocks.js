@@ -1,6 +1,9 @@
 // The Python catalogue is the single source of block signatures and menus.
 // My Blocks take their shape from the student instead, see own-blocks.js.
-function createEditor(blocks, groups) {
+function createEditor(commands, groups) {
+  const music = musicBlocks();
+  let inputsOf = {}, parameters = [];
+  const blocks = {...commands,...music.specs};
   const B = Blockly;
   const isName = x => typeof x === 'string' && x.startsWith('@');
   const field = (x, name) => {
@@ -13,7 +16,7 @@ function createEditor(blocks, groups) {
   const sensorPorts = ['1','2','3','4'];
   const portSockets = new Map();
   function upgradeShadows(block) {
-    if (block.type === 'ev_note') {
+    if (['ev_note','ev_rhythm','ev_set_pitch','ev_frequency'].includes(block.type)) {
       const note = block.inputs?.A0?.shadow;
       if (note?.type === 'lit_number') note.type = 'lit_note';
     }
@@ -77,7 +80,7 @@ function createEditor(blocks, groups) {
     kind:'category', name, colour, contents:[]
   }));
   for (const [op, spec] of Object.entries(blocks)) {
-    const {group, args, kind} = spec, label = pack().blocks[op];
+    const {group, args, kind} = spec, label = spec.tip ? t(op) : pack().blocks[op];
     if (OWN.includes(op)) continue;
     if (typeof args.port === 'number') portSockets.set('ev_'+op,'A'+Object.keys(args).indexOf('port'));
     const def = {type:'ev_'+op, message0:label.replace(/%(?!\d)/g,'%%'),
@@ -98,6 +101,7 @@ function createEditor(blocks, groups) {
     if (['angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
     if (['steer','start_steer','drive','start_drive'].includes(op)) def.tooltip = t('steeringTip');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
+    if (spec.tip) def.tooltip = t(spec.tip);
     if (op === 'note') def.tooltip = t('noteTip');
     if (op === 'motor_to') {
       // The Python method has three inputs. Its target is always in degrees.
@@ -109,6 +113,7 @@ function createEditor(blocks, groups) {
     }
     definitions.push(def);
     const argsDefault = Object.values(args).map(x => Array.isArray(x) ? x[0] : isName(x) ? x.slice(1) : x);
+    if (op === 'rhythm' || op === 'rest') argsDefault[argsDefault.length-1] = 'quarter';
     const initial = encode({op, args:argsDefault});
     categories.find(c => c.name === group).contents.push({kind:'block', ...initial});
   }
@@ -142,7 +147,7 @@ function createEditor(blocks, groups) {
     const {x,y} = first?.getRelativeToSurfaceXY() ?? {x:CELL,y:0}, top = y*scale;
     workspace.scroll((CELL-x)*scale,top >= 0 && top < viewHeight/3 ? 0 : CELL*scale-top);
   };
-  let inputsOf = {};
+
   const own = installOwnBlocks(workspace,blocks);
   function stack(body) {
     return body?.length ? {block:body.reduceRight((next,b) => encode(b, next), null)} : undefined;
@@ -150,12 +155,15 @@ function createEditor(blocks, groups) {
   const socket = v => typeof v === 'object' ? {shadow:{type:'lit_number',fields:{VALUE:'1'}},block:encode(v)} :
     {shadow:{type:'lit_'+typeof v,fields:{VALUE:String(v)}}};
   function encode(b, next) {
+    b = music.shorten(b,parameters);
     const fields = {}, inputs = {};
     if (OWN.includes(b.op)) {
       const result = {type:'ev_'+b.op};
       if (b.op === 'define') {
         result.extraState = {name:b.args[0], params:names(b.args[1])};
+        parameters = result.extraState.params;
         next = stack(b.body)?.block;
+        parameters = [];
       } else {
         const known = inputsOf[b.args[0]], values = known && !known.length ? [] : spread(b.args[1]);
         result.extraState = {name:b.args[0], params:values.map((_,i) => known?.[i] || '')};
@@ -229,7 +237,7 @@ function createEditor(blocks, groups) {
     if (kind === 'hat') result.body = sequence(b.getNextBlock());
     if (['loop','branch'].includes(kind)) result.body = sequence(b.getInputTargetBlock('BODY'));
     if (kind === 'branch') result.otherwise = sequence(b.getInputTargetBlock('OTHER'));
-    return result;
+    return music.expand(result);
   }
   function checkWorkspace() {
     // A previously saved workspace can contain state that the Python format
@@ -291,10 +299,18 @@ function createEditor(blocks, groups) {
     if (target) workspace.centerOnBlock(target.id,true);
   }
   return {
-    commands:blocks, blockAt, outline, own,
+    commands, blockAt, outline, own,
     point(id) { mark(workspace.getBlockById(id)); },
     markProblem(path) { mark(path && blockAt(path)); },
     workspace, restore, checkWorkspace, loose, markLoose,
+    invalidTempo() {
+      if (!workspace.getBlocksByType('ev_rhythm').length && !workspace.getBlocksByType('ev_rest').length)
+        return null;
+      return workspace.getBlocksByType('ev_tempo').find(b => {
+        const value = b.getInputTargetBlock('A0');
+        return value?.type === 'lit_number' && Number(value.getFieldValue('VALUE')) <= 0;
+      });
+    },
     showLoose() {
       const [first] = loose();
       markLoose(true);

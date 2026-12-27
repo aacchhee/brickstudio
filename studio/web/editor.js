@@ -198,8 +198,20 @@ function findings({problems:found,indent}) {
 // Look for problems before connecting, sending or simulating.
 async function blocked(simulating=false) {
   if (!python && editor.loose().length) return problems.loose();
+  const invalid = !python && editor.invalidTempo();
+  if (invalid) {
+    problems.report([{text:t('tempoTip')}]);
+    editor.point(invalid.id);
+    return true;
+  }
   const {problems:found} = await send('problems',active());
-  return problems.report(found.filter(p => !simulating || p.stage === 'python'));
+  for (const p of found) {
+    if (python || p.code !== 'Unset') continue;
+    const type = p.path && editor.blockAt(p.path)?.type;
+    if (p.params.name === 'tempo_bpm' && ['ev_rhythm','ev_rest'].includes(type)) p.text = t('tempoTip');
+    if (p.params.name === 'note_pitch' && ['ev_rhythm','ev_note'].includes(type)) p.text = t('pitchTip');
+  }
+  return problems.report(found.filter(p => !simulating || p.stage === 'python' || p.text));
 }
 async function checkSource() {
   const ticket = ++revision;

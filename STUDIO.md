@@ -97,7 +97,7 @@ A lesson that reads only once at startup will see the initial value. Use a wait 
 
 The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 118 operations, including convenience blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
 
-| Palette | Blocks | Offline behavior |
+| Palette | Operations | Offline behavior |
 | --- | ---: | --- |
 | Motors | 12 | Timed or measured movement, turning to an angle, ports, direction, speed, power, stop settings, encoder reset and readings |
 | Movement | 11 | Wheel selection, steering and tank moves, start, stop, speed and braking |
@@ -138,6 +138,12 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
 In **play note**, enter a note name with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. The block also accepts the corresponding MIDI number. Python and variables use MIDI numbers, so `C4` is `60` and `G♯5` is `80`. The EV3 plays notes from C4 to D♯9 (60–123).
+
+**Set tempo** sets the number of quarter notes per minute (BPM). Put it above **play** or **wait** when you use note lengths. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
+
+To reuse a note, add **set pitch** and drag **pitch** into a note socket. Other notes keep their own pitch. To change the tuning of just one tone, drag **frequency** into a Hz socket and choose the frequency of A4. The usual setting is 440 Hz.
+
+These six Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `note_pitch`, the duration in seconds (for example, `60 / tempo_bpm`) and the frequency calculation. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
 
 In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
 

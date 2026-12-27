@@ -567,6 +567,7 @@ let browser, page, file;
     return [program[0].body[1].args[1].args[0],variables.reading,shadow.type,shadow.getFieldValue('VALUE')];
   });
   assert.deepEqual(variablePort,[{op:'variable',args:['sensor_port']},24,'lit_port','4']);
+  await require('./test-music.cjs')({page,click,language,asPython});
   const sweep = () => page.evaluate(async () => {
     const {blocks} = await send('init');
     const start = body => [{op:'start', args:[], body}];

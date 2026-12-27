@@ -8,8 +8,9 @@ const python = ['../.venv/Scripts/python.exe','../.venv/bin/python'].find(s => f
   || (process.platform === 'win32' ? 'python' : 'python3');
 const command = "import json,sys; sys.path.insert(0,'..'); from studio.catalog import BLOCKS, GROUPS; print(json.dumps([BLOCKS,GROUPS]))";
 const [blocks,groups] = JSON.parse(execFileSync(python,['-I','-c',command], {encoding:'utf8'}));
+const music = require('./web/music.js')().specs;
 const choices = new Set(['true','false','absolute','relative']);
-for (const spec of Object.values(blocks)) {
+for (const spec of Object.values({...blocks,...music})) {
   for (const d of Object.values(spec.args)) if (Array.isArray(d)) d.forEach(x => choices.add(x));
 }
 const names = {en:'English', nb:'Norsk bokmål', ru:'Русский', de:'Deutsch'};
@@ -19,6 +20,10 @@ const placeholders = text => (text.match(/%\d+|\{\w+\}/g) || []).sort();
 // The motor target block also has unit and reference-point dropdowns.
 const editorFields = {motor_to:2};
 function validate(pack, id, base) {
+  for (const [name,spec] of Object.entries(music)) {
+    assert.ok(pack.ui[name] && pack.ui[spec.tip],id+'/ui/'+name);
+    assert.deepEqual(placeholders(pack.ui[name]),keys(spec.args).map((_,i) => '%'+(i+1)),id+'/ui/'+name);
+  }
   const schema = {groups, blocks, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
   assert.deepEqual(keys(pack),keys(schema),id);
   for (const group of keys(schema)) {
