@@ -20,6 +20,12 @@ Check the built reader against the intended model revision, on phone and desktop
 
 Use AGPL-3.0-or-later for original app code. Keep the deployed source link pinned to the served revision. Retain GPL-3.0-or-later notices for the library and driver. Our original robot drawings use CC BY-SA 4.0. Keep source-specific licences on adaptations.
 
+## Regular GitHub checkpoints
+
+Every worker must push a recoverable checkpoint for each substantial task. Start with the base revision and scope. Push the first useful changes immediately, then at each milestone and **at least every 10 minutes while unsaved work accumulates**, whichever comes first. Push before long builds, renders, reviews, waits or handoffs and as soon as costly results arrive. Skip empty commits. Never wait for a shutdown request.
+
+Save unfinished work in the project’s private GitHub repository. Include the base SHA, local commits or a complete patch, new files, essential inputs and findings, test status and the exact next action. Exclude secrets, caches and restricted sources. Use a separate path per task and worker. Verify that GitHub has the commit and that the files can be restored. The coordinator checks every active workspace. If a push fails, keep the local copy, report the gap and retry promptly without force-pushing. A checkpoint never authorises publication or deployment.
+
 ## Shutdown and resumption
 
 On **shutdown soon** or **shutdown now**, immediately save and push work from every assigned cloud workspace and worktree to the project’s private GitHub repository. Include unfinished changes, new source files and a short recovery brief. Start the backup before waiting for any process. Never put private checkpoints in public history. Verify the remote commit. Do not start new work under either command.
