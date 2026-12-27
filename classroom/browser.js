@@ -25,7 +25,7 @@ window.browserStudio = true;
     const length=new Int32Array(call.shared,0,1);
     try {
       const reply=await call.port.exchange(data.bytes);
-      new Uint8Array(call.shared,4).set(reply);
+      new Uint8Array(call.shared,4,1024).set(reply);
       Atomics.store(length,0,reply.length);
     } catch {
       call.interrupted=true;
@@ -40,10 +40,10 @@ window.browserStudio = true;
     requests.clear();
     release();
   };
-  function invoke(raw,port) {
-    const shared=port ? new SharedArrayBuffer(1028) : null;
+  function invoke(raw,port,runId) {
+    const shared=port ? new SharedArrayBuffer(1032) : null;
     return new Promise((resolve,reject)=>{
-      requests.set(++id,{resolve,reject,port,shared});
+      requests.set(++id,{resolve,reject,port,shared,runId});
       worker.postMessage({id,raw,shared});
     });
   }
@@ -128,12 +128,21 @@ window.browserStudio = true;
   };
   async function request(raw) {
     const req=JSON.parse(raw);
+    // The worker can be watching a running lesson synchronously. Signal it
+    // between packets without queueing a second command on the serial port.
+    if (req.method==='interrupt') {
+      for (const call of requests.values()) {
+        if (call.shared && req.runId && call.runId===req.runId)
+          Atomics.store(new Int32Array(call.shared,1028,1),0,1);
+      }
+      return '{}';
+    }
     if (req.method==='open') return JSON.stringify(await open());
     if (req.method==='export' || req.method==='exportCsv') {
       download(req.source,req.name || 'my_lesson.py');
       return '{}';
     }
-    if (['connect','upload','play','direct','ports','runs','csv'].includes(req.method)) {
+    if (['connect','upload','play','stop','direct','ports','runs','csv'].includes(req.method)) {
       if (!navigator.serial?.requestPort || !isSecureContext) return connectionHelp('noSerial');
       if (!crossOriginIsolated || !window.SharedArrayBuffer) return connectionHelp(setupMessage(),true);
       let failure = 'interrupted';
@@ -152,7 +161,7 @@ window.browserStudio = true;
         } else {
           if (!serial) return JSON.stringify({error:'chooseFirst'});
         }
-        const result=JSON.parse(await invoke(JSON.stringify(req),serial));
+        const result=JSON.parse(await invoke(JSON.stringify(req),serial,req.runId));
         if (result.transportError || (req.method==='battery' && result.error)) throw Error(result.error);
         if (req.method==='battery') result.device='EV3';
         return JSON.stringify(result);
@@ -180,6 +189,6 @@ window.browserStudio = true;
   navigator.serial?.addEventListener('disconnect',event=>{
     if (event.target!==serial?.port) return;
     release();
-    status(t('interrupted'),true);
+    lostConnection();
   });
 })();

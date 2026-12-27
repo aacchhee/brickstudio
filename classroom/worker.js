@@ -25,8 +25,10 @@ class Channel {
   constructor(id,shared) {
     this.id=id;
     this.length=new Int32Array(shared,0,1);
-    this.packet=new Uint8Array(shared,4);
+    this.packet=new Uint8Array(shared,4,1024);
+    this.stop=new Int32Array(shared,1028,1);
   }
+  stopRequested() { return Atomics.load(this.stop,0)===1; }
   timeoutMillis() { return 8000; }
   exchange(request) {
     const bytes=request.toJs();

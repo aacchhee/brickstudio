@@ -7,6 +7,7 @@ const samples = {
   message:"with robot.start():\n    robot.broadcast_wait('go')\n    robot.led('green')\nwith robot.receive('go'):\n    robot.image('smile')\n    robot.beep(523, 0.15)"
 };
 let editor, files, problems, python = false, busy = false, ticket = 0, connected = null;
+let activeRun, stopping=false, stopCount=0, runId=0;
 const requests = new Map();
 window.complete = (id, result) => {
   requests.get(id)?.(result);
@@ -20,18 +21,28 @@ async function send(method, args={}) {
   const data = JSON.parse(response);
   if (data.ports && connected) showPorts(data.ports);
   if ('error' in data) {
+    if (data.transportError || data.error==='interrupted') {
+      lostConnection();
+      throw Error(t(method==='connect'?'noBatteryReply':'interrupted'));
+    }
     if (data.mismatch) {
       const {port,allowed,found}=data.mismatch;
       const device=id=>t(deviceKey(id));
-      const need=!allowed.length?t('devConflict'):allowed.length===2 && allowed.includes(7)?t('devMotor'):device(allowed[0]);
+      if (!allowed.length) throw Error(t('devConflict',{port}));
+      const need=allowed.length===2 && allowed.includes(7)?t('devMotor'):device(allowed[0]);
       const matches=Object.keys(data.ports).filter(p=>allowed.includes(data.ports[p]));
       const hint=matches.length?t('devAt',{ports:matches.join(', ')}):'';
       throw Error(t('wiringMismatch',{port,need,found:device(found),hint}));
     }
     const message = data.error;
-    if (Object.hasOwn(pack().ui,message)) throw Object.assign(Error(t(message,{limit:data.limit})),{key:message});
-    const kind = /classroom runtime/.test(message) ? 'simOnly' : 'problem';
-    throw Error(language === 'en' ? message : t(kind)+' · '+message);
+    if (Object.hasOwn(pack().ui,message)) throw Object.assign(Error(t(message,{limit:data.limit,port:data.port})),{key:message});
+    const kind = /classroom runtime/.test(message) ? 'simOnly' :
+      /user program already active/.test(message) ? 'robotBusy' :
+      /refused a (direct|file) command/.test(message) ? 'robotRefused' :
+      /read-back mismatch/.test(message) ? 'copyFailed' :
+      method==='connect' ? 'portOpenFailed' : method==='play' ? 'stopFailed' :
+      method==='open' ? 'file' : ['export','exportCsv'].includes(method) ? 'saveError' : 'problem';
+    throw Error(t(kind));
   }
   return data;
 }
@@ -96,13 +107,54 @@ function renderConnection() {
     button.title = t(window.browserStudio || window.mobile ? 'connect' : 'pair');
     button.setAttribute('aria-label',t('connect'));
   }
-  for (const control of document.querySelectorAll('[data-robot]')) control.disabled = !connected;
+  for (const control of document.querySelectorAll('[data-robot]')) control.disabled = !connected || stopping;
 }
 function status(message, error=false, good=false) {
   const bar = document.querySelector('footer');
   bar.textContent = message;
   bar.classList.toggle('error',error);
   bar.classList.toggle('good',good);
+}
+function robotStatus(key,error=false) {
+  status(t(key),error,key==='robotStopped');
+  if ($('dataDialog').open) $('dataMessage').textContent=t(key);
+}
+function lostConnection() {
+  connected=null;
+  renderConnection();
+  robotStatus('interrupted',true);
+}
+async function playOnRobot(lesson) {
+  const id=++runId;
+  const response=send('play',{...lesson,runId:id});
+  activeRun={id,response};
+  try { return await response; }
+  finally { activeRun=null; }
+}
+// Stop stays available while Play owns the usual action lock. Interrupt its
+// monitor first. Once monitoring has ended, use a fresh guarded Stop instead.
+async function stopRobot() {
+  if (!connected || stopping) return;
+  const device=connected, run=activeRun;
+  ++stopCount;
+  stopping=true;
+  renderConnection();
+  robotStatus('stopping');
+  try {
+    let result;
+    if (run) {
+      await send('interrupt',{runId:run.id});
+      result=await run.response;
+    }
+    if (device!==connected) return;
+    if (typeof result?.stopped!=='boolean') result=await send('stop');
+    if (device===connected) robotStatus(result.stopped?'robotStopped':'noLesson');
+  } catch {
+    if (device===connected) robotStatus('stopFailed',true);
+  } finally {
+    stopping=false;
+    renderConnection();
+  }
 }
 // One lamp with words: what is loading, or what went wrong and what to do.
 // Inside the website it stands in the site's own bar, beside the guides.
@@ -176,7 +228,7 @@ function switchTo(py) {
 }
 function action(fn) {
   return async () => {
-    if (busy || !editor) return;
+    if (busy || stopping || !editor) return;
     stopReplay();
     busy = true;
     const parts = ['tools','files','view','sample','tabs','workbench'].map($);
@@ -454,7 +506,7 @@ async function start() {
     const id=event.data?.studioLanguage;
     if (typeof id!=='string' || !Object.hasOwn(Languages.names,id) || id===language) return;
     const apply=()=>{
-      if (busy) { setTimeout(apply,100); return; }
+      if (busy || stopping) { setTimeout(apply,100); return; }
       $('language').value=id;
       changeLanguage();
     };
@@ -567,6 +619,7 @@ async function start() {
     const result = await send('compile',active());
     status(t('compiled',{size:result.size}),false,true);
   });
+  $('stopRobot').onclick=$('stopRecording').onclick=stopRobot;
   setupRecording();
   setupWiring();
   $('readPorts').onclick=action(async()=>{
@@ -585,12 +638,15 @@ async function start() {
     status(t('battery'));
   });
   for (const [method,done] of Object.entries({play:'played',upload:'uploaded',direct:'streamed'})) $(method).onclick = action(async () => {
-    if (!connected || await blocked()) return;
+    const start=stopCount, device=connected;
+    if (!device || await blocked() || start!==stopCount || device!==connected) return;
     const lesson = active();
     const result = await send('compile',lesson);
+    if (start!==stopCount || device!==connected) return;
     if (method === 'direct' && !result.tones) throw Error(t('onlySound'));
     status(t(method === 'play' && result.mask ? 'moving' : method+'Hint'));
-    const {running} = await send(method,lesson);
+    const {running} = await (method==='play'?playOnRobot(lesson):send(method,lesson));
+    if (start!==stopCount || device!==connected) return;
     status(t(running === 'stopped' ? 'stoppedOnRobot' : running ? 'onRobot' : done));
   });
   // The main action also leads to the connection. Running still needs its own press.

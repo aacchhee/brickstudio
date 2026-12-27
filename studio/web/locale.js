@@ -36,6 +36,10 @@ function localize(id) {
     q(selector).textContent = t(key);
   }
   for (const method of ['upload','play','direct']) $(method).title=t(method+'Hint');
+  for (const button of document.querySelectorAll('.robotStop')) {
+    button.querySelector('span').textContent=t('stopSim');
+    button.title=button.ariaLabel=t('stopRobot');
+  }
   $('compile').title=t('compileHelp');
   // Small screens show short words or symbols. Screen readers always get the full ones.
   $('play').dataset.short=t('playShort');

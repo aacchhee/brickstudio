@@ -281,10 +281,10 @@ header .mode button[aria-pressed=true] { color:white; background:#6a57d8 }
 #simulate:hover { background:#33486f }
 header #sample { field-sizing:content; max-width:13rem }
 #simulate.stop { background:#ffcfbf; color:#711e14 }
-.short #play span,.symbols #simulate span,.symbols #compile span { display:none }
+.symbols #stopRobot span,.short #play span,.symbols #simulate span,.symbols #compile span { display:none }
 .short #play::after { content:attr(data-short) }
 .short :is(#simulate,#compile,#play) { padding-inline:11px }
-.symbols :is(#simulate,#compile) { width:var(--bar); padding:0; font-size:17px }
+.symbols :is(#simulate,#compile,#stopRobot) { width:var(--bar); padding:0; font-size:17px }
 .tight #fit { display:none }
 .tight :is(header,#robot) { gap:3px }
 
@@ -314,7 +314,9 @@ header #sample { field-sizing:content; max-width:13rem }
 .tight :is(#menu,#simulate,#compile) { width:40px }
 .tight #blockZoom button { min-width:32px }
 .tight #connect { min-width:40px; padding-inline:5px }
-.tight #play { padding-inline:8px; font-size:15px }
+.tight #play { width:40px; padding:0; font-size:15px }
+.tight #play::after { display:none }
+.tight #stopRobot { width:40px }
 footer.good { color:#0d5a48; background:#e0f6ef }
 /* The site has its own title bar. Keep a single brand above the editor. */
 .embedded header>svg,.embedded header strong { display:none }
@@ -404,3 +406,11 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #dataDialog[aria-busy] :is(#dataForm,#refreshData,#savedRuns) { opacity:.6; pointer-events:none }
 #physicalActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin-top:6px }
 #physicalActions button { font-weight:600; white-space:normal }
+
+#stopRobot,#dataDialog #stopRecording {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  background:#e7c3ce; color:#522c40; font-weight:650; font-size:15px; border-color:transparent;
+}
+#stopRobot:enabled:hover,#dataDialog #stopRecording:enabled:hover { background:#f2d4dc }
+.robotStop::before { content:""; width:12px; height:12px; background:currentColor; border-radius:2px }
+#stopRecording { width:100%; margin-bottom:12px }

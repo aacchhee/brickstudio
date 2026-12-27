@@ -23,6 +23,9 @@ public final class Channel {
         this.clock = clock;
     }
 
+    java.util.function.BooleanSupplier stop = () -> false;
+    public boolean stopRequested() { return stop.getAsBoolean(); }
+
     public int timeoutMillis() { return 5000; }
 
     static void close(Closeable resource) {

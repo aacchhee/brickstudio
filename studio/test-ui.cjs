@@ -346,7 +346,7 @@ let browser, page, file;
     return program;
   });
   await page.click('#python');
-  assert.match(await page.textContent('#mismatchText'),/: 2\./);
+  assert.match(await page.textContent('#mismatchText'),/· 2\./);
   await page.click('#mismatchStay');
   await done();
   assert.equal(await page.locator('#canvas .loose').count(),2);

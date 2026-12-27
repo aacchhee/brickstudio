@@ -76,7 +76,7 @@ MISTAKES = [
     ("def go():\n    robot.call('go')\nwith robot.start():\n    robot.call('go')", (2, "SelfCall")),
     ("robot.call('jump')", (1, "NoBlock")),
     ("if robot.pressed(5):\n    robot.wait(1)", (1, "Port")),
-    ("robot.move_speed(0)\nrobot.move('forward', 1, 'seconds')", (2, "Speed")),
+    ("robot.move_speed(0)\nrobot.move('forward', 1, 'seconds')", (2, "ZeroSpeed")),
 ]
 
 
@@ -104,6 +104,12 @@ class ProblemTest(unittest.TestCase):
         # Nothing after the first syntax error can be read reliably.
         self.assertEqual(len(find({"source": "if x\n    y\nif z\n    w"})), 1)
 
+    def test_validation_errors_reach_the_block_editor_before_simulation(self):
+        empty, = find({"program": []})
+        self.assertEqual((empty["code"], empty["stage"]), ("Empty", "python"))
+        bad, = find({"program": [node("start", body=[node("set", "my name", 2)])]})
+        self.assertEqual((bad["code"], bad["params"], bad["path"]), ("Name", {"name": "my name"}, [0, "body", 0]))
+
     def test_a_block_problem_leads_to_the_block(self):
         program = from_python("robot.led('red')\nif robot.pressed(1):\n    robot.wait(1)\n"
                               "else:\n    robot.wait(1)\n    robot.wait(4000)")
@@ -120,6 +126,10 @@ class ProblemTest(unittest.TestCase):
                     self.assertEqual(problem["code"], "MotorTargetRange")
                     self.assertEqual(problem["params"], {"low": "-1000000", "high": "1000000"})
                     self.assertEqual(problem["path"], [0, "body", 0])
+
+        for value in (0, -15, 101):
+            problem, = find({"source": f"robot.motor_to('D', -80, {value})"})
+            self.assertEqual(problem["code"], "TargetSpeed")
 
         speed = node("random", 0, 1000001)
         problem, = find({"program": [node("start", body=[node("motor_to", "D", 10, speed)])]})

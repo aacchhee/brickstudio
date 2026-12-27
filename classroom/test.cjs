@@ -3,9 +3,14 @@ const {chromium}=require('../studio/node_modules/playwright');
 const assert=require('node:assert/strict');
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path');
 function fakeBluetooth() {
-  const state = window.link={ports:[126,7,7,8,16,32,29,30],commands:[],starts:0,writes:0,tones:0,corrupt:false,file:[],pending:[]};
+  const state = window.link={ports:[126,7,7,8,16,32,29,30],commands:[],starts:0,writes:0,tones:0,corrupt:false,file:[],pending:[],
+    running:false,identifications:0,stops:0,stopChecks:0,monitors:0,overlaps:0};
+  let mayStop=false;
   function respond(frame) {
+    if (state.pending.length) {state.overlaps++;throw Error('overlapping serial exchanges');}
     const counter=frame.slice(2,4);
+    const identified=mayStop;
+    mayStop=false;
     let body;
     state.commands.push(frame[4]);
     if (frame[4]===0) {
@@ -21,15 +26,39 @@ function fakeBluetooth() {
         if (state.refuseTone) body=[4];
         else {state.tones++;body=[2];}
       }
+      else if (size===0 && frame[7]===0x02) {
+        const stop=[0x02,1,0xa3,0,15,0,0x94,0]; // Stop user slot, four motors and sound.
+        if (!identified || frame.slice(7).join()!==stop.join()) throw Error('invalid lesson stop');
+        state.stops++;
+        state.running=false;
+        body=[2];
+      }
       else if (size===1) {
         const start=new TextDecoder().decode(Uint8Array.from(frame)).includes('Lesson.rbf');
-        if (start) {state.starts++;state.poll=0;}
-        body=[2,start||state.busySlot?16:64];
+        if (start) {state.starts++;state.poll=0;state.running=true;}
+        body=[2,state.running||state.busySlot?16:64];
+      } else if (size===6) {
+        const idle=[0x0c,0x16,1,0x60,0xa9,0,15,0x61,
+          ...[0,1,2,3].flatMap(port=>[0xa8,0,port,0x62+port,0x40])];
+        if (frame.slice(7).join()!==idle.join() || state.running || state.busySlot) throw Error('expected stopped slot and four idle motors');
+        state.stopChecks++;
+        body=[2,64,0,0,0,0,0];
       } else if (size===8 && frame[7]===0xc5) {
         body=[2,112,23,0,0,...(state.full?[0,0,0,0]:[136,19,0,0])];
-      } else if (size===8) {
-        // A program that isn't ours has no Studio mark in its memory.
-        body=state.busySlot?[2,16,1,0,0,0,0,0,0]:state.backPressed||state.poll++?[2,64,0,0,0,0,0,0,0]:[2,16,1,0,0,73,3,0,1];
+      } else if (size===8 || size===10) {
+        if (state.busySlot) body=[2,16,1,0,0,0,0,0,0]; // The slot belongs to another program.
+        else if (state.running && state.keepRunning) body=[2,16,1,0,0,73,0,0,0];
+        else if (state.running && !state.backPressed && !state.poll++) body=[2,16,1,0,0,73,1,0,1];
+        else {state.running=false;body=[2,64,0,0,0,0,0,0,0];}
+        if (size===8) {
+          state.identifications++;
+          mayStop=body[1]===16 && body[5]===73;
+        } else {
+          state.monitors++;
+          state.holdingReply=state.holdRunningPoll && state.running;
+          state.holdRunningPoll=false;
+          body.push(0,0);
+        }
       } else throw Error('unexpected direct command');
     } else {
       const code=frame[5];
@@ -47,23 +76,35 @@ function fakeBluetooth() {
       else throw Error('unexpected filesystem command');
       body=[3,code,...result];
     }
-    const packet=Uint8Array.from([body.length+2,0,...counter,...body]);
+    const packet=Uint8Array.from([(body.length+2)&255,(body.length+2)>>8,...counter,...body]);
     state.pending.push(packet.slice(0,1),packet.slice(1,4),packet.slice(4));
   }
-  Object.defineProperty(navigator,'serial',{value:{
-    addEventListener(){},
-    async requestPort(opts) {
-      if(opts.filters[0].bluetoothServiceClassId!==0x1101)throw Error('wrong service');
-      state.poll=0;
-      return {open(){if (state.refuseOpen) throw new DOMException('Offline test','NetworkError');},close(){state.closes=(state.closes||0)+1;},
-        writable:{getWriter(){return {write:bytes=>respond(Array.from(bytes)),abort(){},releaseLock(){}};}},
-        readable:{getReader(){return {read:async()=>{
-          const value=state.pending.shift();
-          return value===null?{done:true}:{value};
-        },cancel(){},releaseLock(){}};}}
-      };
-    }
-  }});
+  const serial = new EventTarget();
+  serial.requestPort = async opts => {
+    if(opts.filters[0].bluetoothServiceClassId!==0x1101)throw Error('wrong service');
+    if (state.refusePicker) throw new DOMException('No port selected','NotFoundError');
+    if (state.denyPicker) throw new DOMException('Permission denied','NotAllowedError');
+    state.poll=0;
+    let dropped=false;
+    const port={open(){if (state.refuseOpen) throw new DOMException('Offline test','NetworkError');},close(){state.closes=(state.closes||0)+1;},
+      writable:{getWriter(){return {write(bytes){if (dropped) throw Error('serial disconnected');respond(Array.from(bytes));},abort(){},releaseLock(){}};}},
+      readable:{getReader(){return {read:async()=>{
+        if (state.holdingReply) await new Promise(resolve=>{
+          state.releasePoll=()=>{state.releasePoll=null;state.holdingReply=false;resolve();};
+        });
+        const value=state.pending.shift();
+        return dropped || !value ? {done:true} : {value};
+      },cancel(){state.pending.length=0;state.releasePoll?.();},releaseLock(){}};}}
+    };
+    state.disconnect=()=>{
+      dropped=true;
+      const event=new Event('disconnect');
+      Object.defineProperty(event,'target',{value:port});
+      serial.dispatchEvent(event);
+    };
+    return port;
+  };
+  Object.defineProperty(navigator,'serial',{value:serial});
 }
 const site=path.resolve('build/quarto/_site');
 const types={'.webp':'image/webp','.png':'image/png','.mjs':'text/javascript','.js':'text/javascript','.html':'text/html','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.svg':'image/svg+xml'};
@@ -133,6 +174,7 @@ async function checkBlockWidths(browser,root) {
 async function checkPhoneMenus(browser,root) {
   const page = await browser.newPage({viewport:{width:360,height:740},isMobile:true,hasTouch:true});
   try {
+    await page.addInitScript(fakeBluetooth);
     await page.goto(root);
     await page.waitForSelector('#siteState.ready',{timeout:60000});
     const app = page.frames().find(frame=>frame.url().includes('editor/index.html'));
@@ -149,6 +191,12 @@ async function checkPhoneMenus(browser,root) {
       await page.selectOption('#siteLanguage',language);
       await app.waitForFunction(id=>document.documentElement.lang===id && !busy,language);
       await page.waitForTimeout(300);
+      assert.ok(await app.evaluate(()=>{
+        const bounds=id=>document.getElementById(id).getBoundingClientRect();
+        const play=bounds('play'), stop=bounds('stopRobot');
+        return stop.width>0 && stop.left>=play.right && stop.right<=innerWidth &&
+          stop.top<play.bottom && stop.bottom>play.top;
+      }),language+' Stop fits beside Run at 360px');
       for (const name of ['MODE','UNIT','VALUE']) {
         const point = await app.evaluate(name=>{
           const [motor] = editor.workspace.getBlocksByType('ev_motor_to');
@@ -163,11 +211,95 @@ async function checkPhoneMenus(browser,root) {
         const menu = app.locator('.blocklyDropDownDiv:visible .blocklyMenuItem');
         await menu.first().waitFor({timeout:3000});
         assert.equal(await menu.count(),name==='VALUE' ? 4 : 2,language+' '+name);
-        await page.keyboard.press('Escape');
-        await menu.first().waitFor({state:'hidden'});
+        // Choose the current item by touch. Keyboard focus may still be in
+        // the host frame while the mobile dropdown is opening.
+        await app.locator('.blocklyDropDownDiv:visible [aria-selected="true"]').tap();
+        await menu.first().waitFor({state:'hidden',timeout:3000});
       }
     }
+    await checkRobotStop(app);
   } finally { await page.close(); }
+}
+
+async function checkRobotStop(app) {
+  const play=app.locator('#play'), stop=app.locator('#stopRobot'), footer=app.locator('footer');
+  const status = text => footer.filter({hasText:text}).waitFor();
+  const ready = () => app.waitForFunction(()=>!busy);
+  const connect = async () => {
+    await app.locator('#connect').tap();
+    await app.locator('#connect[aria-label*="93%"]').waitFor();
+    await ready();
+    assert.equal(await stop.isEnabled(),true);
+  };
+  const exchanges = () => app.evaluate(()=>[link.starts,link.stops,link.stopChecks,link.overlaps]);
+  assert.equal(await stop.isVisible(),true);
+  assert.equal(await stop.isDisabled(),true);
+  assert.equal(await app.getByRole('button',{name:'Stop robot',exact:true}).isVisible(),true);
+  await connect();
+  // Stop is harmless when the slot is empty or belongs to someone else.
+  for (const busySlot of [false,true]) {
+    await app.evaluate(busySlot=>{link.busySlot=busySlot;},busySlot);
+    const checked=await app.evaluate(()=>link.identifications);
+    await stop.tap();
+    await app.waitForFunction(count=>link.identifications===count+1,checked);
+    await status(/^No Studio program is running on the EV3\.$/);
+    assert.deepEqual(await exchanges(),[0,0,0,0]);
+  }
+  await app.evaluate(async()=>{
+    const {program}=await send('convert',{source:'while True:\n    robot.wait(1)'});
+    editor.load(program);
+    link.busySlot=false;
+    link.keepRunning=true;
+    link.holdRunningPoll=true;
+  });
+  await play.tap();
+  await app.waitForFunction(()=>busy && Boolean(link.releasePoll));
+  const monitored=await app.evaluate(()=>link.monitors);
+  assert.equal(await stop.isEnabled(),true);
+  await stop.tap();
+  await status(/Stopping the robot/i);
+  assert.deepEqual(await exchanges(),[1,0,0,0]);
+  await app.evaluate(()=>link.releasePoll());
+  await status(/^Stopped on the EV3\.$/);
+  await ready();
+  assert.equal(await footer.textContent(),'Stopped on the EV3.');
+  assert.deepEqual(await exchanges(),[1,1,1,0]);
+  assert.equal(await app.evaluate(()=>link.monitors),monitored,'Stop interrupts monitoring before another poll is sent');
+
+  // A forever program can still run after Studio finishes its initial watch.
+  await play.tap();
+  await app.waitForFunction(()=>!busy && link.running && link.starts===2);
+  await stop.tap();
+  await status(/^Stopped on the EV3\.$/);
+  assert.deepEqual(await exchanges(),[2,2,2,0]);
+  await ready();
+
+  // A real disconnect on a pending exchange must never report an unconfirmed stop as success.
+  await app.evaluate(()=>{link.holdRunningPoll=true;});
+  await play.tap();
+  await app.waitForFunction(()=>busy && Boolean(link.releasePoll));
+  await stop.tap();
+  await status(/Stopping the robot/i);
+  await app.evaluate(()=>link.disconnect());
+  await status(/Press Back on the EV3/i);
+  await ready();
+  assert.match(await footer.textContent(),/Press Back on the EV3/i);
+  assert.equal(await footer.evaluate(node=>node.classList.contains('error')),true);
+  assert.equal(await stop.isDisabled(),true);
+  assert.deepEqual(await exchanges(),[3,2,2,0]);
+
+  // Pressing Back on the disconnected brick clears the old lesson before reconnecting.
+  await app.evaluate(()=>{
+    link.running=false;
+    link.keepRunning=false;
+    editor.load([{op:'start',args:[],body:[{op:'wait',args:[0.1]}]}]);
+  });
+  if (await app.locator('#connecting').isVisible()) await app.locator('#connectionClose').tap();
+  await connect();
+  await play.tap();
+  await app.waitForFunction(()=>!busy && link.starts===4);
+  assert.deepEqual(await exchanges(),[4,2,2,0],'reconnecting leaves no stale stop or repeated start');
+  assert.equal(await footer.evaluate(node=>node.classList.contains('error')),false);
 }
 
 async function checkFirstMobileConnection(browser,root) {
@@ -195,7 +327,7 @@ async function checkFirstMobileConnection(browser,root) {
     await editor.locator('#play:enabled').waitFor();
     assert.equal(await editor.locator('#tools').isVisible(),false);
     await editor.locator('header #connect').click();
-    assert.match(await editor.locator('#reason').innerText(),/preparing this browser/);
+    assert.match(await editor.locator('#reason').innerText(),/Keep this tab open and stay online/);
     assert.equal(await editor.locator('#connectionReload').isVisible(),false);
     const app = page.frames().find(frame=>frame.url().includes('editor/index.html'));
     assert.deepEqual(await app.evaluate(()=>link.commands),[]);
@@ -209,10 +341,10 @@ async function checkFirstMobileConnection(browser,root) {
     await app.waitForFunction(()=>!busy);
     assert.equal(await editor.locator('#code').inputValue(),source);
     await editor.locator('header #connect').click();
-    assert.match(await editor.locator('#reason').innerText(),/preparing this browser/);
+    assert.match(await editor.locator('#reason').innerText(),/Keep this tab open and stay online/);
     await page.evaluate(()=>finishConnectionSetup());
     await editor.locator('#connectionReload:visible').waitFor({timeout:60000});
-    assert.match(await editor.locator('#reason').innerText(),/Browser setup is ready/);
+    assert.match(await editor.locator('#reason').innerText(),/Reload Brick Studio, then choose Connect EV3 again.*save your program/);
     assert.equal(await editor.locator('#code').inputValue(),source);
     assert.deepEqual(await app.evaluate(()=>link.commands),[]);
     await Promise.all([
@@ -223,7 +355,12 @@ async function checkFirstMobileConnection(browser,root) {
     await editor.locator('#play:enabled').waitFor();
     assert.equal(await editor.locator('#code').inputValue(),source);
     const reloadedApp = page.frames().find(frame=>frame.url().includes('editor/index.html'));
-    for (const [flag,reason] of [['refuseOpen',/could not open/],['dropBattery',/valid battery reply/]]) {
+    for (const [flag,reason] of [
+      ['refusePicker',/Choose your EV3\. If it’s missing/],
+      ['denyPicker',/Allow this site to connect to the EV3/],
+      ['refuseOpen',/Make sure the EV3 is on/],
+      ['dropBattery',/The EV3 didn’t answer.*iPhone\/iPad mode/]
+    ]) {
       await reloadedApp.evaluate(key=>{link[key]=true;},flag);
       await editor.locator('header #connect').click();
       await editor.locator('#connecting:visible').waitFor();
@@ -325,7 +462,7 @@ async function checkTabletGuide(page,root) {
     await editor.locator('#cue').filter({hasText:/523 Hz.*784 Hz/}).waitFor();
     assert.match(await editor.locator('#screen').getAttribute('aria-label'),/523 Hz.*784 Hz/);
     assert.deepEqual(await app.evaluate(()=>link.commands),[]);
-    assert.equal(await editor.locator('[data-robot]:disabled').count(),2);
+    assert.equal(await editor.locator('#upload:disabled,#direct:disabled').count(),2);
     await click('mapPorts');
     assert.equal(await editor.locator('#scanPorts').isDisabled(),true);
     await editor.locator('#wireModel').selectOption('discovery');
@@ -347,7 +484,7 @@ async function checkTabletGuide(page,root) {
       Object.defineProperty(window,'crossOriginIsolated',{configurable:true,value:false});
     });
     await click('connect');
-    assert.match(await editor.locator('#reason').innerText(),/could not start the browser connection/);
+    assert.match(await editor.locator('#reason').innerText(),/Go online and open Brick Studio in its own tab/);
     assert.equal(await editor.locator('#connectionReload').isVisible(),false);
     await editor.locator('#connectionClose').click();
     await app.evaluate(()=>Object.defineProperty(window,'crossOriginIsolated',window.isolationDescriptor));
@@ -377,7 +514,7 @@ async function checkTabletGuide(page,root) {
     await editor.locator('#channels select[name="3"]').selectOption('reflection');
     await app.evaluate(()=>{link.full=true;});
     await click('sampleData');
-    assert.match(await editor.locator('#dataMessage').innerText(),/Too little space/);
+    assert.match(await editor.locator('#dataMessage').innerText(),/Free up space on the EV3/);
     assert.deepEqual(await app.evaluate(()=>[link.writes,link.starts]),[0,0]);
     await click('closeData');
     await app.evaluate(()=>{link.ports[3]=126;link.full=false;link.recordings={};});
@@ -386,12 +523,12 @@ async function checkTabletGuide(page,root) {
     await app.evaluate(()=>showPanel(false));
     await app.evaluate(()=>{link.busySlot=true;});
     await click('play');
-    assert.match(await status(),/user program already active/);
+    assert.match(await status(),/A program is already running/);
     assert.equal(await app.evaluate(()=>link.closes||0),0);
     assert.equal(await editor.locator('#connecting').isVisible(),false);
     await app.evaluate(()=>{link.busySlot=false;link.refuseTone=true;});
     await click('direct');
-    assert.match(await status(),/EV3 refused a direct command/);
+    assert.match(await status(),/The EV3 couldn’t follow/);
     assert.equal(await app.evaluate(()=>link.closes||0),0);
     await app.evaluate(()=>{link.refuseTone=false;});
     await click('direct');
@@ -421,12 +558,12 @@ async function checkTabletGuide(page,root) {
     // Back on the EV3 ends a program without a result. That is no error.
     await app.evaluate(()=>{link.backPressed=true;});
     await click('play');
-    assert.match(await status(),/stopped on the EV3, probably with the Back button/);
+    assert.match(await status(),/The program stopped on the EV3\./);
     assert.equal(await editor.locator('footer.error').count(),0);
     await app.evaluate(()=>{link.backPressed=false;link.corrupt=true;});
     await click('play');
     assert.equal(await app.evaluate(()=>link.starts),4);
-    assert.match(await status(),/read-back mismatch/i);
+    assert.match(await status(),/Studio couldn’t verify the program/);
     assert.match(await editor.locator('#connect').getAttribute('aria-label'),/93%/);
     assert.deepEqual(dialogs,[]);
     await click('python');
@@ -434,7 +571,7 @@ async function checkTabletGuide(page,root) {
     assert.match(lesson,/robot.beep/);
     await app.evaluate(()=>{$('code').value="for _ in range(3):\n    robot.motor_at('A',1,'seconds',20)";});
     await click('play');
-    assert.match(await status(),/Port A needs a motor.*empty port.*B, C.*Reconnect.*change the code/);
+    assert.match(await status(),/Check port A\..*needs a motor.*found an empty port.*Found a match on B, C.*Move the cable or change the port/);
     assert.deepEqual(await app.evaluate(()=>[link.starts,link.writes]),[4,4]);
     await app.evaluate(value=>{$('code').value=value;},lesson);
     const sample='# \u00e5 \u00fc \u0434\n'+lesson;

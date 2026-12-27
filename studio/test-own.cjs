@@ -58,7 +58,7 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   await page.keyboard.type('side');
   await page.click('#ownAdd');
   await page.keyboard.type('side');
-  assert.match(await page.textContent('#ownNote'),/same name/);
+  assert.match(await page.textContent('#ownNote'),/each input a different name/);
   assert.ok(await page.isDisabled('#ownDone'));
   await page.locator('#ownInputs input').nth(1).fill('speed');
   assert.equal(await page.textContent('#ownPython'),'def drive_square(side, speed):');

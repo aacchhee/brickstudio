@@ -9,7 +9,7 @@ from urllib.parse import urlencode
 
 from ev3libs.transport import open_bluetooth
 
-from .api import respond
+from .api import RunFault, respond
 from .language import MAX_SOURCE_CHARS
 
 
@@ -24,6 +24,7 @@ class Bridge:
     def __init__(self):
         self._device = None
         self._lock = Lock()
+        self._interrupt = None
 
     def request(self, raw):
         try:
@@ -32,8 +33,14 @@ class Bridge:
             req = json.loads(raw)
             if len(raw) > 120000 and req.get("method") != "exportCsv":
                 raise ValueError("tooLarge")
+            # A Play may already hold the device lock. Only signal this run.
+            if req.get("method") == "interrupt":
+                self._interrupt = req["runId"]
+                return "{}"
             with self._lock:
                 return json.dumps(self._handle(req), allow_nan=False)
+        except RunFault as error:
+            return json.dumps(error.response)
         except Exception as error:
             return json.dumps({"error": str(error) or "Check the lesson or connection"})
 
@@ -68,7 +75,7 @@ class Bridge:
                 raise ValueError("file")
             path.write_text(req["source"], encoding="utf-8", newline="\n")
             return {"name": path.name}
-        if method not in ("connect", "play", "upload", "direct", "ports", "runs", "csv"):
+        if method not in ("connect", "play", "stop", "upload", "direct", "ports", "runs", "csv"):
             return respond(req)
         if method == "connect":
             mac = address(req["address"])
@@ -77,8 +84,18 @@ class Bridge:
             mac = self._device
             if not mac:
                 raise ValueError("chooseFirst")
-        with open_bluetooth(mac) as brick:
-            result = respond(req, brick)
+        try:
+            with open_bluetooth(mac) as brick:
+                run_id = req.get("runId")
+                if method == "play" and run_id:
+                    result = respond(req, brick, should_stop=lambda: self._interrupt == run_id)
+                else:
+                    result = respond(req, brick)
+        except OSError as error:
+            if "read-back mismatch" in str(error) or "refused a direct command" in str(error):
+                raise
+            self._device = None
+            return {"error": "portOpenFailed" if method == "connect" else "interrupted"}
         if method == "connect":
             self._device = mac
             result["device"] = "EV3 " + mac[-5:]

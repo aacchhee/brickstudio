@@ -68,6 +68,7 @@ function setupRecording() {
   function start(withProgram) {
     return guarded(async()=>{
       if (!connected || !$('dataForm').reportValidity()) return;
+      const start=stopCount, device=connected;
       const channels={};
       for (const menu of $('channels').querySelectorAll('select')) if (menu.value) channels[menu.name]=menu.value;
       if (!Object.keys(channels).length) throw Error(t('captureChannels'));
@@ -75,9 +76,11 @@ function setupRecording() {
       const lesson=withProgram?active():{source:'while True:\n    robot.wait(1)'};
       lesson.capture={channels,period:Number($('period').value),seconds:Number($('secondsData').value)};
       const {mask}=await send('compile',lesson);
+      if (start!==stopCount || device!==connected) return;
       note.textContent=mask?t('moving'):t('captureStart');
       status(note.textContent);
-      const result=await send('play',lesson);
+      const result=await playOnRobot(lesson);
+      if (start!==stopCount || device!==connected) return;
       const message=result.running==='stopped'?t('stoppedOnRobot'):
         t(result.running?'captureActive':'captureDone',{name:result.recording});
       status(message);

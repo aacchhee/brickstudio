@@ -57,6 +57,61 @@ class StudioLink(unittest.TestCase):
         self.assertEqual(sum(PATH.encode() in f and f[4] == 0 for f in link.commands), 1)
         self.assertEqual(result["mask"], 0)
 
+    def test_robot_errors_keep_the_correct_port_in_every_language(self):
+        from pathlib import Path
+        from outcomes import Result
+        from studio.api import RunFault
+        packs = [p.read_text(encoding="utf-8") for p in (Path(__file__).parents[1] / "studio/locales").glob("*.yml")]
+        self.assertEqual(len(packs), 4)
+        for outcome in Result:
+            if outcome in (Result.ACTIVE, Result.DONE):
+                continue
+            for port in range(5):
+                if outcome.valid_port(port):
+                    fault = RunFault(outcome.message(port, limit=100), "test")
+                    self.assertEqual(fault.response["error"], "result" + outcome.name)
+                    motor = outcome in (Result.NO_MOTOR, Result.LOST_MOTOR, Result.NO_ROTATION)
+                    self.assertEqual(fault.response.get("port"), "ABCD"[port-1] if motor else port or None)
+                    for pack in packs:
+                        self.assertIn("  result" + outcome.name + ":", pack)
+
+    def test_stop_interrupts_a_monitored_run_and_confirms_idle(self):
+        link = MemoryChannel(IDLE, IDLE, RUNNING, ACTIVE, ACTIVE, b"", IDLE + bytes(5))
+        link.stopRequested = lambda: sum(f[4] == 0 for f in link.commands) >= 4
+        result = json.loads(request_json(json.dumps(dict(method="play", program=CHIME)), link))
+        self.assertEqual(result, {"stopped": True})
+        self.assertEqual([f[5] for f in link.commands if f[4] == 0], [1, 1, 1, 8, 8, 0, 6])
+
+    def test_stop_before_launch_never_writes_or_starts(self):
+        for state in (STOPPED, RUNNING + bytes(7)):
+            link = MemoryChannel(state)
+            link.stopRequested = lambda: True
+            result = json.loads(request_json(json.dumps(dict(method="play", program=CHIME)), link))
+            self.assertEqual(result, {"stopped": False})
+            self.assertEqual(len(link.commands), 1)
+            self.assertFalse(link.file)
+
+    def test_drop_during_stop_is_not_confirmation(self):
+        link = MemoryChannel(ACTIVE, b"", b"")
+        result = json.loads(request_json('{"method":"stop"}', link))
+        self.assertTrue(result["transportError"])
+        self.assertNotIn("stopped", result)
+        self.assertEqual(len(link.commands), 3)
+
+    def test_windows_interrupt_bypasses_device_lock_and_only_targets_one_play(self):
+        bridge = Bridge()
+        bridge._device = "AA:BB:CC:DD:EE:FF"
+        with patch("studio.windows.open_bluetooth"), patch("studio.windows.respond", return_value={}) as respond:
+            with bridge._lock:
+                self.assertEqual(bridge.request('{"method":"interrupt","runId":1}'), "{}")
+            for run_id in (1, 2):
+                bridge.request(json.dumps(dict(method="play", program=CHIME, runId=run_id)))
+                self.assertEqual(respond.call_args.kwargs["should_stop"](), run_id == 1)
+        with patch("studio.windows.open_bluetooth", side_effect=ConnectionError):
+            result = json.loads(bridge.request('{"method":"stop"}'))
+            self.assertEqual(result, {"error": "interrupted"})
+            self.assertIsNone(bridge._device)
+
     def test_send_only_verifies_the_file_without_starting(self):
         for corrupt in (False, True):
             link = MemoryChannel(IDLE, corrupt=corrupt)

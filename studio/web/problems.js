@@ -14,7 +14,7 @@ function installProblems() {
     const {code,params,advice} = problem;
     if (advice) return [advice,''];
     const values = {...params,step:params.op && step(params.op)};
-    if (!python && values.name === problem.op) values.name = step(problem.op);
+    if (!python && ['Inputs','Option'].includes(code) && values.name === problem.op) values.name = step(problem.op);
     return [t('p'+code,values),t('p'+code+'Try',values)];
   }
 

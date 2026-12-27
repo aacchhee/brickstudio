@@ -42,6 +42,7 @@ public final class StudioActivity extends Activity {
     private BluetoothDevice selected;
     private volatile BluetoothSocket active;
     private volatile boolean closed;
+    private volatile int interruptedRun;
     private static final int BOOK = 4;
     private ValueCallback<Uri[]> chooser;
     private int pending;
@@ -146,6 +147,11 @@ public final class StudioActivity extends Activity {
                                 requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, CONNECT);
                             } else choose(id);
                             break;
+                        case "interrupt":
+                            interruptedRun = req.getInt("runId");
+                            reply(id, "{}");
+                            break;
+                        case "stop":
                         case "runs":
                         case "csv":
                         case "ports":
@@ -292,7 +298,10 @@ public final class StudioActivity extends Activity {
                     if (closed) return;
                     Channel.timed(clock, socket, 12000, () -> { socket.connect(); return true; });
                     Channel link = new Channel(socket.getInputStream(), socket.getOutputStream(), socket, clock);
+                    int runId = new JSONObject(raw).optInt("runId");
+                    link.stop = () -> runId != 0 && interruptedRun == runId;
                     JSONObject result = new JSONObject(api.callAttr("request_json", raw, link).toString());
+                    if (result.optBoolean("transportError")) runOnUiThread(() -> selected = null);
                     if (result.has("battery")) {
                         String name = device.getName();
                         result.put("device", name == null ? "EV3" : name);
@@ -301,8 +310,8 @@ public final class StudioActivity extends Activity {
                     reply(id, result.toString());
                 } finally { active = null; }
             } catch (Exception error) {
-                fail(id, device == null ? "Editor could not start: " + error.getMessage()
-                    : "interrupted");
+                if (device != null) runOnUiThread(() -> selected = null);
+                fail(id, device == null ? "problem" : "interrupted");
             }
         });
     }

@@ -57,7 +57,7 @@ ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"(?P<name>\w+) needs a \w+ from \[(?P<options>.*)\]", "Option"),
     (r"Choose a Python name instead of (?P<name>.+)", "Name"),
     (r"use a frequency of 250 to 10000 Hz|Use a MIDI note", "Tone"),
-    (r"add at least one action", "Empty"),
+    (r"add at least one action|Add an entry point", "Empty"),
     (r"assign (?P<name>\w+) before using it", "Unset"),
     (r"Define (?P<name>\w+) first", "NoBlock"),
     (r"(?P<name>\w+) cannot call itself", "SelfCall"),
@@ -73,9 +73,10 @@ ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"Use a whole number|must be an integer", "Whole"),
     (r"choose a sensor port", "Port"),
     (r"turn must be from -100 to 100", "SteeringRange"),
-    (r"speed must be|nonzero speed", "Speed"),
+    (r"nonzero speed", "ZeroSpeed"),
+    (r"speed must be", "Speed"),
     (r"Choose a number from (?P<low>\S+) to (?P<high>\S+)", "Range"),
-    (r"at most \d+ blocks|too large", "Long"),
+    (r"at most \d+ (?:blocks|steps)|too large", "Long"),
     (r"different left and right", "Wheels"),
 )]
 
@@ -194,7 +195,13 @@ def describe(error, block=None, statement=None):
             and not isinstance(block["args"][2], dict)
             and (params["low"], params["high"]) == ("-1000000", "1000000")):
         return "MotorTargetRange", params
+    if (code == "Range" and block is not None and block["op"] == "motor_to"
+            and not isinstance(block["args"][2], dict)
+            and (params["low"], params["high"]) == ("1", "100")):
+        return "TargetSpeed", {}
     values = list(arguments(statement)) if statement is not None else []
+    if message == "Choose a smaller number":
+        return "Range", {"low": "-1000000000", "high": "1000000000"}
     if code == "Inputs":
         params.setdefault("name", block["op"] if block else "")
         if params["name"] == "wait" and message.count("Too many") and len(values) == 2:
@@ -304,7 +311,12 @@ def in_order(found):
 def find(request):
     """All problems in a request. A syntax error stands alone: nothing after it can be read."""
     if "program" in request:
-        program = locate(validate(request["program"]))
+        try:
+            program = locate(request["program"])
+            validate(program)
+        except (ValueError, TypeError, RecursionError) as error:
+            block = getattr(error, "block", None)
+            return [entry(describe(error, block), str(error), block=block)]
         return robot_problems(program, {}, set())
     text = request["source"]
     if len(text) > MAX_SOURCE_CHARS:

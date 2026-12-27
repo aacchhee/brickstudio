@@ -47,7 +47,27 @@ def indentation_hint(tree, text):
     return None
 
 
-def respond(request, brick=None):
+class _StopRequested(Exception):
+    pass
+
+
+class _RunControl:
+    """Interrupt between EV3 commands, never in the middle of a packet or file transfer."""
+
+    def __init__(self, brick, requested):
+        self.brick = brick
+        self.requested = requested
+
+    def __getattr__(self, name):
+        return getattr(self.brick, name)
+
+    def send_direct_cmd(self, *args, **kwargs):
+        if self.requested():
+            raise _StopRequested
+        return self.brick.send_direct_cmd(*args, **kwargs)
+
+
+def respond(request, brick=None, *, should_stop=None):
     method = request["method"]
     lang = request.get("lang", "en")
     if method == "init":
@@ -157,7 +177,12 @@ def respond(request, brick=None):
             if method == "play":
                 # Run on robot is the explicit go-ahead for motion. The brick's own
                 # deadlines still apply, and its Back button stops the lesson.
-                running = _run(robot, brick, lang)
+                controlled = _RunControl(brick, should_stop) if should_stop is not None else brick
+                try:
+                    running = _run(robot, controlled, lang)
+                except _StopRequested:
+                    # Use the same connection and the normal identity and idle checks.
+                    return respond({"method": "stop"}, brick)
             else:
                 from runner import _check_timeout, wait_idle
                 _check_timeout(brick)
@@ -175,6 +200,30 @@ def respond(request, brick=None):
     raise ValueError("Unknown editor action")
 
 
+class RunFault(RuntimeError):
+    """Preserve the step for Python callers and a locale-independent result for Studio."""
+
+    def __init__(self, outcome, step):
+        super().__init__(f"{outcome} ({step})")
+        self.response = {"error": "problem"}
+        # The pinned runner reports the EV3 display line. Only accept known
+        # outcomes and their valid ports, never parse the student's step text.
+        from outcomes import Result
+        for result in Result:
+            if result in (Result.ACTIVE, Result.DONE):
+                continue
+            for port in range(5):
+                if not result.valid_port(port):
+                    continue
+                if (result.message(port) == outcome or
+                        result == Result.LOOP_LIMIT and re.fullmatch(r"Loop limit hit \(\d+\)", outcome)):
+                    self.response = {"error": "result" + result.name}
+                    if port:
+                        motor = result in (Result.NO_MOTOR, Result.LOST_MOTOR, Result.NO_ROTATION)
+                        self.response["port"] = "ABCD"[port - 1] if motor else port
+                    return
+
+
 def _run(robot, brick, lang):
     """Return True if the lesson goes on by itself, "stopped" if it ended before its last step."""
     from runner import Unconfirmed
@@ -188,7 +237,7 @@ def _run(robot, brick, lang):
         if not found:
             raise
         step = robot.steps(lang=lang)[int(found[1]) - 1].split(". ", 1)[1].strip()
-        raise RuntimeError(f"{found[2]} ({step})") from error
+        raise RunFault(found[2], step) from error
 
 
 def _stream_sound(brick, image):
@@ -210,12 +259,15 @@ def _stream_sound(brick, image):
 def request_json(text, channel=None):
     try:
         if len(text) > 120000:
-            raise ValueError("This lesson is too large")
+            raise ValueError("tooLarge")
         brick = None
         if channel is not None:
             from .mobile import AndroidBrick
             brick = AndroidBrick(channel)
-        return json.dumps(respond(json.loads(text), brick), allow_nan=False)
+        result = respond(json.loads(text), brick, should_stop=getattr(channel, "stopRequested", None))
+        return json.dumps(result, allow_nan=False)
+    except RunFault as error:
+        return json.dumps(error.response)
     except Exception as error:
         result = {"error": str(error) or "Check the lesson or EV3 connection"}
         if channel is not None:
