@@ -140,7 +140,10 @@ async function checkReports(book) {
       const id='gyro-boy', steps=book.locator('#stepNumber');
       await book.locator('[data-id=gyro-boy]').dispatchEvent('click');
       assert.equal(await book.locator('#mark').getAttribute('data-colour'),'red');
+      assert.equal(await book.locator('#why').isVisible(),false);
+      await book.locator('#sure summary').click();
       assert.match(await book.locator('#why').innerText(),/incomplete/);
+      await book.locator('#sure summary').click();
       await steps.selectOption('1');
       await book.locator('#problem').click();
       await book.locator('#reportTicks input').nth(1).check();
