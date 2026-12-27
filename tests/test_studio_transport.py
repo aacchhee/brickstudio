@@ -142,3 +142,40 @@ class StudioLink(unittest.TestCase):
         self.assertEqual(json.loads(result), {})
         launch.assert_called_once_with(
             "https://aacchhee.github.io/brickstudio/editor/build.html?view=guides&lang=nb")
+
+
+class PortCheck(unittest.TestCase):
+    def test_empty_output_blocks_a_loop_before_any_transfer(self):
+        empty_a = bytes([126,0,7,0,7,0,8,0,16,0,32,0,29,0,30,0])
+        full_a = bytes([7,0]) + empty_a[2:]
+        link = MemoryChannel(empty_a, full_a, empty_a, empty_a)
+        source = "for _ in range(3):\n    robot.motor_at('A', 1, 'seconds', 20)"
+
+        def run(code):
+            return json.loads(request_json(json.dumps(dict(method="play", source=code)), link))
+
+        with patch("studio.api._run", return_value=False) as start:
+            self.assertEqual(run(source)["mismatch"], {"port":"A", "allowed":[7,8], "found":126})
+            start.assert_not_called()
+            self.assertFalse(run(source)["running"])  # Reconnect the motor.
+            self.assertEqual(run(source)["error"], "wiringMismatch")  # Same compiled lesson.
+            self.assertFalse(run(source.replace("'A'", "'B'"))["running"])  # Change the code.
+            self.assertEqual(start.call_count, 2)
+        self.assertEqual(len(link.commands), 4)
+        for frame in link.commands:
+            self.assertEqual(frame[4:7], bytes([0,16,0]))
+            self.assertEqual(frame[7:], b"".join(bytes([153,5,0,address,96+2*i,97+2*i])
+                             for i, address in enumerate((16,17,18,19,0,1,2,3))))
+
+    def test_sensor_and_native_loop(self):
+        empty = bytes([126,0])*8
+        for code, port in [("if robot.pressed(1):\n    robot.beep(440,0.1)", "1"),
+                           ("while True:\n    robot.motor_at('C', 0.5, 'seconds', 20)", "C")]:
+            link = MemoryChannel(empty)
+            result = json.loads(request_json(json.dumps(dict(method="play", source=code)), link))
+            self.assertEqual(result["mismatch"]["port"], port)
+            self.assertEqual(len(link.commands), 1)
+        link = MemoryChannel(empty[:-1])
+        failed = json.loads(request_json(json.dumps(dict(method="play", source=code)), link))
+        self.assertTrue(failed["transportError"])
+        self.assertEqual(len(link.commands), 1)

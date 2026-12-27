@@ -345,3 +345,15 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #canvas .blocklyFlyoutButton .blocklyText { fill:var(--accent); font-weight:600 }
 #canvas .blocklyFlyoutButton:hover .blocklyFlyoutButtonBackground { fill:#efeaff }
 #canvas .blocklyFlyoutLabelText { fill:#48597a }
+
+#physical { margin:10px 0; padding:8px; border:1px solid var(--line); border-radius:10px; font-size:12px }
+#physical>div:first-child { display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap }
+#physical button { font:inherit; border:0; border-radius:6px; background:#edf1f7; color:#36435b; padding:5px }
+#portGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin:6px 0 }
+#portGrid button { display:flex; align-items:center; justify-content:center; gap:3px; min-width:0; font-weight:700; padding:5px 0 }
+#portGrid svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
+#portGrid .motor { background:#3455aa; color:white }
+#portGrid .sensor { background:#077568; color:white }
+#portGrid .uncertain { background:#ffdf9f; color:#653500 }
+#physical button:hover,#physical button:focus-visible { outline:2px solid #4767ae; outline-offset:1px }
+#deviceName { color:#43536b; overflow-wrap:anywhere }

@@ -29,7 +29,7 @@ function tone(hz,seconds,level) {
 function runState(on,badge) {
   playing=on;
   panel.classList.toggle('running',on);
-  panel.querySelector('.badge').textContent=t(badge);
+  panel.querySelector('.badge').textContent=t(badge==='offline' && connected?'simulated':badge);
   const button=$('simulate'),label=t(on?'stopSim':'simulate');
   button.classList.toggle('stop',on);
   button.querySelector('b').textContent=on?'■':'▷';

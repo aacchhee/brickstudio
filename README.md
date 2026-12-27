@@ -6,6 +6,8 @@ run them on a connected EV3, or practice offline. The
 building guides. The [classroom guide](classroom/README.md) covers the web
 editor and [Brick Studio](STUDIO.md) covers Windows, Android and VS Code.
 
+See [checking the cables](classroom/README.md#check-the-actual-cables) for physical port scans, simulation and Run. The guide reader uses the released robot directories from EV3 Models. It lists unfinished and proprietary designs on a separate page.
+
 ## Build from source
 
 Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:

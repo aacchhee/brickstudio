@@ -18,7 +18,16 @@ async function send(method, args={}) {
     await new Promise(resolve => { requests.set(++ticket, resolve); window.mobile.request(ticket,raw); }) :
     await window.pywebview.api.request(raw);
   const data = JSON.parse(response);
+  if (data.ports && connected) showPorts(data.ports);
   if ('error' in data) {
+    if (data.mismatch) {
+      const {port,allowed,found}=data.mismatch;
+      const device=id=>t(deviceKey(id));
+      const need=!allowed.length?t('devConflict'):allowed.length===2 && allowed.includes(7)?t('devMotor'):device(allowed[0]);
+      const matches=Object.keys(data.ports).filter(p=>allowed.includes(data.ports[p]));
+      const hint=matches.length?t('devAt',{ports:matches.join(', ')}):'';
+      throw Error(t('wiringMismatch',{port,need,found:device(found),hint}));
+    }
     const message = data.error;
     if (Object.hasOwn(pack().ui,message)) throw Object.assign(Error(t(message,{limit:data.limit})),{key:message});
     const kind = /classroom runtime/.test(message) ? 'simOnly' : 'problem';
@@ -26,7 +35,53 @@ async function send(method, args={}) {
   }
   return data;
 }
+const deviceKey=id=>({1:'devTouch',7:'devLarge',8:'devMedium',16:'devTouch',29:'devColor',
+  30:'devSonar',32:'devGyro',33:'devIR',125:'devWait',126:'devEmpty',127:'devError'})[id]||'devOther';
+// All icons use a 24-unit square. The accompanying text works without colour.
+const portIcons={
+  devLarge:'M2 5H17V19H2Z M17 9H22V15H17 M6 9V15 M10 9V15',
+  devMedium:'M4 7H15L18 10V14L15 17H4Z M18 12H22 M8 10V14',
+  devTouch:'M3 12H21V20H3Z M7 12V6H17V12 M10 2H14',
+  devColor:'M12 3a4 4 0 1 0 .01 0 M6 13a4 4 0 1 0 .01 0 M18 13a4 4 0 1 0 .01 0',
+  devSonar:'M1 6H23V18H1Z M7 9a3 3 0 1 0 .01 0 M17 9a3 3 0 1 0 .01 0',
+  devGyro:'M20 10A8 8 0 1 0 20 15 M15 10H21V4 M12 8V16 M8 12H16',
+  devIR:'M9 10H15V19H9Z M5 7Q12 0 19 7 M8 9Q12 5 16 9',
+  devEmpty:'M7 12H17',devError:'M12 4V13 M12 18V20',
+  devWait:'M4 12H5 M12 12H13 M20 12H21',devOther:'M7 8C7 1 19 2 17 9Q17 11 12 13V15 M12 19V20'
+};
+function showPorts(ports) {
+  const box=$('physical'), grid=$('portGrid'), note=$('deviceName');
+  grid.replaceChildren();
+  box.hidden=!connected;
+  if (!connected) return;
+  connected.ports=ports;
+  $('portsLabel').textContent=t('physical');
+  $('readPorts').textContent=t('scan');
+  note.textContent=ports?t('scanHint'):t('scanAgain');
+  if (!ports) return;
+  for (const port of 'ABCD1234') {
+    const key=deviceKey(ports[port]), label=port+' · '+t(key);
+    const btn=document.createElement('button');
+    btn.type='button';
+    btn.dataset.socket=port;
+    btn.className=key==='devEmpty'?'vacant':['devWait','devError','devOther'].includes(key)?
+      'uncertain':'ABCD'.includes(port)?'motor':'sensor';
+    btn.title=label;
+    btn.setAttribute('aria-label',label);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    const line=document.createElementNS(svg.namespaceURI,'path');
+    line.setAttribute('d',portIcons[key]);
+    svg.append(line);
+    btn.append(port,svg);
+    btn.onfocus=btn.onclick=()=>{note.textContent=label;};
+    grid.append(btn);
+  }
+}
 function renderConnection() {
+  showPorts(connected?.ports);
+  if (!panel.classList.contains('running')) panel.querySelector('.badge').textContent=t(connected?'simulated':'offline');
   const button = $('connect');
   button.classList.toggle('connected',Boolean(connected));
   if (connected) {
@@ -254,7 +309,7 @@ function display(result) {
   lastResult = result;
   const {angles,led,display,seconds} = result;
   $('cue').hidden=$('timeline').hidden=true;
-  panel.querySelector('.badge').textContent=t('offline');
+  panel.querySelector('.badge').textContent=t(connected?'simulated':'offline');
   $('elapsed').textContent = seconds.toFixed(2)+' '+t('second');
   $('angles').replaceChildren();
   for (const [name,angle] of Object.entries(angles)) {
@@ -491,6 +546,10 @@ async function start() {
     if (await blocked()) return;
     const result = await send('compile',active());
     status(t('compiled',{size:result.size}),false,true);
+  });
+  $('readPorts').onclick=action(async()=>{
+    showPorts(null);
+    await send('ports');
   });
   $('connect').onclick = action(async () => {
     if (!window.mobile && !window.browserStudio) {

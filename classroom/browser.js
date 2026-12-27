@@ -133,7 +133,7 @@ window.browserStudio = true;
       download(req.source,req.name || 'my_lesson.py');
       return '{}';
     }
-    if (['connect','upload','play','direct'].includes(req.method)) {
+    if (['connect','upload','play','direct','ports'].includes(req.method)) {
       if (!navigator.serial?.requestPort || !isSecureContext) return connectionHelp('noSerial');
       if (!crossOriginIsolated || !window.SharedArrayBuffer) return connectionHelp(setupMessage(),true);
       let failure = 'interrupted';
@@ -148,6 +148,7 @@ window.browserStudio = true;
           failure = 'noBatteryReply';
           status(t('readingBattery'));
           req.method='battery';
+          req.scan=true;
         } else {
           if (!serial) return JSON.stringify({error:'chooseFirst'});
         }
@@ -174,6 +175,15 @@ window.browserStudio = true;
     document.getElementById('language').hidden=true;
     document.getElementById('ai').hidden=true;
   }
+  // The guides share this editor's connection. Only expose a fresh device snapshot.
+  window.readBrickPorts=async()=>{
+    if (!serial || busy || [...requests.values()].some(r=>r.port)) return null;
+    const result=JSON.parse(await invoke('{"method":"ports"}',serial));
+    if (result.transportError) await release();
+    if (!result.ports) throw Error('ports');
+    showPorts(result.ports);
+    return result.ports;
+  };
   window.pywebview={api:{request}};
   window.addEventListener('pagehide',release);
   navigator.serial?.addEventListener('disconnect',event=>{

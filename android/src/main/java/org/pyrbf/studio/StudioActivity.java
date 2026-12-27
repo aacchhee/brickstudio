@@ -146,6 +146,7 @@ public final class StudioActivity extends Activity {
                                 requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, CONNECT);
                             } else choose(id);
                             break;
+                        case "ports":
                         case "upload":
                         case "direct":
                         case "play":
@@ -204,7 +205,7 @@ public final class StudioActivity extends Activity {
             }
             new AlertDialog.Builder(this).setTitle(this.labels.optString("pair"))
                 .setItems(labels, (dialog, index) ->
-                    submit(id, "{\"method\":\"battery\"}", devices.get(index)))
+                    submit(id, "{\"method\":\"battery\",\"scan\":true}", devices.get(index)))
                 .setOnCancelListener(dialog -> fail(id, "cancelled")).show();
         } catch (SecurityException e) { fail(id, "allow"); }
     }

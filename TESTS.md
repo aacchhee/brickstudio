@@ -8,7 +8,7 @@
   models, device profiles, EV3Lessons, examples, FLLCasts, navigation,
   methods, profiles, result handling, Robotsquare, motion safety and waits.
   Its guide tests check the catalogue, the local guide reader, step pictures
-  and translations. The LDraw check verifies CAD part references on model branches.
+  and translations. The LDraw check verifies CAD part references in robot folders on main and development.
 - [Brick Studio](tests) checks lessons, file exchange, indentation, text
   preservation, bytecode from blocks, diagnostics, Python, previews, practice
   and transport. Browser tests cover the editor, guide reader, custom blocks,

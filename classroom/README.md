@@ -25,6 +25,14 @@ The two editor views share one Python lesson. VS Code uses the
    builds the EV3 file and lists any problems.
    Both work offline without a brick.
 
+## Check the actual cables
+
+Choose **Set up wiring** beside the robot name. Switch off the brick before changing cables. Power it on, connect in Studio and choose **Read EV3 ports** in the web guide. Enter the wiring manually if you are offline. Only unique matches are filled automatically. Check the wheel sides and the direction of each sensor yourself. The Python snippet is for the EV3 Models package. It does not rewrite existing blocks or Python lessons.
+
+In **Virtual brick**, the angles and sensor inputs are simulated. The separate **Connected EV3** diagram shows the last device scan. Blue motor and green sensor icons mean a device was detected. A grey dash means empty. Amber means the device is starting, unknown or reporting an error. Tap a port to see its type. Choose **Refresh** after rewiring.
+
+**Run** checks the actual devices used by a compiled lesson, including loops and conditional paths. If the program needs a motor on A and A is empty, reconnect the motor or edit the program and press Run again. No transfer or start occurs on that failed check. A standalone file and **Send** can still be prepared for a different brick. The EV3 continues to check devices during execution.
+
 ## Connect from Windows
 
 1. Use the wrench tab on the EV3. Under Bluetooth, enable Bluetooth and Visibility.
@@ -90,8 +98,7 @@ Choose a robot by its picture. Use **Back** or **Next** for one step at a time. 
 
 Triple Torque has 50 steps. Flipper has 49, including the separate remote. For example, step 22 of Triple Torque shows LXF 19.4. The original numbers help teachers compare a detail with the source model. See the [plan for rotating assemblies](SIMULATION_PLAN.md#rotating-a-build).
 Other manuals link to the original sources, including PDFs, videos and books.
-Some [FLLCasts materials](https://www.fllcasts.com/materials/554-suv-competition-box-robot-from-lego-mindstorms-ev3)
-require a subscription. Two entries (519 and 557) refer to their index pages.
+The link at the bottom of the catalogue opens **More proprietary robots**. That page lists the original sources and a separate group of our own unfinished designs.
 LXF models need a separate viewer or a teacher's own build images.
 
 For an offline collection, use only material you may copy. Review the
@@ -108,7 +115,7 @@ requirements. Prepare local PDFs from that checkout as
 `build/manuals/<id>.pdf` or numbered JPEG, PNG or WebP files in
 `build/manuals/<id>/`. Pad numbers with zeros. Optionally give individual IDs.
 Omit the IDs to process all matching local sources. Only the explicit
-`--download` option requests the 50 public PDFs and three public picture sequences when missing.
+`--download` option requests the 48 public PDFs and three public picture sequences when missing.
 Check skipped sources and use a new output filename for each edition.
 
 ```sh

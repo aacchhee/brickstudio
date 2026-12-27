@@ -21,7 +21,7 @@ def lesson(request):
     return Lesson(request["program"])
 
 
-_latest = (None, None, None)
+_latest = (None, None, None, None)
 
 
 def compiled(project):
@@ -30,7 +30,7 @@ def compiled(project):
     key = json.dumps(project.program, sort_keys=True)
     if key != _latest[0]:
         robot = project.robot()
-        _latest = key, robot, robot.compile()
+        _latest = key, robot, *robot.compile_with_ports()
     return _latest[1:]
 
 
@@ -79,11 +79,18 @@ def respond(request, brick=None):
     if method == "stop":
         from runner import stop_lesson
         return {"stopped": stop_lesson(brick)}
+    if method == "ports":
+        from ev3_lib.transport import read_ports
+        return {"ports": read_ports(brick)}
     if method == "battery":
         level = brick.battery.percentage
         if not 0 <= level <= 100:
             raise ValueError("Check the connected brick")
-        return {"battery": level}
+        result = {"battery": level}
+        if request.get("scan"):
+            from ev3_lib.transport import read_ports
+            result["ports"] = read_ports(brick)
+        return result
     if method in ("wrap", "unwrap"):
         return {"source": (wrap if method == "wrap" else unwrap)(request["source"])}
     project = lesson(request)
@@ -109,11 +116,18 @@ def respond(request, brick=None):
                 raise
             return {"problem": refused(error)}
     if method in ("compile", "play", "upload", "direct", "download", "practice"):
-        robot, image = compiled(project)
+        robot, image, required = compiled(project)
         if method == "download":
             from base64 import b64encode
             return dict(image=b64encode(image).decode("ascii"), size=len(image), mask=robot.motor_mask)
-        # Whatever compiles may be sent and started. Tones over Bluetooth stay sound only.
+        # Recheck the physical brick even when compilation and upload are cached.
+        actual = None
+        if method == "play" and required.devices:
+            from ev3_lib.transport import read_ports
+            actual = read_ports(brick)
+            problem = required.mismatch(actual)
+            if problem:
+                return dict(error="wiringMismatch", mismatch=problem, ports=actual)
         running = False
         tones = (not robot.motor_mask and not getattr(robot, "native", False) and
                  all(b["op"] in ("volume", "beep", "wait", "note", "sound")
@@ -138,7 +152,7 @@ def respond(request, brick=None):
                 else:
                     _stream_sound(brick, image)
         return dict(size=len(image), digest=sha256(image).hexdigest(), steps=robot.steps(lang=lang),
-                    mask=robot.motor_mask, tones=tones, running=running)
+                    mask=robot.motor_mask, tones=tones, running=running, **({"ports": actual} if actual else {}))
     raise ValueError("Unknown editor action")
 
 

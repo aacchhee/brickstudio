@@ -63,11 +63,11 @@ class Bridge:
                 raise ValueError("file")
             path.write_text(req["source"], encoding="utf-8", newline="\n")
             return {"name": path.name}
-        if method not in ("connect", "play", "upload", "direct"):
+        if method not in ("connect", "play", "upload", "direct", "ports"):
             return respond(req)
         if method == "connect":
             mac = address(req["address"])
-            req = {"method": "battery"}
+            req = {"method": "battery", "scan": True}
         else:
             mac = self._device
             if not mac:

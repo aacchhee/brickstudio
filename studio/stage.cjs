@@ -33,7 +33,7 @@ for (const file of ['blockly_compressed.js']) {
 }
 fs.cpSync(base+'media', dist+'/media', {recursive: true,
   filter: file => !/\.(mp3|ogg|wav)$/.test(file)});
-const webOnly = new Set(['build.html','illustrations','sources.json']);
+const webOnly = new Set(['build.html','proprietary.html','illustrations','sources.json']);
 fs.cpSync(dist, native, {recursive:true,
   filter:file=>!webOnly.has(path.relative(dist,file).split(path.sep)[0])});
 execFileSync(require('./localize.cjs').python, ['-I', '-m', 'ev3_lib.build_resources', modules, '1.0.0'], {stdio:'inherit'});

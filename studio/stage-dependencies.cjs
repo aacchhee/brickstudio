@@ -13,4 +13,13 @@ module.exports = function stageGuides() {
   }
   fs.rmSync(target, {recursive: true, force: true});
   fs.cpSync(source, target, {recursive: true, filter: file => !file.split(path.sep).includes('__pycache__')});
+  fs.cpSync(path.join(checkout,'proprietary'),path.join(target,'proprietary'),{recursive:true});
+  fs.copyFileSync(path.join(checkout,'work-in-progress.json'),path.join(target,'work-in-progress.json'));
+  for (const {id} of JSON.parse(fs.readFileSync(path.join(target,'catalogue.json'),'utf8'))) {
+    const robot=path.join(checkout,'robots',id);
+    const record=JSON.parse(fs.readFileSync(path.join(robot,'robot.json'),'utf8'));
+    if (!record.api?.length) throw Error('Missing API profile for '+id);
+    const guide=path.join(robot,'guide');
+    if (fs.existsSync(guide)) fs.cpSync(guide,path.join(target,'own',id),{recursive:true});
+  }
 };

@@ -3,7 +3,7 @@ const {chromium}=require('../studio/node_modules/playwright');
 const assert=require('node:assert/strict');
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path');
 function fakeBluetooth() {
-  const state = window.link={commands:[],starts:0,writes:0,tones:0,corrupt:false,file:[],pending:[]};
+  const state = window.link={ports:[126,7,7,8,16,32,29,30],commands:[],starts:0,writes:0,tones:0,corrupt:false,file:[],pending:[]};
   function respond(frame) {
     const counter=frame.slice(2,4);
     let body;
@@ -12,6 +12,11 @@ function fakeBluetooth() {
       const size=frame[5]+256*(frame[6]&3);
       if (size===9 && state.dropBattery) {state.pending.push(null);return;}
       if (size===9) body=[2,0,0,0,0,0,0,0,0,93];
+      else if (size===16) {
+        const expected=[16,17,18,19,0,1,2,3].flatMap((address,i)=>[0x99,5,0,address,96+2*i,97+2*i]);
+        if (frame.slice(7).join()!==expected.join()) throw Error('expected only GET_TYPEMODE');
+        body=[2,...state.ports.flatMap(type=>[type,0])];
+      }
       else if (size===0 && frame[7]===0x94 && frame[8]===1) {
         if (state.refuseTone) body=[4];
         else {state.tones++;body=[2];}
@@ -257,6 +262,16 @@ async function checkFirstMobileConnection(browser,root) {
     await click('connect');
     console.log('connection',await status());
     assert.match(await editor.locator('#connect').getAttribute('aria-label'),/93%/);
+    await app.evaluate(()=>showPanel(true));
+    assert.equal(await editor.locator('aside .badge').textContent(),'Simulation');
+    assert.equal(await editor.locator('#portGrid button').count(),8);
+    assert.equal(await editor.locator('#portGrid .motor').count(),3);
+    await editor.locator('[data-socket="3"]').click();
+    assert.match(await editor.locator('#deviceName').innerText(),/color sensor/);
+    await app.evaluate(()=>{link.ports[3]=126;});
+    await click('readPorts');
+    assert.equal(await editor.locator('#portGrid .motor').count(),2);
+    await app.evaluate(()=>showPanel(false));
     await app.evaluate(()=>{link.busySlot=true;});
     await click('play');
     assert.match(await status(),/user program already active/);
@@ -305,6 +320,11 @@ async function checkFirstMobileConnection(browser,root) {
     await click('python');
     const lesson=await editor.locator('#code').inputValue();
     assert.match(lesson,/robot.beep/);
+    await app.evaluate(()=>{$('code').value="for _ in range(3):\n    robot.motor_at('A',1,'seconds',20)";});
+    await click('play');
+    assert.match(await status(),/Port A needs a motor.*empty port.*B, C.*Reconnect.*change the code/);
+    assert.deepEqual(await app.evaluate(()=>[link.starts,link.writes]),[4,4]);
+    await app.evaluate(value=>{$('code').value=value;},lesson);
     const sample='# \u00e5 \u00fc \u0434\n'+lesson;
     const file=Buffer.from(sample);
     const chooser=page.waitForEvent('filechooser');
@@ -338,6 +358,24 @@ async function checkFirstMobileConnection(browser,root) {
     await page.locator('.nav-link').filter({hasText:'Anleitungen'}).click();
     await book.locator('#find').waitFor();
     assert.equal(await book.locator('header').isVisible(),false);
+    await book.locator('[data-id=enterprise]').dispatchEvent('click');
+    await book.locator('#wireStart').click();
+    await book.locator('#scanPorts').click();
+    await book.locator('#wiringDialog [data-guide-port="3"] option[value="3"]:checked').waitFor({state:'attached'});
+    const pick=port=>book.locator('#wiringDialog [data-guide-port="'+port+'"]');
+    assert.equal(await pick('B').inputValue(),'');
+    await pick('B').selectOption('B');
+    await pick('C').selectOption('B');
+    assert.equal(await book.locator('select[aria-invalid=true]').count(),2);
+    assert.equal(await book.locator('#wirePython').isVisible(),false);
+    await pick('C').selectOption('A');
+    assert.equal(await book.locator('#wirePython').isVisible(),false);
+    await pick('C').selectOption('C');
+    assert.match(await book.locator('#wirePython pre').innerText(),/left_motor = "B"[^]*right_motor = "C"/);
+    await page.setViewportSize({width:390,height:820});
+    assert.ok(await book.locator('#wiringDialog').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await book.locator('#wiringDialog button').first().click();
+    await book.locator('#list').click();
     assert.equal(await book.locator('#quick,#pack,#load').count(),0);
     for (const [width,height] of [[1204,700],[768,1024],[390,820]]) {
       await page.setViewportSize({width,height});
@@ -439,11 +477,13 @@ async function checkFirstMobileConnection(browser,root) {
     await book.locator('#list').click();
     await page.setViewportSize({width:390,height:820});
     assert.ok(await book.locator('#results #guideZoom').isVisible());
-    await book.locator('[data-id=sk3tchbot]').dispatchEvent('click');
+    assert.equal(await book.locator('[data-id=sk3tchbot],[data-id=mindcub3r],[data-id^="fll-"]').count(),0);
+    assert.equal(await book.locator('#moreRobots').getAttribute('href'),'proprietary.html?lang=en');
+    await book.locator('[data-id=gyro-boy]').dispatchEvent('click');
     assert.equal(await book.locator('#portrait img').count(),0);
-    assert.match(await book.locator('#summary').innerText(),/dials/);
+    assert.equal(await book.locator('#mark').getAttribute('data-colour'),'red');
     await book.locator('#ideasTab').click();
-    assert.equal(await book.locator('#ideas li').count(),3);
+    assert.ok(await book.locator('#ideas li').count()>=3);
     await book.locator('#list').click();
     await book.locator('[data-id=enterprise]').dispatchEvent('click');
     await book.locator('#variantsTab').click();
@@ -542,10 +582,17 @@ async function checkFirstMobileConnection(browser,root) {
     await guideEntry.goto(root+'editor/build.html?view=guides&lang=ru');
     await guideEntry.frameLocator('#buildFrame').locator('html[lang=ru] #downloadGuides').waitFor();
     // A link can name a robot, or one version of it.
-    await guideEntry.goto(root+'?view=guides&robot=simple-sugo-standard&lang=en');
+    await guideEntry.goto(root+'?view=guides&robot=enterprise-dual&lang=en');
     const named=guideEntry.frameLocator('#buildFrame');
-    await named.locator('#title').filter({hasText:'Standard parts'}).waitFor();
-    assert.match(await named.locator('#drawings .lead img').getAttribute('src'),/simple-sugo-standard\/1\.webp$/);
+    await named.locator('[data-version=enterprise-dual][aria-pressed=true]').waitFor({state:'attached'});
+    assert.match(await named.locator('#modelDirectory').getAttribute('href'),/tree\/main\/robots\/enterprise$/);
+    await guideEntry.goto(root+'editor/proprietary.html?lang=de');
+    assert.equal(await guideEntry.locator('html').getAttribute('lang'),'de');
+    assert.equal(await guideEntry.locator('section:not(#work) li').count(),143);
+    assert.equal(await guideEntry.locator('#work li').count(),48);
+    assert.match(await guideEntry.locator('#simple-sugo-standard a').getAttribute('href'),/tree\/development\/robots\/simple-sugo-standard$/);
+    assert.match(await guideEntry.locator('#fll-263 a').getAttribute('href'),/materials\/263-/);
+    assert.equal(await guideEntry.locator('#mindcub3r a').count(),2);
     await guideEntry.close();
     assert.deepEqual(unexpected,[]);
     console.log('Offline reload, code files, Studio, WebAssembly, illustrated guides and Web Serial doubles passed');

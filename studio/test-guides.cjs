@@ -35,9 +35,33 @@ async function checkReports(book) {
   const link=async id=>{
     const url=new URL(await book.locator('#reportOpen').getAttribute('href'));
     assert.equal(url.origin+url.pathname,prefix+'/issues/new');
-    assert.ok(url.searchParams.get('body').split('\n').includes(prefix+'/tree/cad/'+id));
+    assert.ok(url.searchParams.get('body').split('\n').includes(prefix+'/tree/main/robots/'+id));
     return url.searchParams;
   };
+  {
+      const id='gyro-boy', steps=book.locator('#stepNumber');
+      await book.locator('[data-id=gyro-boy]').dispatchEvent('click');
+      assert.equal(await book.locator('#mark').getAttribute('data-colour'),'red');
+      assert.match(await book.locator('#why').innerText(),/incomplete/);
+      await steps.selectOption('1');
+      await book.locator('#problem').click();
+      await book.locator('#reportTicks input').nth(1).check();
+      let report=await link(id);
+      assert.equal(report.get('title'),'Problem: Gyro Boy · step 2');
+      assert.match(report.get('body'),/- \[ \] A part does not fit\n- \[x\] The picture is unclear/);
+      await book.locator('#reportStep select').selectOption('1');
+      report=await link(id);
+      assert.match(report.get('title'),/step 1$/);
+      await book.locator('#closeReport').click();
+      await book.locator('#builtIt').click();
+      assert.equal(await book.locator('#reportStep').isVisible(),false);
+      report=await link(id);
+      assert.equal(report.get('title'),'Built: Gyro Boy');
+      assert.match(report.get('body'),/`gyro-boy · [\da-f]{7} · (red|yellow)`$/);
+      await book.keyboard.press('Escape');
+      assert.ok(await book.locator('#workshop').isVisible());
+      await book.locator('#list').click();
+  }
   for (const id of own) {
     const model=require('./guides/own/'+id+'/model.json'), steps=book.locator('#stepNumber');
     await book.locator('[data-id="'+(model.variantOf || id)+'"]').dispatchEvent('click');
@@ -46,7 +70,7 @@ async function checkReports(book) {
       await book.locator('[data-version="'+id+'"]').click();
     }
     assert.equal(await steps.locator('option').count(),model.steps.length,id);
-    assert.equal(await book.locator('#modelBranch').getAttribute('href'),prefix+'/tree/cad/'+id);
+    assert.equal(await book.locator('#modelDirectory').getAttribute('href'),prefix+'/tree/main/robots/'+id);
     // A redrawn LEGO robot names its designer and keeps the link to LEGO's guide.
     assert.equal(await book.locator('.source').isVisible(),!!(model.designer || model.license));
     if (model.designer) assert.ok((await book.locator('#credits').textContent()).startsWith(model.designer+' · LEGO · '));
@@ -65,25 +89,6 @@ async function checkReports(book) {
       await book.locator('#drawings').evaluate(area=>Promise.all([...area.querySelectorAll('img')].map(img=>img.decode())));
     }
     assert.deepEqual(await book.locator('#use p').allTextContents(),(model.use||[]).map(text=>text[0]),id);
-    if (id==='curve-gauge') {
-      await steps.selectOption('6');
-      await book.locator('#problem').click();
-      await book.locator('#reportTicks input').nth(1).check();
-      let report=await link(id);
-      assert.equal(report.get('title'),'Problem: Curve Gauge · step 7');
-      assert.match(report.get('body'),/- \[ \] A part does not fit\n- \[x\] The picture is unclear/);
-      await book.locator('#reportStep select').selectOption('3');
-      report=await link(id);
-      assert.match(report.get('title'),/step 3$/);
-      await book.locator('#closeReport').click();
-      await book.locator('#builtIt').click();
-      assert.equal(await book.locator('#reportStep').isVisible(),false);
-      report=await link(id);
-      assert.equal(report.get('title'),'Built: Curve Gauge');
-      assert.match(report.get('body'),/`curve-gauge · [\da-f]{7} · (red|yellow)`$/);
-      await book.keyboard.press('Escape');
-      assert.ok(await book.locator('#workshop').isVisible());
-    }
     await book.locator('#list').click();
   }
 }
@@ -114,13 +119,16 @@ module.exports=async book=>{
   assert.equal(counts[0],counts.slice(1).reduce((a,b)=>a+b));
   assert.equal(await book.locator('#cards .grid.short').first().locator('>button:visible').count(),2);
   await kinds.nth(1).click();
-  assert.equal(await book.locator('#cards .portrait:visible').count(),counts[1]);
+  assert.equal(await book.locator('#cards .grid>button:visible').count(),counts[1]);
+  await kinds.nth(3).click();
   await book.locator('#level').selectOption('easy');
-  assert.ok(await book.locator('#cards .portrait').count()<counts[1]);
+  assert.ok(await book.locator('#cards .portrait').count()<counts[3]);
   assert.match(await book.locator('#cards .grid small').first().innerText(),/^Easy/);
   await book.locator('#clear').click();
   await kinds.first().click();
-  assert.equal(await book.locator('#others').getAttribute('open'),null);
+  assert.equal(await book.locator('#others').count(),0);
+  assert.equal(await book.locator('#moreRobots').textContent(),'More proprietary robots');
+  assert.equal(await book.locator('#moreRobots').getAttribute('href'),'proprietary.html?lang=en');
   assert.ok(await book.locator('header #guideZoom').isVisible());
   assert.equal(await book.locator('#back').isVisible(),false);
   assert.ok(await book.locator('#lang').isVisible());
@@ -175,8 +183,13 @@ module.exports=async book=>{
     return ids;
   });
   const inventory=require('./guides/catalogue.json');
-  const active=new Set(require('./guides/subscription-guides.json'));
-  const publicIds=[...new Set(inventory.filter(item=>item.kind!=='subscription' || active.has(item.id)).map(item=>item.id).concat(own.filter(id=>!require('./guides/own/'+id+'/model.json').variantOf)))];
+  const publicIds=inventory.map(item=>item.id);
+  const external=require('./guides/proprietary/links.json');
+  const drafts=require('./guides/work-in-progress.json');
+  assert.equal(external.length,143);
+  assert.equal(Object.keys(drafts).length,48);
+  assert.equal(await book.locator('#cards .grid button:not(:has(.portrait)) .mark[data-colour=red]').count(),20);
+  for (const id of [...external.map(row=>row.id),...Object.keys(drafts)]) assert.ok(!published.includes(id),id);
   assert.deepEqual(published.sort(),publicIds.sort());
   for (const id of ['enterprise','discovery']) {
     await book.locator('[data-id='+id+']').dispatchEvent('click');
@@ -254,13 +267,9 @@ module.exports=async book=>{
   }
   await checkReports(book);
   await checkLines(book);
-  assert.equal(await book.locator('#guideContent .course').count(),202+own.filter(id=>require('./guides/own/'+id+'/model.json').variantOf).length-(inventory.length-published.length));
-  for (const id of ['mindcub3r']) {
-    await book.locator('[data-id="'+id+'"]').dispatchEvent('click');
-    assert.equal(await book.locator('#workshop').isVisible(),false);
-    assert.match(await book.locator('#link').getAttribute('href'),/^https:\/\//);
-    await book.locator('#list').click();
-  }
+  const sections=inventory.reduce((n,row)=>n+1+Object.keys(row.modules||{}).length,0);
+  assert.equal(await book.locator('#guideContent .course').count(),sections);
+  assert.equal(await book.locator('[data-id=mindcub3r],#guide-mindcub3r').count(),0);
   // An author's guide shows every building page as a step, once and in building order.
   for (const [id,pages,from,skipped] of [['homi3',64,2,[]],['quadcopter',43,2,[43]],['cor3',50,3,[37,42,48,50]],['simple-sugo',12,2,[12]],
     ['droidbot-2',138,2,[]],['driving-bas3',132,2,[]],['nxt-rov3r',109,2,[]],['roost3r',187,2,[]],['east3r-bunny',132,2,[]],['wytch3',97,2,[]]]) {
@@ -473,10 +482,8 @@ module.exports=async book=>{
   const sources=JSON.parse(require('node:fs').readFileSync('dist/editor/sources.json','utf8'));
   assert.equal(Object.hasOwn(sources,'fll-554'),false);
   await book.locator('#find').fill('Easy Bot');
-  await book.locator('[data-id=fll-263]').dispatchEvent('click');
-  assert.equal(await book.locator('#workshop').isVisible(),true);
-  assert.match(await book.locator('#link').getAttribute('href'),/materials\/263-/);
-  await book.locator('#list').click();
+  assert.equal(await book.locator('[data-id=fll-263],#guide-fll-263').count(),0);
+  assert.equal(Object.hasOwn(sources,'fll-263'),false);
   await book.locator('#find').fill('enterprise');
   await book.locator('[data-id=enterprise]').dispatchEvent('click');
   await book.locator('#chapters button').nth(2).click();
