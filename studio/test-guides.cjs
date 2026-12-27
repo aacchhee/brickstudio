@@ -13,7 +13,7 @@ async function checkCompactGuide(book) {
   await toggle.click();
   await book.locator('#lang').selectOption('ru');
   assert.ok(await ports.isVisible());
-  await steps.selectOption('25');
+  await steps.selectOption('106');
   assert.equal(await ports.isVisible(),false);
   await book.locator('#stepNext').click();
   assert.ok(await ports.isVisible());
@@ -269,7 +269,8 @@ async function checkReports(book) {
   await book.locator('#partCard').waitFor({state:'hidden'});
   assert.equal(await book.locator('#stepNumber').inputValue(),'0');
   assert.ok(await axle.evaluate(b=>document.activeElement===b));
-  await book.locator('[data-part="4519"]').click();
+  await book.locator('#needs [data-part="95658"]').click();
+  assert.equal(await book.locator('#partNumber').innerText(),'95658');
   assert.match(await book.locator('#partSets').innerText(),/45544[\s\S]*31313/);
   await book.locator('#closePart').click();
   await book.locator('#list').click();
@@ -445,7 +446,7 @@ module.exports=async book=>{
       assert.deepEqual([file,w,h],['illustrations/ev3lessons/'+id+'/'+n+'.webp',width,height]);
     } else {
       assert.equal(file,'illustrations/covers/'+id+'.png');
-      assert.equal(Math.max(w,h),720);
+      assert.equal(Math.max(w,h),id==='droidbot-2'?1050:720,id);
     }
   }
   // Exercise every introduction without loading any external lesson or motor code.
@@ -469,11 +470,13 @@ module.exports=async book=>{
     return ids;
   });
   const inventory=require('./guides/catalogue.json');
-  const publicIds=inventory.map(item=>item.id);
+  // Variants share a card with their parent while retaining separate guides.
+  const publicIds=inventory.map(item=>item.id).filter(id=>
+    !own.includes(id) || !require('./guides/own/'+id+'/model.json').variantOf);
   const external=require('./guides/proprietary/links.json');
   const drafts=require('./guides/work-in-progress.json');
   assert.equal(external.length,143);
-  assert.equal(Object.keys(drafts).length,48);
+  assert.equal(Object.keys(drafts).length,47);
   assert.equal(await book.locator('#cards .grid button:not(:has(.portrait)) .mark[data-colour=red]').count(),20);
   for (const id of [...external.map(row=>row.id),...Object.keys(drafts)]) assert.ok(!published.includes(id),id);
   assert.deepEqual(published.sort(),publicIds.sort());
@@ -490,7 +493,7 @@ module.exports=async book=>{
     const stepTops=await book.locator('.stepBar > *').evaluateAll(controls=>
       controls.map(control=>control.getBoundingClientRect().top));
     assert.equal(new Set(stepTops).size,1,'Back, Step and Next share one row');
-    const count=id==='enterprise'?24:27;
+    const count=id==='enterprise'?24:108;
     const steps=book.locator('#stepNumber');
     assert.equal(await steps.locator('option').count(),count);
     assert.equal(await book.locator('.course:visible .sheets img').count(),8);
@@ -510,7 +513,10 @@ module.exports=async book=>{
       assert.ok(await book.locator('.drawing img').evaluateAll(async images=>{
         await Promise.all(images.map(img=>img.decode()));
         return images.every(img=>{
-          const size=img.closest('.inventory')?640:img.closest('.insets')?900:1440;
+          const discovery=img.closest('#drawings').querySelector('img[src*="/discovery-"]');
+          const cable=/\/1114[567]\.png$/.test(img.src);
+          const size=img.closest('.inventory')?(cable?240:640):
+            img.closest('.insets')?(discovery?820:900):(discovery?1280:1440);
           return img.src.includes('illustrations/cad/') && Math.max(img.naturalWidth,img.naturalHeight)>=size &&
             img.getBoundingClientRect().width>0 && img.getBoundingClientRect().height>0;
         });
@@ -519,7 +525,7 @@ module.exports=async book=>{
     }
     assert.equal(await book.locator('#stepNext').isDisabled(),true);
     await tabs.nth(1).click();
-    assert.equal(await steps.inputValue(),id==='enterprise'?'6':'7');
+    assert.equal(await steps.inputValue(),id==='enterprise'?'6':'24');
     await book.locator('#stepNext').click();
     await book.locator('.drawing[data-kind=build]').click();
     await book.locator('#fitDetail').click();
@@ -530,19 +536,19 @@ module.exports=async book=>{
     assert.equal(await book.locator('#page').inputValue(),'4');
     await book.locator('#next').click();
     await book.locator('#toSteps').click();
-    assert.equal(await steps.inputValue(),id==='enterprise'?'11':'12');
+    assert.equal(await steps.inputValue(),id==='enterprise'?'11':'43');
     await book.locator('#variantsTab').click();
     assert.equal(await book.locator('#versions button').count(),3);
     assert.equal(await book.locator('#versions [aria-pressed=true]').getAttribute('data-version'),id);
     await book.locator('[data-version='+id+'-dual]').click();
     assert.equal(await book.locator('#workshop').isVisible(),true);
-    assert.match(await book.locator('#ports').textContent(),/Color.*Color/);
-    assert.equal(await steps.inputValue(),id==='enterprise'?'11':'12');
+    assert.match(await book.locator('#ports').textContent(),id==='discovery'?/1Left colour sensor.*3Right colour sensor/:/Color.*Color/);
+    assert.equal(await steps.inputValue(),id==='enterprise'?'11':'43');
     for (const [lang,title] of Object.entries({nb:'Hjul',ru:'Колёса',de:'Räder',en:'Wheels'})) {
       await book.locator('#lang').selectOption(lang);
       await checkCredit();
       assert.equal(await book.inputValue('#lang'),lang);
-      assert.equal(await steps.inputValue(),id==='enterprise'?'11':'12');
+      assert.equal(await steps.inputValue(),id==='enterprise'?'11':'43');
       assert.equal(await book.locator('#versions [aria-pressed=true]').getAttribute('data-version'),id+'-dual');
       assert.equal(await book.locator('.step:visible span[lang]:visible').getAttribute('lang'),lang);
       assert.equal(await book.locator('.chapter:visible h2 span:visible').getAttribute('lang'),lang);
@@ -558,7 +564,7 @@ module.exports=async book=>{
   assert.equal(await book.locator('[data-id=mindcub3r],#guide-mindcub3r').count(),0);
   // An author's guide shows every building page as a step, once and in building order.
   for (const [id,pages,from,skipped] of [['homi3',64,2,[]],['quadcopter',43,2,[43]],['cor3',50,3,[37,42,48,50]],['simple-sugo',12,2,[12]],
-    ['droidbot-2',138,2,[]],['driving-bas3',132,2,[]],['nxt-rov3r',109,2,[]],['roost3r',187,2,[]],['east3r-bunny',132,2,[]],['wytch3',97,2,[]]]) {
+    ['driving-bas3',132,2,[]],['nxt-rov3r',109,2,[]],['roost3r',187,2,[]],['east3r-bunny',132,2,[]],['wytch3',97,2,[]]]) {
     const shown=await book.locator('#guide-'+id+' .step:not([data-page="0"])').evaluateAll(rows=>rows.map(row=>Number(row.dataset.page)));
     assert.deepEqual(shown,Array.from({length:pages-from+1},(_,i)=>i+from).filter(page=>!skipped.includes(page)),id);
   }
@@ -643,7 +649,7 @@ module.exports=async book=>{
     }
     await book.locator('#list').click();
   }
-  for (const [id,n,file,size] of [['wytch3',80,'wytch3-80',1280],['droidbot-2',138,'droidbot-2',1440]]) {
+  for (const [id,n,file,size] of [['wytch3',80,'wytch3-80',1280]]) {
     await book.locator('[data-id="'+id+'"]').dispatchEvent('click');
     await checkCredit();
     const index=await book.locator('#guide-'+id+' .step').evaluateAll(
@@ -668,6 +674,27 @@ module.exports=async book=>{
   for(const [id,{pages}] of Object.entries(require('./guides/cad/pages.json'))){
     await book.locator('[data-id="'+id+'"]').dispatchEvent('click');
     await checkCredit();
+    if(id==='droidbot-2'){
+      // The guide combines original pages and individual assembly drawings.
+      assert.equal(await book.locator('#stepNumber option').count(),105);
+      for(let i=0;i<105;i++){
+        await book.locator('#stepNumber').selectOption(String(i));
+        const images=book.locator('#drawings img');
+        assert.ok(await images.count()>0);
+        await images.evaluateAll(pics=>Promise.all(pics.map(p=>p.decode())));
+      }
+      const final=book.locator('#drawings .plate');
+      assert.match(await final.getAttribute('src'),/droidbot-2-final-check-p138[.]png$/);
+      assert.equal(await final.evaluate(img=>img.naturalWidth),1500);
+      await book.locator('#stepNumber').selectOption('0');
+      await book.locator('#seePage').click();
+      await book.locator('#page').fill('138');
+      await book.locator('#page').press('Tab');
+      await book.locator('#picture').evaluate(img=>img.decode());
+      assert.match(await book.locator('#picture').getAttribute('src'),/droidbot-2[/]138[.]webp$/);
+      await book.locator('#list').click();
+      continue;
+    }
     for(const n of pages){
       const index=await book.locator('#guide-'+id+' .step').evaluateAll(
         (steps,number)=>steps.findIndex(step=>Number(step.dataset.page)===number),n);
@@ -695,16 +722,16 @@ module.exports=async book=>{
     await book.locator('[data-id="'+id+'"]').dispatchEvent('click');
     await checkCredit();
     assert.match(await book.locator('#description').getAttribute('href'),/RobotDesigns.html#panel/);
-    const path=require('./guides/cad/order.json')[id]?.map(r=>r[0])||[];
+    const drawn=stepDrawings(id);
+    const path=drawn?[]:require('./guides/cad/order.json')[id]?.map(r=>r[0])||[];
     const handset=id==='flipper-sumo'?1:0;
     const steps=book.locator('#stepNumber');
     assert.equal(await book.locator('#workshop select').count(),1);
     assert.equal(await steps.locator('option').count(),path.length?path.length+handset:await book.locator('.course:visible .step').count());
     const img=book.locator('#drawings .plate').last();
-    const drawn=stepDrawings(id);
     if(drawn){
       // Our order for a model that its author published without steps: a drawing and its parts on every step.
-      const finished=({cyberbot:59,nxtbot:65,'nxt-camp-bot':30,'four-wheel-sumo':59,endeavour:55,'compact-bot':57}[id]||drawn)-1;
+      const finished=({cyberbot:59,nxtbot:65,'nxt-camp-bot':30,'four-wheel-sumo':59,endeavour:58,'compact-bot':60}[id]||drawn)-1;
       assert.equal(await steps.locator('option').count(),drawn);
       for(let i=0;i<drawn;i++){
         if(i) await book.locator('#stepNext').click();
@@ -737,7 +764,7 @@ module.exports=async book=>{
           return pics.every(i=>Math.max(i.naturalWidth,i.naturalHeight)===(i.classList.contains('plate')?1200:640));
         }));
         assert.ok(await book.locator('body').evaluate(b=>b.scrollWidth<=b.clientWidth+1));
-        if((id==='triple-torque'?[1,6,12,19,20,29]:[1,8,23,31,36]).includes(Number(n))){
+        if([1,8,23,31,36].includes(Number(n))){
           await book.locator('#summaryView').click();
           const view=book.locator('#detailScroll img');
           await view.evaluate(i=>i.decode());
@@ -755,7 +782,7 @@ module.exports=async book=>{
       await steps.selectOption('0');
       assert.equal(await book.locator('#stepPrev').isDisabled(),true);
       await book.locator('#chapters button').last().click();
-      assert.ok((await img.getAttribute('src')).endsWith(id==='triple-torque'?'-s19.1.png':'-s23.png'));
+      assert.ok((await img.getAttribute('src')).endsWith('-s23.png'));
     }
     await book.locator('#seePage').click();
     await book.locator('#picture').evaluate(img=>img.decode());

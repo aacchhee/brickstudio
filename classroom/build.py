@@ -102,6 +102,7 @@ def offline():
     editor = SITE / "editor"
     illustrations = editor / "illustrations"
     legacy = illustrations / "ev3lessons"
+    own = illustrations / "own"
     guide_source = ROOT / "studio/guides"
     rebuilt = set(json.loads((guide_source / "cad/models.json").read_text(encoding="utf-8")))
     rebuilt.update(json.loads((guide_source / "cad/pages.json").read_text(encoding="utf-8")))
@@ -110,8 +111,8 @@ def offline():
     thumbnails = {legacy / model / f"{page}.webp" for model, (page, *_) in cards.items()}
     resources = [p.relative_to(editor).as_posix() for p in sorted(illustrations.rglob("*"))
                  if p.is_file() and (p.suffix in {".png", ".webp"})
-                 # Our own models are saved one by one, only their covers come along here.
-                 and ("own" not in p.relative_to(illustrations).parts or p.stem == "cover")
+                 # Individual guides are saved separately. Rebuilt guides also use the shared parts.
+                 and (not p.is_relative_to(own) or p.parent == own / "parts" or p.stem == "cover")
                  and (not p.is_relative_to(legacy) or p in thumbnails
                       or p.relative_to(legacy).parts[0] in rebuilt)]
     (editor / "guide-resources.json").write_text(json.dumps(resources), encoding="utf-8")

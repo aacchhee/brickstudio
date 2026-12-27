@@ -624,6 +624,10 @@ async function checkTabletGuide(page,root) {
     await book.locator('.sheetPreview img').evaluate(img=>img.decode());
     await book.locator('#savePictures').click();
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
+    await book.locator('#variantsTab').click();
+    await book.locator('[data-version=simple-sugo-standard]').click();
+    await book.locator('#savePictures').click();
+    await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
     await book.locator('#list').click();
     await checkBlockWidths(browser,root);
     await checkFirstMobileConnection(browser,root);
@@ -649,15 +653,16 @@ async function checkTabletGuide(page,root) {
     }
     await book.locator('[data-id="triple-torque"]').dispatchEvent('click');
     await book.locator('#stepNumber').selectOption('27');
-    assert.match(await book.locator('#drawings .plate').getAttribute('src'),/triple-torque-s19\.10\.png$/);
+    assert.match(await book.locator('#drawings .plate').getAttribute('src'),/triple-torque-step-28\.png$/);
     await book.locator('#drawings .plate').evaluate(i=>i.decode());
-    await book.locator('#drawings .inventory img').evaluate(i=>i.decode());
+    assert.equal(await book.locator('#drawings .inventory img').count(),2);
+    await book.locator('#drawings .inventory img').evaluateAll(pics=>Promise.all(pics.map(i=>i.decode())));
     await book.locator('header #lang').selectOption('de');
     await book.locator('html[lang="de"]').waitFor();
     assert.equal(await book.locator('#stepNumber').inputValue(),'27');
-    assert.match(await book.locator('#drawings .plate').getAttribute('src'),/triple-torque-s19\.10\.png$/);
+    assert.match(await book.locator('#drawings .plate').getAttribute('src'),/triple-torque-step-28\.png$/);
     await book.locator('#stepNext').click();
-    assert.match(await book.locator('#drawings .plate').getAttribute('src'),/triple-torque-s19\.png$/);
+    assert.match(await book.locator('#drawings .plate').getAttribute('src'),/triple-torque-step-29\.png$/);
     await book.locator('header #lang').selectOption('en');
     await book.locator('html[lang="en"]').waitFor();
     await book.locator('#list').click();
@@ -671,7 +676,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('#chapters button').last().click();
     const image=book.locator('.drawing[data-kind=build] img');
     await image.evaluate(img=>img.decode());
-    assert.equal(await image.evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight)),1440);
+    assert.equal(await image.evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight)),1282);
     await book.locator('#seePage').click();
     assert.equal(await book.locator('#page').inputValue(),'8');
     const guideEntry=await page.context().newPage();
@@ -682,11 +687,19 @@ async function checkTabletGuide(page,root) {
     const named=guideEntry.frameLocator('#buildFrame');
     await named.locator('[data-version=enterprise-dual][aria-pressed=true]').waitFor({state:'attached'});
     assert.match(await named.locator('#modelDirectory').getAttribute('href'),/tree\/main\/robots\/enterprise$/);
+    for(const [id,count] of [['simple-sugo-standard',39],['compact-bot',63],['triple-torque',93]]){
+      await guideEntry.goto(root+'?view=guides&robot='+id+'&lang=en');
+      await named.locator('#modelDirectory[href$="/tree/main/robots/'+id+'"]').waitFor();
+      assert.equal(await named.locator('#stepNumber option').count(),count);
+      await named.locator('#stepNumber').selectOption(String(count-1));
+      await named.locator('#ports').waitFor();
+      await named.locator('#drawings .plate').last().evaluate(img=>img.decode());
+    }
     await guideEntry.goto(root+'editor/proprietary.html?lang=de');
     assert.equal(await guideEntry.locator('html').getAttribute('lang'),'de');
     assert.equal(await guideEntry.locator('section:not(#work) li').count(),143);
-    assert.equal(await guideEntry.locator('#work li').count(),48);
-    assert.match(await guideEntry.locator('#simple-sugo-standard a').getAttribute('href'),/tree\/development\/robots\/simple-sugo-standard$/);
+    assert.equal(await guideEntry.locator('#work li').count(),47);
+    assert.equal(await guideEntry.locator('#simple-sugo-standard').count(),0);
     assert.match(await guideEntry.locator('#fll-263 a').getAttribute('href'),/materials\/263-/);
     assert.equal(await guideEntry.locator('#mindcub3r a').count(),2);
     await guideEntry.close();
