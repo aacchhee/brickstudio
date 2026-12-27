@@ -64,7 +64,8 @@ function setLanguage(id) {
   siteAI.title=siteAI.ariaLabel={en:'AI settings',nb:'KI-innstillinger',ru:'Настройки ИИ',de:'KI-Einstellungen'}[id];
   const [guides,about,...links]=labels[id];
   document.querySelector('.nav-tabs .nav-item:nth-child(2) .nav-link').textContent=guides;
-  document.querySelector('#credits summary').setAttribute('aria-label',about);
+  document.querySelector('#credits summary').setAttribute('aria-label',about+' · '+links[0]);
+  document.querySelector('#credits summary').title=links[0];
   guideFrame.title='EV3 · '+guides;
   ['sourceLabel','changesLabel','workerLabel','manualLabel'].forEach((key,i)=>{
     document.getElementById(key).textContent=links[i];

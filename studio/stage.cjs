@@ -8,7 +8,9 @@ for (const dir of [dist, native, modules]) {
   fs.mkdirSync(dir, {recursive: true});
 }
 fs.cpSync('web', dist, {recursive: true});
-fs.copyFileSync('../LICENSE', dist+'/GPL-3.0.txt');
+fs.copyFileSync('../LICENSE', dist+'/AGPL-3.0.txt');
+for (const file of ['NOTICE','GPL-3.0.txt','ev3-dc-notice.txt'])
+  fs.copyFileSync('../'+file,dist+'/'+file);
 // One local script also works from file URLs inside the native apps.
 require('esbuild').buildSync({
   entryPoints:['python-editor.js'], bundle:true, minify:true, format:'iife',

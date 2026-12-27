@@ -1,5 +1,6 @@
 {
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "node stage.cjs",
     "test": "node test-ui.cjs && node test-own.cjs && node test-ai.cjs"

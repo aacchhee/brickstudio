@@ -19,4 +19,4 @@ This is an early test version. The website has run its first programs on a real 
 
 This Android version is signed with a test key. If you have an earlier version, Android may ask you to uninstall it first, so save your programs as files before you do.
 
-Brick Studio is free software under GPL v3 or later. It is not made or endorsed by the LEGO Group.
+Brick Studio is free software under GNU AGPL v3 or later. It is not made or endorsed by the LEGO Group.

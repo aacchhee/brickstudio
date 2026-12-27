@@ -1,5 +1,7 @@
 # Brick Studio
 
+[**AGPL-3.0-or-later**](NOTICE) · [Full licence text](LICENSE)
+
 Write programs for LEGO MINDSTORMS EV3 in blocks or Python. Compile and
 run them on a connected EV3, or practice offline. The
 [website](https://aacchhee.github.io/brickstudio/) also includes interactive
@@ -37,7 +39,15 @@ verify the site and apps. [Publish Brick Studio](https://github.com/aacchhee/bri
 deploys a tested revision to GitHub Pages. A version tag builds and tests both
 native apps before attaching them to the GitHub release.
 
-Original code is licensed under [GPL-3.0-or-later](LICENSE). The project
+## Licences and source
+
+Brick Studio's own code is licensed under [AGPL-3.0-or-later](NOTICE).
+The EV3 library and Christoph Gaukel’s [ev3_dc](ev3-dc-notice.txt) remain
+under [GPL-3.0-or-later](GPL-3.0.txt). See section 13 of both licences.
+Keep the source link pointing to the exact version served, including any
+changes and build instructions. See [drawing credits and licences](https://github.com/aacchhee/ev3_models/blob/main/DRAWINGS.md).
+
+The project
 uses [EV3 Library](https://github.com/aacchhee/ev3_lib) for compilation
 and hardware integration and [EV3 Models](https://github.com/aacchhee/ev3_models)
 for building guide source.

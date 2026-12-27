@@ -22,7 +22,9 @@ CTM = "https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip"
 
 def setup():
     render(PROJECT, SOURCE, ("index.qmd", "_quarto.yml", "classroom.css", "boot.js"))
-    shutil.copyfile(ROOT / "LICENSE", SITE / "GPL-3.0.txt")
+    shutil.copyfile(ROOT / "LICENSE", SITE / "AGPL-3.0.txt")
+    shutil.copyfile(ROOT / "GPL-3.0.txt", SITE / "GPL-3.0.txt")
+    shutil.copyfile(ROOT / "NOTICE", SITE / "NOTICE.txt")
     revision = os.getenv("GITHUB_SHA")
     if revision and re.fullmatch(r"[0-9a-f]{40}", revision):
         page = SITE / "index.html"
