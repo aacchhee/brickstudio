@@ -44,6 +44,9 @@ async function checkCompactGuide(book) {
     await book.locator('#more').click();
     assert.equal(await menu.textContent(),scale+'%');
     assert.deepEqual(await controls(),normal,'Keep both navigation rows fixed at '+scale+'%');
+    assert.ok(await book.locator('#ports div').evaluateAll(rows=>rows.every(row=>
+      row.scrollWidth<=row.clientWidth+1 && row.firstChild.scrollHeight<=row.firstChild.clientHeight+1
+    )), 'Optional part numbers and port labels fit at '+scale+'%');
     assert.ok(await book.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1));
   }
   await book.locator('#less').click();

@@ -155,7 +155,7 @@ Use Quarto 1.9.35, Node 22+ and Python 3.12 with the project requirements.
 The build uses the current CTM Assessment bundle and records its archive digest. The Windows and Android apps open the guides in the browser.
 
 ```sh
-git clone --branch v1.1.7 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
+git clone --branch v1.1.8 --depth 1 https://github.com/aacchhee/ev3-models.git .deps/ev3-models
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
 npm --prefix classroom ci --ignore-scripts
