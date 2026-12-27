@@ -137,6 +137,11 @@ async function checkPhoneMenus(browser,root) {
     await page.waitForSelector('#siteState.ready',{timeout:60000});
     const app = page.frames().find(frame=>frame.url().includes('editor/index.html'));
     await app.waitForSelector('#play:enabled');
+    // Some phones render a play character as a bright orange emoji.
+    assert.ok(await app.locator('#play').evaluate(button=>{
+      const symbol=button.querySelector('svg[aria-hidden="true"] path');
+      return symbol && getComputedStyle(symbol).fill===getComputedStyle(button).color;
+    }));
     await app.evaluate(()=>editor.load([{op:'start',args:[],body:[
       {op:'motor_to',args:['D',-80,15]}, {op:'wait_distance',args:[4,'<=',5,'cm']}
     ]}]));

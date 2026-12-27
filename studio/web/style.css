@@ -134,7 +134,7 @@ footer { max-height:calc(20vh / var(--size)) }
 .quiet #runtime { font-size:0; gap:0 }
 .narrow #runtime.failed { position:absolute; top:100%; left:0; right:0; z-index:130; padding:8px 14px; font-size:14px; gap:8px; white-space:normal; background:#22345a }
 #play,#connect { font-size:15px; font-weight:650; padding:4px 13px }
-#play { padding-inline:18px; font-size:16px; font-weight:700 }
+#play { display:inline-flex; align-items:center; justify-content:center; gap:6px; padding-inline:18px; font-size:16px; font-weight:700 }
 #robotGroup span { margin-left:4px }
 #connecting { width:29rem; max-height:calc(92dvh / var(--size)); color:var(--ink); line-height:1.5; overflow:auto }
 #connecting h2 { margin:0 }
