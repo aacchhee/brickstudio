@@ -289,6 +289,13 @@ async function checkTabletGuide(page,root) {
     await editor.locator('#wireModel').selectOption('discovery');
     await editor.locator('#useGuide').click();
     assert.equal(await editor.locator('#wirePython').isVisible(),true);
+    // The base build only has B and C. Never assume an accessory was fitted.
+    const assignments=()=>editor.locator('#wireFields select').evaluateAll(rows=>rows.map(row=>row.value));
+    assert.deepEqual(await assignments(),['','B','C','','','','']);
+    assert.match(await editor.locator('#wirePython pre').textContent(),/medium_a = None[^]*color_3 = None/);
+    await editor.locator('#wireFields [data-guide-port="3"]').selectOption('1');
+    await editor.locator('#useGuide').click();
+    assert.deepEqual(await assignments(),['','B','C','','','1','']);
     assert.deepEqual(await app.evaluate(()=>link.commands),[]);
     await editor.locator('#wireModel').selectOption('');
     await editor.locator('#closeWiring').click();
@@ -429,8 +436,13 @@ async function checkTabletGuide(page,root) {
     const beforeMapping=await app.evaluate(()=>JSON.stringify(editor.read()));
     await click('mapPorts');
     assert.equal(await editor.locator('#wireModel').inputValue(),'');
-    await editor.locator('#wireModel').selectOption('enterprise');
     const pick=port=>editor.locator('#wiringDialog [data-guide-port="'+port+'"]');
+    await editor.locator('#wireModel').selectOption('discovery');
+    await pick('3').selectOption('');
+    await editor.locator('#scanPorts').click();
+    await editor.locator('#scanPorts:enabled').waitFor({state:'attached'});
+    assert.equal(await pick('3').inputValue(),'','A unique sensor is still optional');
+    await editor.locator('#wireModel').selectOption('four-wheel-sumo');
     await editor.locator('#scanPorts').click();
     await editor.locator('#wiringDialog [data-guide-port="3"] option[value="3"]:checked').waitFor({state:'attached'});
     assert.equal(await pick('B').inputValue(),'');
@@ -453,7 +465,7 @@ async function checkTabletGuide(page,root) {
     await click('python');
     await click('inspect');
     await editor.locator('#mapPhysicalPorts').click();
-    assert.equal(await editor.locator('#wireModel').inputValue(),'enterprise');
+    assert.equal(await editor.locator('#wireModel').inputValue(),'four-wheel-sumo');
     assert.equal(await pick('C').inputValue(),'C');
     await editor.locator('#closeWiring').click();
     await click('blocks');

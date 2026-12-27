@@ -29,7 +29,7 @@ The two editor views share one Python lesson. VS Code uses the
 
 The build guide shows the suggested **Ports** for each version. It never reads the EV3. Its design credit opens the original instructions. A **YouTube** link, when available, opens the video externally.
 
-In either **Blocks** or **Python**, open the menu and choose **Map ports** under **EV3 robot**. Choose a model and specify the actual connections. Switch off the EV3 before changing cables. Power it on and connect in Studio to read the ports, or enter them manually. Confirm wheel sides and sensor directions yourself. The optional Python snippet is for the EV3 Models package. The editor leaves your program unchanged.
+In either **Blocks** or **Python**, open the menu and choose **Map ports** under **EV3 robot**. Choose a model and specify the actual connections. Switch off the EV3 before changing cables. Power it on and connect in Studio to read the ports, or enter them manually. The preset fills only required ports. Select optional accessories yourself, even after a scan. Confirm wheel sides and sensor directions yourself. The optional Python snippet is for the EV3 Models package. The editor leaves your program unchanged.
 
 In **Virtual brick**, the angles and sensor inputs are simulated. The separate **Connected EV3** diagram shows the last device scan. Blue motor and green sensor icons mean a device was detected. A grey dash means empty. Amber means the device is starting, unknown or reporting an error. Tap a port to see its type. Choose **Refresh** after rewiring.
 

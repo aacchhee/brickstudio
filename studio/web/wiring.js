@@ -104,7 +104,7 @@ function setupWiring() {
       const taken=new Set(rows.map(row=>row.select.value).filter(Boolean));
       for (const row of rows) {
         const options=Object.keys(detected).filter(socket=>matches(row.port,socket));
-        if (!row.select.value && options.length===1 && !taken.has(options[0]) &&
+        if (!row.optional && !row.select.value && options.length===1 && !taken.has(options[0]) &&
             rows.filter(other=>matches(other.port,options[0])).length===1) row.select.value=options[0];
       }
       manual.hidden=!rows.length;
@@ -127,7 +127,12 @@ function setupWiring() {
     }
   };
   manual.onclick=()=>{detected=null;manual.hidden=true;readInfo();update();};
-  useGuide.onclick=()=>{for (const row of rows) row.select.value=row.port;update();};
+  useGuide.onclick=()=>{
+    // A model can be built without its accessories. Keep optional devices opt-in,
+    // even when a matching device was detected on an EV3 port.
+    for (const row of rows) if (!row.optional) row.select.value=row.port;
+    update();
+  };
   model.onchange=pickProfile;
   fields.onchange=update;
   copy.onclick=async()=>{
