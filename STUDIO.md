@@ -1,8 +1,8 @@
 # Brick Studio
 
-A student can start with blocks on an Android tablet, convert the lesson to Python and carry the same file into VS Code. Windows and Android bundle the editor and Python locally. The Python library also works on its own.
+A student can start with blocks on an Android tablet, convert the lesson to Python and carry the same file into VS Code. Windows and Android bundle the classroom editor and WebAssembly compiler locally. The Python library also works on its own.
 
-**This is an early test version.** The website has run programs on a real EV3 (see [what was tested](#tested-on-a-real-ev3)). The Windows and Android apps still need real-brick tests. Start with the wheels off the ground.
+**This is an early test version.** The website has run programs on a real EV3 (see [what was tested](#tested-on-a-real-ev3)). The current builds still need a real-brick check. Start with the wheels off the ground.
 
 ## First lesson
 
@@ -227,7 +227,7 @@ On 26 December 2026 these programs were sent from the website to one EV3 with th
 - Gyro angle, colour together with reflected light, distance
 - Three stacks at the same time, with a light, a sound and an image
 
-The two native apps, their Stop and port checks, and native CSV retrieval still need testing with a real EV3.
+Sound and sensor tests succeeded on an earlier Android build. Verify both new builds with a real EV3, including Stop, port checks and CSV retrieval.
 
 If the gyro angle changes while the robot stands still, unplug the gyro sensor and plug it in again without moving the robot.
 
@@ -252,7 +252,11 @@ The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `sy
 
 Edit model instructions using the [step plan standard](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md) in ev3-models. Regenerate and check the reader before staging it.
 
-Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop ZIP contains one PyInstaller executable. It unpacks its Python and pywebview components into a temporary folder at launch. Keep WebView2 and .NET Framework 4.8 or later installed. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares the Internet permission for guide updates, pictures and optional Ask AI requests and model lookup. Copy prompt works offline. The Bluetooth permission prompt appears when connecting on Android 12 or newer.
+The packaged editor runs [a Pyodide worker](studio/shell/engine.js) from local files. It handles Check, simulation and conversion offline. The native runner still needs Python and the EV3 driver for device checks, transfer, Stop and monitoring. A versioned handoff carries the compiled image and port requirements. No local web server is needed.
+
+Each startup checks the app manifest at `https://aacchhee.github.io/brickstudio/app-v1/manifest.json` after the editor is ready. The project's HTTPS Pages deployment is the trusted publisher. Its maintainers can ship code that runs with the editor’s permissions. SHA-256 checks detect incomplete or inconsistent files. They cannot protect against a compromised publisher. The updater requires a newer source commit time, the same bridge and library revision and the complete file list. It fetches changed files, verifies them before activation, then tries the full bundle on a later launch. A failed startup returns to the last working copy or the installed seed. Changes to the native interface or library revision require a new app build. A missing feed leaves offline editing available. The guide reader checks separately in an isolated frame. Uncached images and direct Ask AI calls require connectivity.
+
+Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop ZIP contains one PyInstaller executable. It unpacks its Python and pywebview components into a temporary folder at launch. Keep WebView2 and .NET Framework 4.8 or later installed. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares the Internet permission for editor and guide updates, pictures and optional Ask AI requests and model lookup. Copy prompt works offline. The Bluetooth permission prompt appears when connecting on Android 12 or newer.
 
 ```powershell
 git init .deps/ev3-models
@@ -260,6 +264,7 @@ git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.g
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
+npm.cmd --prefix classroom ci --ignore-scripts
 npm.cmd --prefix studio run build
 npm.cmd --prefix studio test
 python -m unittest discover -s tests

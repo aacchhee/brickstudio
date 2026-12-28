@@ -26,10 +26,15 @@
 - After staging, install Playwright Chromium as in [README](README.md) and run
   `node studio/test-apps.cjs`. This tests the native editor in four languages at
   phone and tablet sizes and emulated Windows display scales of 100%, 150% and
-  200%. It uses local Python with simulated device and picker replies, including
+  200%. It uses the bundled WebAssembly compiler with simulated device and picker replies, including
   interrupted runs. Guide checks simulate a new published reader, offline fallback,
   missing and retried pictures, explicit source links, language changes, step
   retention and Stop from inside the reader. No physical robot, live AI provider or real user files are needed.
+
+Run `node studio/test-values.cjs` for number, name and text entry and pointer drops.
+Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
+compiler changes and rollback. The installed WebView checks also exercise the
+piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
 [ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/412982399ed6483d792670a99322062f3f563564/ev3libs/testing.py).
@@ -44,7 +49,7 @@ The names below omit the `test_` prefix and `.py` suffix.
 | --- | --- |
 | EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
 | EV3 Models | `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `classroom_guides`, `community`, `device_profiles`, `ev3lessons`, `examples`, `fllcasts`, `guidance`, `methods`, `models`, `profiles`, `review`, `robotsquare`, `stack_audit`, `studio_waits` |
-| Brick Studio | `capture`, `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `windows` |
+| Brick Studio | `capture`, `classroom_guides`, `studio`, `studio_exchange`, `studio_execution`, `studio_indent`, `studio_keep`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `windows` |
 
 The model-specific device cases are in `device_profiles`. The catalogue
 image check moved from `loop_limits` to `catalogue_images`. Guide inventory
