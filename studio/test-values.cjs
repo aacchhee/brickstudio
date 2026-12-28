@@ -91,6 +91,9 @@ async function symbolKey(page) {
     const inspect=()=>{
       const box=$('legend');
       if (!box.open) throw Error("Missing symbol key");
+      const credit=box.querySelector('.artCredit').textContent;
+      if (!credit.includes(t('artCredit')+' © 2026 Andrey Chesnokov · CC BY-NC-SA 4.0') ||
+          !credit.includes(t('symbolsCredit')+' · AGPL-3.0-or-later')) throw Error(credit);
       const overflow=box.scrollWidth>box.clientWidth+1;
       const labels=box.querySelectorAll('li');
       const count=labels.length;

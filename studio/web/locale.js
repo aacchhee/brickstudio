@@ -27,7 +27,7 @@ function localize(id) {
     '#guideGroup h2':'groupGuides','#viewGroup h2':'groupView','#blocks':'blocks','#new':'newFile','#open':'open','#save':'save',
     '#inspect':'brick','#compile span':'compile','#play span':'play','#upload span':'upload','#direct span':window.mobile?'fromTablet':'direct',
     '#recordings span':'captureTitle','#recordData':'captureTitle',
-    '#legend .artCredit span':'artCredit',
+    '#legend .artCredit span:first-child':'artCredit','#legend .symbolsCredit':'symbolsCredit',
     '#symbols':'blockSymbols','#portSymbols':'blockSymbols','#legendTitle':'blockSymbols','#legend button':'wireClose',
     '#mapPorts span':'mapPorts','#mapPhysicalPorts':'mapPorts',
     '#connectionTitle':'connect','#stepsToConnect':'portHelp','#connectionReload':'reloadPage',

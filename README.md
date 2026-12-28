@@ -44,12 +44,12 @@ apps and attaches the packages to the GitHub release.
 
 ## Licences and source
 
-The square app icon, editor header logo and original block pictograms are
+The square app icon and editor header logo are
 © 2026 Andrey Chesnokov under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 For noncommercial reuse, credit the author, link to the licence, indicate changes
 and share adaptations under the same terms.
 
-Brick Studio's own code is licensed under [AGPL-3.0-or-later](NOTICE).
+Brick Studio's code and original block pictograms are licensed under [AGPL-3.0-or-later](NOTICE).
 The EV3 library and Christoph Gaukel’s [ev3_dc](ev3-dc-notice.txt) remain
 under [GPL-3.0-or-later](GPL-3.0.txt). See section 13 of both licences.
 Keep the source link pointing to the exact version served, including any
