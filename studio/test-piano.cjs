@@ -191,6 +191,12 @@ async function check({name,language,viewport,touch}) {
     return [block.getField('A0'),block.getInputTargetBlock('A1').getField('VALUE')].map(field =>
       getComputedStyle(field.getSvgRoot().querySelector('.blocklyText')).fill);
   }));
+  // A later tuning at 400 Hz must not disable a preceding C4.
+  await load([{op:'note',args:['C4',0.5]},{op:'set',args:['a4_hz',400]}]);
+  await press(await slot('ev_note','A0'));
+  await key(60).waitFor();
+  assert.ok(await key(60).isEnabled());
+  await press(page.locator('#piano .done'));
   // A tuning outside the EV3 range must leave the editor and Stop responsive.
   await load([{op:'set',args:['a4_hz',1]},{op:'note',args:['C4',0.5]}]);
   await press(await slot('ev_note','A0'));
