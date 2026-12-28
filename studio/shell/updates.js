@@ -16,7 +16,9 @@ window.studioUpdates = (() => {
     return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
   }
   function validate(manifest) {
-    if (manifest.bridge!==installed.bridge || Object.keys(manifest.files).length!==names.length)
+    if (manifest.bridge!==installed.bridge || manifest.library!==installed.library ||
+        !Number.isSafeInteger(manifest.revision) || manifest.revision<installed.revision ||
+        Object.keys(manifest.files).length!==names.length)
       throw Error('Incompatible update');
     let total=0;
     for (const name of names) {
@@ -44,7 +46,7 @@ window.studioUpdates = (() => {
     });
   }
   async function verify(record) {
-    if (!record || record.seed!==seedId) return null;
+    if (!record || record.seed!==seedId || record.manifest.revision<=installed.revision) return null;
     const id=validate(record.manifest);
     for (const name of names) {
       const [digest,size]=record.manifest.files[name];
@@ -84,7 +86,7 @@ window.studioUpdates = (() => {
       if (!await database) return;
       const manifest=JSON.parse(new TextDecoder().decode(await download('manifest.json',24000,controller.signal)));
       const id=validate(manifest);
-      if (id===current.id || id===await store(s=>s.get('rejected'))) return;
+      if (manifest.revision<=current.manifest.revision || id===current.id || id===await store(s=>s.get('rejected'))) return;
       const changes={};
       for (const name of names) {
         const [digest,size]=manifest.files[name];
@@ -99,8 +101,9 @@ window.studioUpdates = (() => {
   }
   async function select() {
     const candidate=await read('pending');
-    if (candidate) return {...candidate,slot:'pending'};
     const active=await read('active');
+    if (candidate && (!active || candidate.manifest.revision>active.manifest.revision))
+      return {...candidate,slot:'pending'};
     return active ? {...active,slot:'active'} : local;
   }
   async function accept(record) {

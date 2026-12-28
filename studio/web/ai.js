@@ -6,7 +6,14 @@ const AI = (() => {
   function script(src) {
     return new Promise((resolve,reject) => {
       const el = document.createElement('script');
-      el.src = window.studioCore?.asset(src) || src;
+      if (window.studioCore) {
+        // A blob URL has no sibling paths. Supply the companion SDK below.
+        el.textContent = studioCore.text(src);
+        document.head.append(el);
+        resolve();
+        return;
+      }
+      el.src = src;
       el.onload = resolve;
       el.onerror = () => { el.remove(); reject(Error(t('aiFailed'))); };
       document.head.append(el);
@@ -20,6 +27,7 @@ const AI = (() => {
       style.rel = 'stylesheet';
       style.href = window.studioCore?.asset('feedback/ai-feedback.css') || 'feedback/ai-feedback.css';
       document.head.prepend(style);
+      if (window.studioCore) await script('feedback/anthropic-sdk.js');
       for (const name of ['feedback/feedback-core.js','feedback/feedback-dom.js','feedback/ai-feedback.js','feedback-ru.js'])
         await script(name);
       // The library speaks of answers and images. Here it is about a program.

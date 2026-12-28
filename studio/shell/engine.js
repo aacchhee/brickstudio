@@ -101,6 +101,7 @@ function compilerWorker() {
         }
         return window.studioHost(raw);
       },
+      text,
       asset(name) {
         return URL.createObjectURL(new Blob([read(name)],{type:name.endsWith('.css')?'text/css':'text/javascript'}));
       },
@@ -109,7 +110,7 @@ function compilerWorker() {
         started=true;
         clearTimeout(timeout);
         document.documentElement.dataset.engine='wasm';
-        updates.accept(current).catch(()=>{ /* Stay on this version offline. */ });
+        window.studioRefresh=updates.accept(current).catch(()=>{ /* Stay on this version offline. */ });
       },
       failed:recover
     };

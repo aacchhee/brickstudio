@@ -4,6 +4,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import shutil
+import subprocess
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 from ev3libs.build_resources import stage_web_backend
@@ -21,7 +22,6 @@ def compiler_archive(path):
 
     class Archive(ZipFile):
         def writestr(self, name, data):
-
             super().writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
 
     with Archive(path, 'w') as archive:
@@ -52,7 +52,15 @@ def stage():
         digest = sha256(data).hexdigest()
         files[name] = [digest, len(data)]
         (FEED / (digest + '.bin')).write_bytes(data)
-    manifest = dict(bridge=1, files=files)
+    # Source time is stable across retries, unlike build time. An exported source
+    # tree can still build a fallback but cannot publish a newer revision.
+    try:
+        revision = int(subprocess.check_output(
+            ['git', 'log', '-1', '--format=%ct'], cwd=ROOT, stderr=subprocess.DEVNULL))
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        revision = 0
+    library = (ROOT / 'requirements.txt').read_text().splitlines()[0].rsplit('@', 1)[1]
+    manifest = dict(bridge=1, library=library, revision=revision, files=files)
     (FEED / 'manifest.json').write_text(json.dumps(manifest), encoding='utf8')
     # Classic scripts can read the installed seed from a locked-down file WebView.
     # A file:// fetch or a service worker would require privileges we don't need.

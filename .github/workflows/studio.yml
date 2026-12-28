@@ -69,8 +69,11 @@ jobs:
           path: BrickStudio-Windows.zip
           if-no-files-found: error
   android:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -127,6 +130,20 @@ jobs:
               assert "assets/build.html" not in files
               assert not any(name.startswith("assets/illustrations/") for name in files)
           print(f"Android APK: {apk.stat().st_size / 1_000_000:.1f} MB")
+      - name: Rehearse migration from the previous signed candidate while available
+        if: github.event_name == 'workflow_dispatch' && inputs.sign
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh run download 52304926211 --name BrickStudio-Android --dir "$RUNNER_TEMP/previous"; then
+            previous="$RUNNER_TEMP/previous/BrickStudio-Android.apk"
+            echo "c701abb3d682808617f3ca664d340b04aca7cabca48fd7531b316d01b31c7fa4  $previous" | sha256sum -c -
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$STUDIO_TEST_STORE" \
+              --ks-pass pass:android --out "$RUNNER_TEMP/previous.apk" "$previous"
+          else
+            echo "::warning::Prior candidate unavailable. Only the version 3 to 4 upgrade will run."
+          fi
       - name: Check the editor, native bridge and upgrades on an Android emulator
         shell: bash
         run: |

@@ -33,3 +33,15 @@ adb -e shell dumpsys package "$app" | grep 'versionCode=4 '
 upgrade verify
 adb -e uninstall "$app.test"
 adb -e uninstall "$app"
+
+# Exercise the old native editor's persisted lesson through the WebAssembly migration.
+# Both packages use the instrumentation signer on this disposable device.
+if test -f "$RUNNER_TEMP/previous.apk"; then
+    adb -e install "$RUNNER_TEMP/previous.apk"
+    adb -e install "$apk"/androidTest/debug/*.apk
+    upgrade previous
+    adb -e install -r "$RUNNER_TEMP/test-release.apk"
+    upgrade verify
+    adb -e uninstall "$app.test"
+    adb -e uninstall "$app"
+fi
