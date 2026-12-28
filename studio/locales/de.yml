@@ -742,7 +742,7 @@ ui:
   layoutSkip: "Zu den Blöcken"
   stoppedOnRobot: "Das Programm auf dem EV3 wurde gestoppt."
   steeringTip: "Der Lenkwert hat keine Einheit und reicht von −100 bis +100. Bei Vorwärtsfahrt bedeutet 0 geradeaus, Minus links und Plus rechts. Bei ±50 steht ein Rad still. Bei ±100 dreht sich der Roboter auf der Stelle."
-  untilTip: "Stoppt, sobald die Bedingung wahr wird. Ist sie schon wahr, bewegt sich nichts. Wird sie nie wahr, laufen die Motoren weiter, bis du Stopp oder Zurück am EV3 drückst. Tempo und Lenkung können unterwegs einem Sensor folgen."
+  untilTip: "Stoppt, sobald die Bedingung wahr wird. Ist sie schon wahr, bewegt sich nichts. Wird sie nie wahr, laufen die Motoren weiter, bis du Stopp oder Zurück am EV3 drückst. Der EV3 merkt nicht, wenn ein Motor blockiert ist. Tempo und Lenkung können unterwegs einem Sensor folgen."
   headStops: "Stoppt von selbst"
   headRuns: "Läuft bis „Motor stoppen“"
   headDrives: "Fährt bis „anhalten“"
