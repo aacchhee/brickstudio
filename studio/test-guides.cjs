@@ -738,6 +738,27 @@ async function checkTablets(book) {
       await book.locator('#list').click();
     }
   }
+  // Beside the words the drawing keeps one box too, also in guides with a crowded step or an author's page among the drawings.
+  for (const viewport of [{width:1024,height:768},{width:1280,height:900}]) {
+    await book.setViewportSize(viewport);
+    for (const id of ['bobb3e','enterprise','seesaw']) {
+      await openRobot(book,id);
+      const boxes=await book.evaluate(async()=>{
+        const steps=el('stepNumber'), boxes={};
+        for (let i=0;i<steps.options.length;i++) {
+          steps.selectedIndex=i;
+          steps.onchange();
+          const lead=el('drawings').querySelector('.lead');
+          await lead.querySelector('img').decode();
+          const {x,width,height}=lead.getBoundingClientRect();
+          (boxes[[x,width,height].map(Math.round)]??=[]).push(i+1);
+        }
+        return boxes;
+      });
+      assert.equal(Object.keys(boxes).length,1,id+' '+viewport.width+' '+JSON.stringify(boxes));
+      await book.locator('#list').click();
+    }
+  }
   // A step that gathers many kinds of parts shows all of them too, upright and sideways.
   const many=lessonSteps('seesaw').findIndex(step=>step.tray?.split(' ').length>9);
   for (const viewport of [{width:768,height:1024},{width:1024,height:768}]) {
