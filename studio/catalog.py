@@ -38,13 +38,19 @@ PALETTE = {
 }
 
 # A heading stands above the first block of its part of the menu.
-HEADINGS = {"motor_until": "headStops", "motor_start": "headRuns", "motor_speed": "headSettings",
+HEADINGS = {"motor_until": "headStops", "motor_start": "headRuns", "motor_brake": "headSettings",
             "degrees": "headReadings", "drive_until": "headStops", "start_drive": "headDrives",
-            "move_speed": "headSettings"}
+            "wheels": "headSettings"}
+
+# These have a better block: one move shows its own speed, and "wait until" takes any condition.
+# Python still knows them, so they open as blocks but stay out of the menu.
+HIDDEN = set("motor motor_start motor_speed move steer start_steer move_speed "
+             "wait_color wait_touch wait_distance wait_angle wait_button".split())
 
 BLOCKS = {
     op: dict(group=group, kind=ROBOT_CALLS[op]["kind"], args=ROBOT_CALLS[op]["args"],
-             **({"heading": HEADINGS[op]} if op in HEADINGS else {}))
+             **({"heading": HEADINGS[op]} if op in HEADINGS else {}),
+             **({"hidden": True} if op in HIDDEN else {}))
     for group, names in PALETTE.items()
     for op in names.split()
 }

@@ -152,7 +152,7 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   assert.deepEqual(await call(),['go_around',{op:'args',args:[sum,1]}]);
 
   // The real pencil opens the same window.
-  await page.locator('#canvas .rainbow image').first().click();
+  await page.locator('#canvas .ev_define > .blocklyImageField image').first().click();
   assert.equal(await page.inputValue('#ownName'),'go_around');
   await page.click('#ownCancel');
 
