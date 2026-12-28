@@ -114,6 +114,12 @@ async function check({name,language,viewport,touch}) {
     await undo.click({trial:true});
     await page.setViewportSize(viewport);
     await page.waitForSelector('#workbench > .history #undo');
+    await page.evaluate(()=>{ $('larger').click(); $('larger').click(); });
+    await page.waitForFunction(()=>$('scale').textContent==='150%');
+    await undo.click({trial:true});
+    await key(64).click({trial:true});
+    await page.evaluate(()=>$('scale').click());
+    await page.waitForFunction(()=>$('scale').textContent==='100%');
   }
   await press(page.locator('#piano [data-length=eighth]'));
   for (const midi of [63,64,63]) await press(key(midi));

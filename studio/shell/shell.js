@@ -30,7 +30,7 @@ window.studioHost = raw => {
 // menu usable. Never let a late connection enable Run or replace a new one.
 let changingLink = false, listingDevices = false;
 async function windowsRequest(raw) {
-  const {method} = JSON.parse(raw);
+  const {method,lang} = JSON.parse(raw);
   const api = window.pywebview.api;
   const list = method === 'paired';
   if (!list && method !== 'connect' && method !== 'disconnect') return api.request(raw);
@@ -45,7 +45,7 @@ async function windowsRequest(raw) {
   async function attempt() {
     try {
       const response = await api.request(raw);
-      if (expired && method === 'connect') await api.request('{"method":"disconnect"}');
+      if (expired && method === 'connect') await api.request(JSON.stringify({method:'disconnect',lang}));
       return response;
     } catch {
       return failure;
