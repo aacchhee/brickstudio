@@ -109,14 +109,19 @@ function renderConnection() {
   }
   for (const control of document.querySelectorAll('[data-robot]')) control.disabled = !connected || stopping;
 }
+// An earlier editor action may finish after Stop. Keep the physical result visible.
+let actionStart=0;
 function status(message, error=false, good=false) {
+  if (!stopping && (!busy || actionStart===stopCount)) writeStatus(message,error,good);
+}
+function writeStatus(message,error,good) {
   const bar = document.querySelector('footer');
   bar.textContent = message;
   bar.classList.toggle('error',error);
   bar.classList.toggle('good',good);
 }
 function robotStatus(key,error=false) {
-  status(t(key),error,key==='robotStopped');
+  writeStatus(t(key),error,key==='robotStopped');
   if ($('dataDialog').open) $('dataMessage').textContent=t(key);
 }
 function lostConnection() {
@@ -142,6 +147,7 @@ async function stopRobot() {
   const device=connected, run=activeRun;
   ++stopCount;
   stopping=true;
+  stopReplay();
   renderConnection();
   robotStatus('stopping');
   try {
@@ -242,6 +248,7 @@ function action(fn) {
   return async () => {
     if (busy || stopping || !editor) return;
     stopReplay();
+    actionStart = stopCount;
     busy = true;
     const parts = ['tools','files','view','sample','tabs','workbench'].map($);
     for (const part of parts) part.inert = true;
@@ -609,13 +616,14 @@ async function start() {
     status(t(issue ? issue.kind : 'opened'));
   });
   const simulate = action(async () => {
-    if (await blocked(true)) return;
+    if (await blocked(true) || actionStart!==stopCount) return;
     const lesson=active();
     prepareAudio();
     showPanel(true);
     panel.scrollTop=0;
     status(t('running'));
     const result=await send('simulate',{...lesson,inputs,seconds:Number($('limit').value)});
+    if (actionStart!==stopCount) return;
     // The virtual brick met a step it cannot do. Point at it.
     if (result.problem) {
       showPanel(false);

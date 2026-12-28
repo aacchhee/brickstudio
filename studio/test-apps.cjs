@@ -95,11 +95,13 @@ async function runCase(browser, profile, lang) {
   });
   // Fail closed even when a browser configuration handles offline mode differently.
   await context.route(/^https?:/, route => route.abort());
-  let holdPairing;
+  let holdPairing, holdSimulation;
   await page.exposeFunction('nativeCall', async raw => {
     const request = JSON.parse(raw);
     if (request.method === 'connect' && holdPairing) await holdPairing;
-    return bridge.call(request, bridge.scenario);
+    const result = await bridge.call(request, bridge.scenario);
+    if (request.method === 'simulate' && holdSimulation) await holdSimulation;
+    return result;
   });
   await page.addInitScript(android => {
     if (android) window.mobile = {request(id, raw) {
@@ -162,10 +164,10 @@ async function runCase(browser, profile, lang) {
     await page.waitForFunction(() => !playing);
     if (await locator('close').isVisible()) await click('close');
   };
-  const waitForRequest = async (method, completed) => {
+  const waitForRequest = async (method, completed, after=0) => {
     const expires = Date.now() + 6000;
     while (Date.now() < expires) {
-      const entry = requests(method).at(-1);
+      const entry = requests(method).slice(after).at(-1);
       if (entry && Object.hasOwn(entry, 'result') === completed) return entry;
       await new Promise(resolve => setTimeout(resolve, 20));
     }
@@ -398,6 +400,39 @@ async function runCase(browser, profile, lang) {
     bridge.scenario = 'connected';
     await connect();
     await footer(ui('battery'));
+    // A physical Stop takes priority over a running replay or a late simulation reply.
+    bridge.scenario = 'wrongBrick';
+    await locator('simulate').click();
+    await page.waitForFunction(() => playing);
+    assert.ok(await page.evaluate(() => {
+      if (!playing) return false;
+      $('stopRobot').click();
+      return !playing;
+    }));
+    await settled();
+    await footer(ui('interrupted'));
+    await disconnected();
+    if (await locator('close').isVisible()) await click('close');
+    bridge.scenario = 'connected';
+    await connect();
+    let finishSimulation;
+    holdSimulation = new Promise(resolve => { finishSimulation = resolve; });
+    const before = requests('simulate').length;
+    try {
+      await locator('simulate').click();
+      await page.waitForFunction(() => busy && document.querySelector('footer').textContent === t('running'));
+      await waitForRequest('simulate', true, before);
+      assert.equal(requests('simulate').length, before + 1);
+      bridge.scenario = 'refused';
+      await locator('stopRobot').click();
+      await page.waitForFunction(() => !stopping && connected !== null);
+      await footer(ui('stopFailed'));
+    } finally { finishSimulation(); }
+    await settled();
+    assert.equal(await page.evaluate(() => playing), false);
+    await footer(ui('stopFailed'));
+    if (await locator('close').isVisible()) await click('close');
+    bridge.scenario = 'connected';
     await click('mapPorts');
     bridge.scenario = 'wrongBrick';
     await click('scanPorts');

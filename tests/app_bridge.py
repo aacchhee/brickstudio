@@ -80,6 +80,10 @@ class Host:
             channel = Channel()
             channel.exchange = lambda _: b"wrong device"
             return channel
+        if self.call.method == "stop" and self.call.scenario == "refused":
+            channel = Channel()
+            channel.exchange = lambda frame: b"\x03\x00" + frame[2:4] + b"\x04"
+            return channel
         if self.call.method == "connect":
             return Channel(struct.pack("<2fB", 7.2, 0, 93), PORTS)
         if self.call.method == "ports":
