@@ -1,14 +1,14 @@
 'use strict';
 // Several programs can be open. The editor shows one, and the others wait here with their own state.
-function installFiles({capture, show, renamed}) {
+function installFiles({tabs, capture, persist, show, renamed}) {
   const bar = $('tabs');
   let list = [{name:'my_lesson.py', dirty:false}], current = 0;
   const valid = tab => tab && typeof tab.name === 'string';
   try {
-    const saved = JSON.parse(localStorage.getItem('lesson-tabs'));
+    const saved = tabs || JSON.parse(localStorage.getItem('lesson-tabs'));
     if (Array.isArray(saved?.list) && saved.list.length && saved.list.every(valid) && saved.list[saved.current]) {
       ({list,current} = saved);
-      // Only the open program is kept in lesson-v1. Drop a tab whose contents did not survive.
+      // The open program is stored at the top level, alongside its tab list.
       const open = list[current];
       list = list.filter(tab => tab === open || tab.state?.blocks);
       current = list.indexOf(open);
@@ -24,11 +24,10 @@ function installFiles({capture, show, renamed}) {
     for (let i=2; list.some(tab => tab.name === next); ++i) next = `${stem}_${i}.py`;
     return next;
   }
-  function store() {
-    try {
-      localStorage.setItem('lesson-tabs',JSON.stringify({current,
-        list:list.map((tab,i) => ({name:tab.name, dirty:tab.dirty, state:i === current ? undefined : tab.state}))}));
-    } catch { status(t('local'),true); }
+  function snapshot() {
+    return {current,list:list.map((tab,i)=>({
+      name:tab.name,dirty:tab.dirty,state:i===current ? undefined : tab.state
+    }))};
   }
   function rename(tab,button) {
     const input = document.createElement('input');
@@ -51,7 +50,7 @@ function installFiles({capture, show, renamed}) {
     };
   }
   function render() {
-    store();
+    if (!list[current].starter) persist();
     // One program needs no tabs, so beginners never see them.
     bar.hidden = list.length < 2;
     bar.setAttribute('aria-label',t('openFiles'));
@@ -92,7 +91,7 @@ function installFiles({capture, show, renamed}) {
     render();
   }
   return {
-    render,
+    render, snapshot,
     get name() { return list[current].name; },
     // Put a program in a tab of its own. An untouched single program gives up its place.
     add(name, fill) {
@@ -110,7 +109,7 @@ function installFiles({capture, show, renamed}) {
     // Change the text of the programs that wait in other tabs.
     async rewrite(change) {
       for (const {state} of list) if (state?.code) state.code = await change(state.code);
-      store();
+      if (!list[current].starter) persist();
     },
     starter() { list[current].starter = true; },
     restored() { list[current].dirty = true; },

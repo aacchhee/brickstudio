@@ -213,9 +213,20 @@ function fill({program,source}) {
   $('code').value = source;
   switchTo(false);
 }
+// Keep the open lesson and its tab names in one atomic localStorage value.
+// A stale window can still export its program, but cannot silently replace
+// another window's newer workspace.
+let lastWorkspace = null;
 function persist() {
   try {
-    localStorage.setItem('lesson-v1', JSON.stringify(capture()));
+    const value=JSON.stringify({...capture(),tabs:files.snapshot()});
+    const current=localStorage.getItem('lesson-v1');
+    if (current!==lastWorkspace && current!==value) {
+      status(t('local'),true);
+      return false;
+    }
+    if (current!==value) localStorage.setItem('lesson-v1',value);
+    lastWorkspace=value;
     return true;
   } catch {
     status(t('local'),true);
@@ -492,7 +503,12 @@ async function start() {
     });
   }
   problems = installProblems();
-  files = installFiles({capture, renamed:name => status(name), show(state) {
+  let saved;
+  try {
+    lastWorkspace=localStorage.getItem('lesson-v1');
+    saved=JSON.parse(lastWorkspace);
+  } catch {}
+  files = installFiles({tabs:saved?.tabs, capture, persist, renamed:name => status(name), show(state) {
     editor.restore(state.blocks);
     $('code').value = state.code;
     switchTo(state.python);
@@ -545,8 +561,6 @@ async function start() {
     };
     apply();
   });
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem('lesson-v1')); } catch {}
   if (saved?.blocks) {
     editor.restore(saved.blocks);
     $('code').value = saved.code;
@@ -557,7 +571,7 @@ async function start() {
       await files.rewrite(plain);
     }
     switchTo(saved.python);
-    if (!localStorage.getItem('lesson-tabs')) files.restored();
+    if (!saved.tabs && !localStorage.getItem('lesson-tabs')) files.restored();
   } else {
     editor.load(initial.program);
     known = meaning();

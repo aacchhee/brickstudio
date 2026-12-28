@@ -186,6 +186,32 @@ async function guideRace(browser) {
     manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
+    // A stale editor must not pair its code with another window's filename.
+    await page.evaluate(()=>{
+      switchTo(true);
+      $('code').value='robot.wait(1)';
+      files.touch();
+      persist();
+    });
+    const other=await page.context().newPage();
+    await other.addInitScript(()=>{ window.pywebview={api:{}}; });
+    await other.route(/^https?:/,route=>route.abort());
+    await other.goto(file);
+    await other.waitForSelector('html[data-engine=wasm] #play:enabled',{timeout:60000});
+    await other.evaluate(()=>{
+      files.add('drive.py',()=>{
+        $('code').value='robot.wait(2)';
+        switchTo(true);
+      });
+    });
+    assert.equal(await page.evaluate(()=>{
+      $('code').value='robot.wait(3)';
+      files.touch();
+      return persist();
+    }),false);
+    await other.close();
+    await launch();
+    assert.deepEqual(await page.evaluate(()=>[files.name,$('code').value]),['drive.py','robot.wait(2)']);
     console.log('Offline startup, older site, incomplete, corrupted, incompatible and valid updates, rollback passed.');
   } finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
