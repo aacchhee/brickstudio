@@ -11,6 +11,8 @@
   <script defer src="locale.js"></script>
   <script defer src="own-blocks.js"></script>
   <script defer src="music.js"></script>
+  <script defer src="prompt.js"></script>
+  <script defer src="piano.js"></script>
   <script defer src="blocks.js"></script>
   <script defer src="zoom.js"></script>
   <script defer src="guides.js"></script>
@@ -113,6 +115,7 @@
       <input id="pan" type="range" min="0" value="0" hidden aria-label="Scroll the block drawer sideways">
       <div id="pythonEditor" hidden></div>
       <textarea id="code" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Lesson Python" hidden></textarea>
+      <section id="piano" hidden></section>
       <div class="history"><button id="undo" aria-label="Undo">↶</button><button id="redo" aria-label="Redo">↷</button></div>
     </section>
     <aside>
@@ -212,6 +215,13 @@
       <p id="ownNote" role="status"></p>
       <code id="ownPython"></code>
       <div class="actions"><button id="ownCancel" type="button" onclick="this.closest('dialog').close('cancel')"></button><button id="ownDone" value="done"></button></div>
+    </form>
+  </dialog>
+  <dialog id="value" aria-labelledby="valueTitle">
+    <form method="dialog">
+      <label id="valueTitle" for="valueText"></label>
+      <div><button id="valueSign" type="button" hidden>±</button><input id="valueText" autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+      <div class="actions"><button id="valueCancel" type="button"></button><button id="valueDone" value="done"></button></div>
     </form>
   </dialog>
   <dialog id="pair">

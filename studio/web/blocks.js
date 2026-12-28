@@ -16,7 +16,7 @@ function createEditor(commands, groups) {
   };
   const field = (x, name, op) => {
     if (Array.isArray(x)) return {type:'field_dropdown', name, options:x.map(v => [option(op,v),v])};
-    if (isName(x)) return {type:'field_input', name, text:x.slice(1)};
+    if (isName(x)) return {type:'field_name', name, text:x.slice(1)};
     return {type:'input_value', name};
   };
   // A sensor port stays numeric in Python. Use a shadow so a variable can
@@ -26,7 +26,9 @@ function createEditor(commands, groups) {
   function upgradeShadows(block) {
     if (['ev_note','ev_rhythm','ev_set_pitch','ev_frequency'].includes(block.type)) {
       const note = block.inputs?.A0?.shadow;
-      if (note?.type === 'lit_number') note.type = 'lit_note';
+      const midi = note?.type === 'lit_string' ? noteNumber(note.fields.VALUE) : NaN;
+      if (Number.isInteger(midi)) note.fields.VALUE = midi;
+      if (note?.type === 'lit_number' || Number.isInteger(midi)) note.type = 'lit_note';
     }
     const name = portSockets.get(block.type);
     const shadow = name && block.inputs?.[name]?.shadow;
@@ -43,34 +45,61 @@ function createEditor(commands, groups) {
       getValueFromEditorText_(text) {
         return text.replaceAll(',','.').replaceAll('−','-');
       }
+      showEditor_(...how) {
+        askingFor(this,() => super.showEditor_(...how));
+      }
+    });
+  }
+  // A name is typed and takes no block. It must not look like the white slot beside it.
+  if (!B.registry.hasItem(B.registry.Type.FIELD,'field_name')) {
+    B.fieldRegistry.register('field_name',class extends B.FieldTextInput {
+      isFullBlockField() { return false; }
+      initView() {
+        super.initView();
+        this.getSvgRoot().classList.add('nameField');
+      }
     });
   }
   if (!B.registry.hasItem(B.registry.Type.FIELD,'field_note_pitch')) {
-    const pitches = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
-    const accidentals = {'#':1, '♯':1, b:-1, '♭':-1};
     B.fieldRegistry.register('field_note_pitch',class extends B.FieldNumber {
       getEditorText_(midi) {
-        if (!Number.isInteger(midi) || midi < 0 || midi > 127) return super.getEditorText_(midi);
-        return pitches[midi%12]+(Math.floor(midi/12)-1);
+        return Number.isInteger(midi) && midi >= 0 && midi < 128 ? noteName(midi) : super.getEditorText_(midi);
       }
       getText_() {
         return super.getText_() ?? this.getEditorText_(this.getValue());
       }
       getValueFromEditorText_(text) {
         const value = text.trim().replaceAll('−','-').replaceAll(',','.');
-        const note = /^([a-g])([#♯b♭]?)(-?\d+)$/i.exec(value);
-        if (!note) {
-          const midi = Number(value);
-          // NaN reaches Blockly's invalid-edit styling instead of cancelling validation.
-          return Number.isFinite(midi) && /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(value) ? midi : NaN;
-        }
-        const [,letter,accidental,octave] = note;
-        const midi = (Number(octave)+1)*12+pitches.indexOf(letter.toUpperCase())+
-          (accidentals[accidental.toLowerCase()] || 0);
-        return Number.isSafeInteger(midi) ? midi : NaN;
+        const note = noteNumber(value);
+        if (Number.isInteger(note)) return note;
+        const midi = Number(value);
+        // NaN reaches Blockly's invalid-edit styling instead of cancelling validation.
+        return Number.isFinite(midi) && /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(value) ? midi : NaN;
       }
+      // The piano opens for every pointer. A mouse or keyboard can also type at once.
+      showEditor_(event,...how) {
+        const {MOBILE,ANDROID,IPAD} = B.utils.userAgent;
+        Piano.open(this);
+        if (!MOBILE && !ANDROID && !IPAD && !['touch','pen'].includes(event?.pointerType)) super.showEditor_(event,...how);
+      }
+      type() { askingFor(this,() => super.showEditor_()); }
     });
   }
+  // Moving A4 moves the whole scale. Say how far.
+  if (B.Extensions.isRegistered('note_shift')) B.Extensions.unregister('note_shift');
+  B.Extensions.register('note_shift',function() {
+    this.appendDummyInput('SHIFT').appendField('','SHIFT');
+    const show = () => {
+      const value = this.getInputTargetBlock('A0');
+      const steps = value?.type === 'lit_number' ? 12*Math.log2(Number(value.getFieldValue('VALUE'))/440) : 0;
+      const count = Number.isFinite(steps) ? Math.round(steps*10)/10 : 0;
+      const text = count ? t('tuningShift',{count:(count > 0 ? '+' : '−')+Math.abs(count)}) : '';
+      if (this.getFieldValue('SHIFT') === text) return;
+      B.Events.disable();
+      try { this.setFieldValue(text,'SHIFT'); } finally { B.Events.enable(); }
+    };
+    this.setOnChange(show);
+  });
   const literal = {
     number: {type:'field_lesson_number', value:1},
     string: {type:'field_input', text:'Hello'},
@@ -112,6 +141,7 @@ function createEditor(commands, groups) {
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
     if (spec.tip) def.tooltip = t(spec.tip);
     if (op === 'note') def.tooltip = t('noteTip');
+    if (op === 'tuning') def.extensions = ['note_shift'];
     if (op === 'motor_to') {
       // The Python method has three inputs. Its target is always in degrees.
       def.args0.push(
@@ -124,7 +154,7 @@ function createEditor(commands, groups) {
     const argsDefault = Object.values(args).map(x => Array.isArray(x) ? x[0] : isName(x) ? x.slice(1) : x);
     if (op === 'rhythm' || op === 'rest') argsDefault[argsDefault.length-1] = 'quarter';
     const initial = encode({op, args:argsDefault});
-    categories.find(c => c.name === group).contents.push({kind:'block', ...initial});
+    if (!spec.hidden) categories.find(c => c.name === group).contents.push({kind:'block', ...initial});
   }
   for (const key of Object.keys(literal)) {
     categories.find(c => c.name === 'Operators').contents.push({kind:'block', type:'lit_'+key});
@@ -227,6 +257,9 @@ function createEditor(commands, groups) {
     if (!b) throw Error(t('socket'));
     if (b.type.startsWith('lit_')) {
       const v = b.getFieldValue('VALUE');
+      // Python shows the name of a note. The older pitch and frequency blocks count with it.
+      if (b.type === 'lit_note' && ['ev_note','ev_rhythm'].includes(b.getParent()?.type) &&
+          Number.isInteger(Number(v)) && v >= 0 && v < 128) return noteName(Number(v)).replace('♯','#');
       if (['lit_number','lit_port','lit_note'].includes(b.type)) return Number(v);
       return b.type === 'lit_boolean' ? v === 'true' : v;
     }

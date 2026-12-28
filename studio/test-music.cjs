@@ -31,12 +31,12 @@ module.exports = async function checkMusic({page,click,language,asPython}) {
       events[0][2],(await send('compile',{program})).digest];
   });
   const initial=await pitch();
-  assert.deepEqual(initial.slice(0,3),['C4',[60,.75],262]);
+  assert.deepEqual(initial.slice(0,3),['C4',['C4',.75],262]);
   let sharp;
   for (const value of ['80','g#5','G♯5','Ab5','A♭5']) {
     await edit('ev_note','A0',value);
     const result=await pitch();
-    assert.deepEqual(result.slice(0,3),['G♯5',[80,.75],831]);
+    assert.deepEqual(result.slice(0,3),['G♯5',['G#5',.75],831]);
     sharp ??= result;
     assert.deepEqual(result,sharp);
   }
@@ -45,13 +45,13 @@ module.exports = async function checkMusic({page,click,language,asPython}) {
   await edit('ev_note','A0','C4');
   assert.deepEqual(await pitch(),initial);
   await click('python');
-  assert.match(await asPython(),/robot\.note\(60, 0\.75\)/);
+  assert.match(await asPython(),/robot\.note\('C4', 0\.75\)/);
   await require('./type-python.cjs')(page,
     'tempo_bpm = 120\nnote_pitch = 60\nrobot.note(note_pitch, 60 / tempo_bpm)\nrobot.wait(30 / tempo_bpm)');
   await click('blocks');
   const check = () => page.evaluate(async ()=>{
     const program=editor.read();
-    const {events,seconds}=await send('simulate',{program});
+    const {events,seconds}=await send('simulate',{program,seconds:30});
     const {digest}=await send('compile',{program});
     const types=editor.workspace.getAllBlocks(false).filter(b=>!b.isShadow()).map(b=>b.type).sort();
     return {types,tone:events[0].slice(2,4),seconds,digest};
@@ -82,7 +82,7 @@ module.exports = async function checkMusic({page,click,language,asPython}) {
   assert.ok(await page.evaluate(()=>$('warning').textContent.includes(t('tempoTip'))));
   await edit('ev_tempo','A0','60');
   await edit('ev_set_pitch','A0','A4');
-  for (const [i,beats] of [4,2,1,.5,.25,.125,3,1.5,.75].entries()) {
+  for (const [i,beats] of [16,8,6,4,2,1,.5,.25,.125,3,1.5,.75].entries()) {
     await page.evaluate(i=>{
       const b=editor.workspace.getBlocksByType('ev_rhythm')[0];
       b.setFieldValue(b.getField('A1').getOptions()[i][1],'A1');

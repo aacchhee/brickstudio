@@ -1,0 +1,90 @@
+"""Note names, one A4 for the whole lesson, and lessons written with note numbers."""
+
+import json
+import unittest
+
+from studio import Lesson, from_python
+from studio.api import respond
+from studio.notes import name, number
+
+
+def tones(source):
+    events = respond({"method": "simulate", "source": source})["events"]
+    return [event[2] for event in events if event[1] == "tone"]
+
+
+def problems(source):
+    return [(p["line"], p["code"]) for p in respond({"method": "problems", "source": source})["problems"]]
+
+
+def program(source):
+    return respond({"method": "convert", "source": source})["program"]
+
+
+class Names(unittest.TestCase):
+    def test_every_note_has_one_name(self):
+        for value in range(128):
+            self.assertEqual(number(name(value)), value)
+        for text in ("A#4", "A♯4", "Bb4", "B♭4", "bb4"):
+            self.assertEqual(number(text), 70)
+        for text in ("H4", "C", "4", "C44", "", "G#9", None, 60):
+            self.assertIsNone(number(text))
+
+    def test_names_and_numbers_sound_the_same(self):
+        self.assertEqual(tones("robot.note('C4', 0.2)\nrobot.note(60, 0.2)\nrobot.note('Bb4', 0.2)"), [262, 262, 466])
+        self.assertEqual(Lesson(from_python("robot.note('A4', 1)")).compile(),
+                         Lesson(from_python("robot.note(69, 1)")).compile())
+
+    def test_python_shows_names_and_keeps_the_students_text(self):
+        source = "robot.note(60, 0.2)  # first\nrobot.note(\"Db5\", 1)\n"
+        steps = program(source)
+        self.assertEqual([b["args"][0] for b in steps[0]["body"]], ["C4", "C#5"])
+        convert = json.loads(json.dumps({"method": "convert", "program": steps}))
+        self.assertEqual(respond(dict(convert, previous=source))["source"], source)
+        self.assertEqual(respond(convert)["source"], "robot.note('C4', 0.2)\nrobot.note('C#5', 1)\n")
+
+    def test_a_sharp_is_not_a_comment(self):
+        source = "robot.note('C#4', 1)  # sharp\n"
+        steps = program(source)
+        steps[0]["body"].append({"op": "note", "args": ["D#4", 1]})
+        text = respond({"method": "convert", "program": steps, "previous": source})["source"]
+        self.assertEqual(text, source + "robot.note('D#4', 1)\n")
+
+    def test_wrong_names_are_explained_at_their_line(self):
+        self.assertEqual(problems("robot.note('H4', 1)\nrobot.note('C4', 1)\nrobot.note('C', 1)"),
+                         [(1, "Tone"), (3, "Tone")])
+        self.assertEqual(problems("robot.note('B3', 1)"), [(1, "Tone")])
+        self.assertEqual(problems("tune = 'C4'\nrobot.note(tune, 1)"), [(2, "NoteName")])
+        self.assertEqual(problems("a4_hz = 494\ntune = 'C4'\nrobot.note(tune, 1)"), [(3, "NoteName")])
+
+
+class Tuning(unittest.TestCase):
+    def test_all_notes_follow_a4(self):
+        notes = "robot.note('A4', 0.2)\nrobot.note('C5', 0.2)\np = 69\nrobot.note(p, 0.2)"
+        self.assertEqual(tones(notes), [440, 523, 440])
+        self.assertEqual(tones("a4_hz = 880\n" + notes), [880, 1047, 880])
+        self.assertEqual(tones("a4_hz = 440\n" + notes), tones(notes))
+        self.assertEqual(problems("a4_hz = 880\n" + notes), [])
+
+    def test_beeps_stay(self):
+        self.assertEqual(tones("a4_hz = 880\nrobot.beep(523, 0.1)"), [523])
+
+    def test_earlier_notes_keep_440(self):
+        self.assertEqual(tones("robot.note('A4', 0.1)\na4_hz = 494\nrobot.note('A4', 0.1)"), [440, 494])
+        self.assertEqual(tones("for i in range(2):\n    robot.note('A4', 0.1)\n    a4_hz = 494"), [440, 494])
+
+    def test_functions_follow_too(self):
+        self.assertEqual(tones("def tune():\n    robot.note('A4', 0.1)\na4_hz = 494\ntune()"), [494])
+
+    def test_notes_out_of_range_are_named(self):
+        self.assertEqual(problems("a4_hz = 400\nrobot.note('A4', 1)\nrobot.note('C4', 1)"), [(3, "Tone")])
+        self.assertEqual(problems("a4_hz = 880\nrobot.note('C3', 1)"), [])
+        self.assertEqual(problems("a4_hz = 0\nrobot.note('A4', 1)"), [(2, "Tone")])
+
+    def test_a_refused_note_in_the_simulation_points_at_the_block(self):
+        problem = respond({"method": "simulate", "source": "a4_hz = 100 + 20\nrobot.note('A4', 1)"})["problem"]
+        self.assertEqual((problem["path"], problem["op"]), ([0, "body", 1], "note"))
+
+
+if __name__ == "__main__":
+    unittest.main()

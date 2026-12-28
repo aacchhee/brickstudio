@@ -229,6 +229,7 @@ function showPanel(open) {
   $('inspect').setAttribute('aria-expanded',String(open));
 }
 function switchTo(py) {
+  Piano.close();
   python = py;
   $('canvas').hidden = py;
   $('surface').hidden = py;
@@ -290,6 +291,7 @@ async function blocked(simulating=false) {
     const step = p.path && editor.blockAt(p.path);
     const type = step?.type;
     if (p.params.name === 'tempo_bpm' && ['ev_rhythm','ev_rest'].includes(type)) p.text = t('tempoTip');
+    if (p.params.name === 'a4_hz' && ['ev_rhythm','ev_note'].includes(type)) p.text = t('tuningTip');
     if (p.params.name === 'note_pitch' && step) {
       const usesPitch = block => block.type === 'ev_pitch' || block.inputList.some(input =>
         input.type === Blockly.inputs.inputTypes.VALUE && input.connection.targetBlock() &&
@@ -357,7 +359,7 @@ async function convert() {
       editor.loose().map(b => Blockly.serialization.blocks.save(b,{addCoordinates:true})));
     converted = {source,program:JSON.stringify(result.program)};
     switchTo(false);
-    status(t('convertedBlocks')+(source.includes('#') ? ' '+t('pythonOnly') : ''));
+    status(t('convertedBlocks')+(source.replace(/(['"])(?:\\.|(?!\1).)*\1/g,'').includes('#') ? ' '+t('pythonOnly') : ''));
     return;
   }
   editor.checkWorkspace();
@@ -511,6 +513,7 @@ async function start() {
     const id = $('language').value;
     const snapshot = editor.snapshot(), zoom = editor.workspace.scale;
     const showing = panel.classList.contains('shown');
+    Piano.close();
     removeZoom();
     editor.workspace.dispose();
     $('pan').hidden = true;

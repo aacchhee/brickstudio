@@ -137,13 +137,15 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
-In **play note**, enter a note name with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. The block also accepts the corresponding MIDI number. Python and variables use MIDI numbers, so `C4` is `60` and `G♯5` is `80`. The EV3 plays notes from C4 to D♯9 (60–123).
+Tap a note to open the piano. A key changes the note and plays it. Choose **Add notes** and every key adds the next block, so a tune takes one tap per note. The numbers above the keys are the octave and the note length, and **Rest** adds a pause. **⌫** takes the last added block away. **✓** or Esc closes the piano. With a mouse you can also type the name straight into the note. By touch, tap the name in the piano.
 
-**Set tempo** sets the number of quarter notes per minute (BPM). Put it above **play** or **wait** when you use note lengths. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
+A note is a letter with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. Python uses the same names, as in `robot.note('G#5', 0.5)`. The EV3 plays notes from C4 to D♯9. Write the name in the note itself. A variable or a list can't hold a note name yet. Older programs with MIDI numbers, such as `robot.note(60, 0.5)`, still work, and their blocks show the names. [notes.py](studio/notes.py) translates names for the simulator and the EV3.
 
-To reuse a note, add **set pitch** and drag **pitch** into a note socket. Other notes keep their own pitch. To change the tuning of just one tone, drag **frequency** into a Hz socket and choose the frequency of A4. The usual setting is 440 Hz.
+**Set tempo** sets the number of quarter notes per minute (BPM). Put it above **play** or **wait** when you use note lengths. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. The longest are 1½, 2 and 4 whole notes. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
 
-These six Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `note_pitch`, the duration in seconds (for example, `60 / tempo_bpm`) and the frequency calculation. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
+**Move all notes so that A4 = 440 Hz** shifts the whole scale. Every note after it follows, and the block shows how many semitones that is. At 494 Hz a tune sounds two semitones higher, at 880 Hz one octave higher. Tones in Hz stay as they are. In Python this is `a4_hz = 494`.
+
+These Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `a4_hz` and the duration in seconds (for example, `60 / tempo_bpm`). The former blocks **set pitch**, **pitch** and **frequency** are no longer in the drawer. Programs that use them still open and sound the same. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
 
 In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
 
