@@ -11,6 +11,14 @@ public class LessonFileTest {
         return LessonFile.read(new ByteArrayInputStream(value.getBytes(StandardCharsets.UTF_8)));
     }
 
+    @Test public void distinguishRenamedFilesFromPythonMistakes() throws IOException {
+        assertThrows(LessonFile.NotPython.class, () -> read("\uFEFF\n  <!DOCTYPE html>" + "a".repeat(90000)));
+        assertThrows(LessonFile.NotPython.class, () -> read("%PDF-1.7"));
+        assertThrows(LessonFile.NotPython.class, () -> read("\0binary"));
+        assertEquals("if x < 2", read("if x < 2"));
+        assertEquals("s = '<html>'", read("s = '<html>'"));
+    }
+
     @Test public void normalizeBeforeCountingCharacters() throws IOException {
         String raw = "\uFEFF" + "🤖\r\n".repeat(20000);
         assertEquals("🤖\n".repeat(20000), read(raw));

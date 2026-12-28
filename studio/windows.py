@@ -1,6 +1,7 @@
 """Windows shell for the same local editor, with explicit native dialogs."""
 
 from contextlib import nullcontext
+from io import TextIOWrapper
 import json
 import os
 from pathlib import Path
@@ -218,9 +219,15 @@ class Bridge:
             paths = self._window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Python (*.py)",))
             if not paths:
                 raise ValueError("cancelled")
-            with Path(paths[0]).open(encoding="utf-8-sig") as file:
+            # Check the prefix before decoding a binary file or rejecting a large web page.
+            with Path(paths[0]).open("rb") as file:
+                prefix = file.read(4096).removeprefix(b"\xef\xbb\xbf").lstrip()
+                if prefix.startswith((b"<", b"%PDF-", b"PK\x03\x04")) or b"\0" in prefix:
+                    raise ValueError("notPython")
+                file.seek(0)
                 try:
-                    text = file.read(MAX_SOURCE_CHARS + 1)
+                    with TextIOWrapper(file, encoding="utf-8-sig") as reader:
+                        text = reader.read(MAX_SOURCE_CHARS + 1)
                 except UnicodeDecodeError:
                     raise ValueError("file") from None
             if len(text) > MAX_SOURCE_CHARS:
@@ -501,6 +508,14 @@ def _offline_check(webview, view, report, reopen=False):
         saved = Path(folder) / "Lyd på nytt.py"
         csv = Path(folder) / "Måling.csv"
         recording = "elapsed_ms,A_deg\n0,0\n100,20\n"
+        lesson.write_text("<!DOCTYPE html>" + "a"*90000, encoding="utf-8-sig")
+        with patch.object(view, "create_file_dialog", return_value=(str(lesson),)):
+            before = evaluate("JSON.stringify(files.snapshot())")
+            click("open")
+            status("notPython")
+            require(evaluate("!$('warning').hidden && JSON.stringify(files.snapshot()) === " + json.dumps(before)),
+                    "A renamed page must show a warning and leave lesson tabs alone")
+        report("Renamed HTML rejected with the current lesson intact.")
         lesson.write_text(source, encoding="utf-8-sig", newline="\r\n")
         with patch.object(view, "create_file_dialog", side_effect=[(str(lesson),), str(saved), (str(csv),)]):
             click("open")

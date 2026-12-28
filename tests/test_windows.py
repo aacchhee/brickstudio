@@ -265,6 +265,11 @@ class WindowsBridge(unittest.TestCase):
                 boundary = "🤖\r\n" * (MAX_SOURCE_CHARS // 2)
                 path.write_bytes(boundary.encode("utf-8-sig"))
                 self.assertEqual(self.request("open")["source"], boundary.replace("\r\n", "\n"))
+                for invalid in (b"\xef\xbb\xbf\n  <!DOCTYPE html>" + b"x"*200000, b"%PDF-1.7\xff", b"PK\x03\x04", b"\0"):
+                    path.write_bytes(invalid)
+                    self.assertEqual(self.request("open"), {"error": "notPython"})
+                path.write_bytes(b"if x < 2")
+                self.assertEqual(self.request("open")["source"], "if x < 2")
                 path.write_bytes(b"\xff")
                 self.assertEqual(self.request("open"), {"error": "file"})
                 path.write_text("x" * (MAX_SOURCE_CHARS + 1), encoding="utf-8")

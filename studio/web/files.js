@@ -1,4 +1,8 @@
 'use strict';
+// Reject recognisable foreign formats, leaving Python mistakes editable.
+function foreignLesson(text) {
+  return /^\s*(?:<|%PDF-|PK\x03\x04)/.test(text) || text.includes('\0');
+}
 // Several programs can be open. The editor shows one, and the others wait here with their own state.
 function installFiles({tabs, capture, persist, show, renamed}) {
   const bar = $('tabs');

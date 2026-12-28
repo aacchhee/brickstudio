@@ -296,7 +296,10 @@ function action(fn) {
     busy = true;
     lockEditor();
     try { await fn(); }
-    catch (e) { status(e.message,true); }
+    catch (e) {
+      if (e.key==='notPython' && actionStart===stopCount && !stopping) problems.fileWarning();
+      status(e.message,true);
+    }
     finally {
       busy = false;
       lockEditor();
@@ -657,7 +660,9 @@ async function start() {
     status(t(loose ? 'savedLoose' : raw ? 'original' : 'saved'));
   });
   $('open').onclick = action(async () => {
-    const file = await send('open'), {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
+    const file = await send('open');
+    if (foreignLesson(file.source)) throw Object.assign(Error(t('notPython')),{key:'notPython'});
+    const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;
     files.add(file.name || '',() => {

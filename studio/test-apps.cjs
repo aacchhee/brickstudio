@@ -128,6 +128,8 @@ async function runCase(browser, profile, lang) {
     const request = JSON.parse(raw);
     assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
     if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
+    if (request.method==='open' && bridge.scenario==='notPython')
+      return JSON.stringify({name:'Stop.py',source:'\uFEFF\n<!DOCTYPE html><html>Web page</html>'});
     if (request.method === 'paired' && holdListing) await holdListing;
     if (request.method === 'connect' && holdPairing) await holdPairing;
     const result = await bridge.call(request, bridge.scenario);
@@ -290,6 +292,15 @@ async function runCase(browser, profile, lang) {
     await footer(ui('opened'));
     assert.equal(await locator('python').getAttribute('aria-pressed'), 'true');
     const initial = await locator('code').inputValue();
+    const beforeInvalid=await page.evaluate(()=>JSON.stringify(files.snapshot()));
+    bridge.scenario='notPython';
+    await click('open');
+    await footer(ui('notPython'));
+    assert.ok(await locator('warning').isVisible());
+    assert.equal(await locator('code').inputValue(),initial);
+    assert.equal(await page.evaluate(()=>JSON.stringify(files.snapshot())),beforeInvalid);
+    await page.locator('#warning button.close').click();
+    bridge.scenario='connected';
     assert.match(initial, /^robot\.volume\(20\)\n/);
     await click('compile');
     await footer(ui('compiled', {size:84}));

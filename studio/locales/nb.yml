@@ -566,6 +566,7 @@ ui:
   pairFirst: "Slå på Bluetooth og koble til EV3 i Android-innstillingene."
   allow: "Gi tilgang til enheter i nærheten for å koble til. Simulering virker uten tilkobling."
   interrupted: "Trykk på Tilbake på EV3 for å stoppe roboten. Vi mistet forbindelsen."
+  notPython: "Denne .py-filen inneholder ikke Python-kode. Velg en annen fil."
   file: "Velg en Python-fil som slutter på .py. Hvis den ikke åpnes, lagrer du en kopi som UTF-8."
   saveError: "Filen ble ikke lagret. Prøv et annet navn eller en annen mappe."
   idHint: "Skriv inn de 12 tegnene fra Brick Info → ID. Bruk tall og bokstavene A–F."

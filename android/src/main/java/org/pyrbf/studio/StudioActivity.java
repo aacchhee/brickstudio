@@ -408,7 +408,8 @@ public final class StudioActivity extends Activity {
                     String source = LessonFile.read(input);
                     reply(id, "{\"source\":" + JSONObject.quote(source) +
                             ",\"name\":" + JSONObject.quote(displayName(uri)) + "}");
-                } catch (IOException | SecurityException e) { fail(id, "file"); }
+                } catch (LessonFile.NotPython e) { fail(id, "notPython"); }
+                catch (IOException | SecurityException e) { fail(id, "file"); }
             });
             return;
         }

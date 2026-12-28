@@ -150,7 +150,12 @@ public final class OfflineTest {
                 assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE));
                 until(app, "!busy && $('code').value === " + JSONObject.quote(source));
                 String name = eval(app, "files.name");
-                for (byte[] invalid : new byte[][]{new byte[]{35, 32, (byte) 0xc3}, new byte[40001]}) {
+                Files.write(file, ("\uFEFF\n<!DOCTYPE html>" + "a".repeat(90000)).getBytes(StandardCharsets.UTF_8));
+                picker(app, Intent.ACTION_OPEN_DOCUMENT, file, open);
+                footer(app, "notPython");
+                assertEquals(JSONObject.quote(source), eval(app, "$('code').value"));
+                assertEquals(name, eval(app, "files.name"));
+                for (byte[] invalid : new byte[][]{new byte[]{35, 32, (byte) 0xc3}, "a".repeat(40001).getBytes(StandardCharsets.UTF_8)}) {
                     Files.write(file, invalid);
                     picker(app, Intent.ACTION_OPEN_DOCUMENT, file, open);
                     footer(app, "file");

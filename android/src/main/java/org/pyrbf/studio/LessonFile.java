@@ -1,5 +1,6 @@
 package org.pyrbf.studio;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -9,8 +10,27 @@ import java.nio.charset.StandardCharsets;
 final class LessonFile {
     private static final int MAX_CHARACTERS = 40000;
 
+    static final class NotPython extends IOException {}
+
     static String read(InputStream input) throws IOException {
-        var reader = new InputStreamReader(input, StandardCharsets.UTF_8.newDecoder());
+        // Reject a renamed page or binary even when it exceeds the lesson limit.
+        var stream = new BufferedInputStream(input);
+        byte[] header = new byte[4096];
+        stream.mark(header.length);
+        int nbytes = 0;
+        while (nbytes < header.length) {
+            int got = stream.read(header, nbytes, header.length - nbytes);
+            if (got <= 0) break;
+            nbytes += got;
+        }
+        String prefix = new String(header, 0, nbytes, StandardCharsets.UTF_8);
+        if (prefix.indexOf('\0') >= 0) throw new NotPython();
+        if (prefix.startsWith("\uFEFF")) prefix = prefix.substring(1);
+        prefix = prefix.trim();
+        if (prefix.startsWith("<") || prefix.startsWith("%PDF-") || prefix.startsWith("PK\003\004"))
+            throw new NotPython();
+        stream.reset();
+        var reader = new InputStreamReader(stream, StandardCharsets.UTF_8.newDecoder());
         char[] buffer = new char[2048];
         var source = new StringBuilder();
         for (int n; (n = reader.read(buffer)) != -1;) {

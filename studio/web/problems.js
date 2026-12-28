@@ -123,6 +123,7 @@ function installProblems() {
       show([...list,problem]);
       choose(list.length-1);
     },
+    fileWarning() { tell({text:t('notPython')}); },
     loose() {
       editor.showLoose();
       tell({text:t('loose')});
