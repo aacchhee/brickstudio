@@ -147,6 +147,26 @@ async function guideRace(browser) {
     await offer({...seed,revision:next.revision-1},next.revision);
     manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
+    // A damaged local copy must not block a repair from the same publication.
+    await page.evaluate(()=>new Promise((resolve,reject)=>{
+      const db=indexedDB.open('brick-studio-runtime',1);
+      db.onsuccess=()=>{
+        const tx=db.result.transaction('bundles','readwrite'), store=tx.objectStore('bundles');
+        const read=store.get('active');
+        read.onsuccess=()=>{
+          read.result.changes['editor.js'][0]^=1;
+          store.put(read.result,'active');
+        };
+        tx.oncomplete=()=>{ db.result.close(); resolve(); };
+        tx.onabort=()=>reject(tx.error);
+      };
+      db.onerror=()=>reject(db.error);
+    }));
+    manifest=next;
+    assert.deepEqual(await launch(),[0,6,1]);
+    assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'pending');
+    manifest='offline';
+    assert.deepEqual(await launch(),[2,6,1]);
     // Correct checksum but not a working compiler. Discard it after startup fails.
     const broken=Buffer.from('invalid archive');
     manifest=structuredClone(next);

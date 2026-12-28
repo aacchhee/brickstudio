@@ -81,8 +81,23 @@ window.studioUpdates = (() => {
     return record.changes[name].slice();
   }
   async function read(slot) {
-    try { return await verify(await store(s=>s.get(slot))); }
-    catch { return null; }
+    let stored;
+    try {
+      stored=await store(s=>s.get(slot));
+      return await verify(stored);
+    } catch {
+      // A damaged entry must not block a fresh copy of the same release.
+      // Another window may have repaired it while we checked its bytes.
+      if (stored?.writeId && stored.seed===seedId) {
+        try {
+          await change((s,queued,active)=>{
+            const latest=slot==='pending'?queued:active;
+            if (latest?.writeId===stored.writeId) s.delete(slot);
+          });
+        } catch { /* Continue with the installed version. */ }
+      }
+      return null;
+    }
   }
   async function download(path,max,signal) {
     const response=await fetch(origin+path,{cache:'no-store',redirect:'error',credentials:'omit',
@@ -115,7 +130,7 @@ window.studioUpdates = (() => {
         changes[name]=digest===current.manifest.files[name][0] ? current.changes[name] :
           await download(digest+'.bin',size,controller.signal);
       }
-      const pending={seed:seedId,manifest,changes};
+      const pending={seed:seedId,manifest,changes,writeId:crypto.randomUUID()};
       await verify(pending);
       await change((s,queued,active,rejected)=>{
         if (manifest.revision>Math.max(version(queued),version(active)) && rejected!==id)
@@ -133,7 +148,7 @@ window.studioUpdates = (() => {
   async function accept(record) {
     if (record.slot==='pending') await change((s,queued,active)=>{
       if (!same(queued,record) || version(active)>=record.manifest.revision) return;
-      s.put({manifest:record.manifest,changes:record.changes,seed:seedId},'active');
+      s.put({manifest:record.manifest,changes:record.changes,seed:seedId,writeId:crypto.randomUUID()},'active');
       s.delete('rejected');
       s.delete('pending');
     });
