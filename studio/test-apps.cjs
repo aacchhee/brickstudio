@@ -38,7 +38,7 @@ function host(platform) {
   let nextId = 0, failed;
   function fail(error) {
     failed = error;
-    for (const reject of waiting.values()) reject.error(error);
+    for (const pending of waiting.values()) pending.error(error);
     waiting.clear();
   }
   createInterface({input:child.stdout}).on('line', line => {
@@ -51,6 +51,7 @@ function host(platform) {
       else call.done(answer);
     } catch (error) { fail(error); }
   });
+  const exited = new Promise(resolve => child.once('close', resolve));
   child.on('error', fail);
   child.on('exit', code => fail(Error('Python bridge fixture exited with ' + code)));
   child.stdin.on('error', fail);
@@ -70,18 +71,21 @@ function host(platform) {
         child.stdin.write(JSON.stringify({id, platform, request, scenario}) + '\n');
       });
     },
-    close() { child.kill(); }
+    async close() {
+      child.stdin.end();
+      await exited;
+    }
   };
 }
 
 async function runCase(browser, profile, lang) {
   const {platform, viewport, deviceScaleFactor} = profile;
   const android = platform === 'android';
-  const bridge = host(platform);
   const context = await browser.newContext({
     viewport, deviceScaleFactor, isMobile:android, hasTouch:android, offline:true
   });
   const page = await context.newPage();
+  const bridge = host(platform);
   page.setDefaultTimeout(6000);
   const browserErrors = [];
   const network = [];
@@ -148,7 +152,8 @@ async function runCase(browser, profile, lang) {
   };
   const simulate = async () => {
     await click('simulate');
-    await page.waitForFunction(() => /523 Hz.*784 Hz/.test(document.getElementById('events').textContent));
+    const eventLog = await locator('events').innerText();
+    for (const tone of [523, 784]) assert.ok(eventLog.includes(tone + ' ' + ui('hz')), eventLog);
     await page.waitForFunction(() => !playing);
     if (await locator('close').isVisible()) await click('close');
   };
@@ -227,13 +232,26 @@ async function runCase(browser, profile, lang) {
     assert.equal(await ask.innerText(), ui('askAI'));
     await ask.click();
     await ai.waitFor();
-    await page.keyboard.press('Escape');
+    await ai.locator('select').filter({has:page.locator('option[value="copy"]')}).selectOption('copy');
+    await ai.locator('.ai-feedback-settings-grid > button').last().click();
     await ai.waitFor({state:'hidden'});
-    await page.evaluate(() => AIFeedback.saveConfig({...AIFeedback.loadConfig(), mode:'copy'}));
     await ask.click();
     await page.locator('#problems .ai-feedback-prompt').waitFor();
     await typePython(page, initial);
     await click('blocks');
+    const setTone = value => page.evaluate(value => {
+      editor.workspace.getBlocksByType('ev_beep')[0].getInputTargetBlock('A0').setFieldValue(value, 'VALUE');
+    }, value);
+    await setTone(120);
+    await click('compile');
+    const blockAsk = page.locator('#warning .ask');
+    assert.equal(await blockAsk.innerText(), ui('askAI'));
+    await blockAsk.click();
+    const blockPrompt = page.locator('#warning .ai-feedback-prompt');
+    await blockPrompt.waitFor();
+    assert.doesNotMatch(await blockPrompt.textContent(), /robot\.beep/);
+    await page.locator('#warning .close').click();
+    await setTone(523);
 
     await click('mapPorts');
     await locator('wiringDialog').waitFor();
@@ -292,6 +310,7 @@ async function runCase(browser, profile, lang) {
     assert.ok((await locator('wireStatus').innerText()).includes(ui('wireConflict', {port:'B'})));
     await locator('closeWiring').click();
 
+    const lessonName = requests('export').at(-1).request.name;
     await click('recordings');
     assert.ok(await locator('dataDialog').isVisible());
     const saveCsv = page.locator('#savedRuns button:enabled');
@@ -305,7 +324,7 @@ async function runCase(browser, profile, lang) {
     assert.equal(requests('exportCsv').at(-1).file, recordingData);
     await locator('closeData').click();
     await click('save');
-    assert.equal(requests('export').at(-1).request.name, requests('export')[0].request.name);
+    assert.equal(requests('export').at(-1).request.name, lessonName);
 
     await click('python');
     await typePython(page, "robot.motor_at('C', 1, 'seconds', 20)");
@@ -319,6 +338,7 @@ async function runCase(browser, profile, lang) {
     await typePython(page, initial);
     bridge.scenario = 'stop';
     await locator('play').click();
+    await bridge.call({method:'waitMonitor'}, bridge.scenario);
     const running = await waitForRequest('play', false);
     assert.equal(running.request.source, initial);
     assert.ok(await locator('stopRobot').isEnabled());
@@ -330,6 +350,7 @@ async function runCase(browser, profile, lang) {
 
     bridge.scenario = 'drop';
     await locator('play').click();
+    await bridge.call({method:'waitMonitor'}, bridge.scenario);
     const lost = await waitForRequest('play', false);
     await bridge.call({method:'release'}, bridge.scenario);
     await settled();
@@ -338,13 +359,28 @@ async function runCase(browser, profile, lang) {
     await disconnected();
     await simulate();
 
+    bridge.scenario = 'connected';
+    await connect();
+    await footer(ui('battery'));
+    bridge.scenario = android ? 'denied' : 'noBluetooth';
+    await connect();
+    await footer(ui(android ? 'allow' : 'portOpenFailed'));
+    await disconnected();
+    const lastPlay = requests('play').length;
+    await connect({fromRun:true});
+    assert.equal(requests('play').length, lastPlay, 'Failed reconnect must clear the former robot');
+
+    await page.reload();
+    await page.waitForSelector('#play:enabled');
+    assert.equal(await page.locator('html').getAttribute('lang'), lang);
+    assert.equal(await locator('code').inputValue(), initial);
     assert.ok(bridge.requests.filter(entry => entry.request.method !== 'init' &&
-      entry.request.method !== 'release').every(entry => entry.request.lang === lang));
+      !['waitMonitor', 'release'].includes(entry.request.method)).every(entry => entry.request.lang === lang));
     assert.deepEqual(browserErrors, []);
     assert.deepEqual(network, []);
   } finally {
     await context.close();
-    bridge.close();
+    await bridge.close();
   }
 }
 

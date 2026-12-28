@@ -108,8 +108,9 @@ class Bridge:
             import webview
             suffix, kind = ((".csv", "CSV (*.csv)") if method == "exportCsv"
                             else (".py", "Python (*.py)"))
+            filename = Path(req.get("name") or "my_lesson" + suffix).name
             path = self._window.create_file_dialog(
-                webview.FileDialog.SAVE, save_filename=Path(req.get("name") or "my_lesson" + suffix).name, file_types=(kind,))
+                webview.FileDialog.SAVE, save_filename=filename, file_types=(kind,))
             if not path:
                 raise ValueError("cancelled")
             path = Path(path if isinstance(path, str) else path[0])
@@ -302,7 +303,7 @@ def _offline_check(webview, view, report):
     connection = Mock()
     connection.__enter__ = Mock(return_value=brick)
     connection.__exit__ = Mock(return_value=False)
-    with patch(__name__ + ".open_bluetooth", side_effect=[NoEV3(), *[connection] * 5]):
+    with patch(__name__ + ".open_bluetooth", side_effect=[NoEV3()] + [connection] * 5):
         pair("001653112233")
         status("portOpenFailed")
         require(evaluate("$('stopRobot').disabled"), "Rejected pairing enabled Stop")
@@ -322,7 +323,7 @@ def _offline_check(webview, view, report):
         status("interrupted")
         require(evaluate("$('stopRobot').disabled && !$('connect').classList.contains('connected')"),
                 "A dropped connection left robot controls enabled")
-    report("Simulated Bluetooth rejected an unavailable brick, paired, verified Stop and handled a dropped connection.")
+    report("Simulated Bluetooth checked pairing, wiring, guarded Stop and a dropped connection.")
 
 
 if __name__ == "__main__":

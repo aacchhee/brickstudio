@@ -318,6 +318,14 @@ header #sample { field-sizing:content; max-width:13rem }
 .tight #play { width:40px; padding:0; font-size:15px }
 .tight #play::after { display:none }
 .tight #stopRobot { width:40px }
+/* Keep the connected battery within its button when Stop shares the phone row. */
+.android-app.tight #connect { width:40px; padding-inline:0 }
+.android-app.tight #brickGauge { width:28px }
+@media (max-width:340px) {
+  .android-app.tight #runtime.ready { display:none }
+  .android-app.tight :is(header,#robot) { gap:2px }
+  .android-app.tight :is(#menu,#simulate,#compile,#play,#stopRobot) { width:37px }
+}
 footer.good { color:#0d5a48; background:#e0f6ef }
 /* The site has its own title bar. Keep a single brand above the editor. */
 .embedded header>svg,.embedded header strong { display:none }

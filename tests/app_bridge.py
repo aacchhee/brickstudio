@@ -60,6 +60,7 @@ class Host:
         self.guide = None
         self.call = local()
         self.release = Event()
+        self.monitoring = Event()
         self.interrupted = None
 
     def file_dialog(self, mode, *, file_types, save_filename=None):
@@ -98,6 +99,7 @@ class Host:
 
             def during_monitor(frame):
                 if sum(command[4] == 0 for command in channel.commands) == 3:
+                    self.monitoring.set()
                     if not self.release.wait(10):
                         raise AssertionError("The test did not release the monitor")
                     if self.call.scenario == "drop":
@@ -148,11 +150,13 @@ class Host:
 
     def dispatch(self, platform, request, scenario):
         method = request["method"]
-        if method not in ("interrupt", "release"):
-            self.call.method, self.call.scenario = method, scenario
+        if method == "waitMonitor":
+            assert self.monitoring.wait(8), "The runtime did not enter the monitor"
+            return {"result": {}}
         if method == "release":
             self.release.set()
-            return {}
+            return {"result": {}}
+        self.call.method, self.call.scenario = method, scenario
         if method == "play":
             self.release.clear()
         if platform == "android":
@@ -161,6 +165,8 @@ class Host:
             result = json.loads(self.bridge.request(json.dumps(request)))
         if method == "interrupt":
             self.release.set()
+        if method == "play":
+            self.monitoring.clear()
         if method == "export" and "name" in result:
             self.last_lesson = self.path / result["name"]
         if method in ("export", "exportCsv") and "name" in result:

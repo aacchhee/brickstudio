@@ -2,11 +2,11 @@
 
 A student can start with blocks on an Android tablet, convert the lesson to Python and carry the same file into VS Code. Windows and Android bundle the editor and Python locally. The Python library also works on its own.
 
-**This is an early test version.** The website has run programs on a real EV3 (see [what was tested](#tested-on-a-real-ev3)). Driving a built robot and the Windows and Android apps have not been tested with a real brick yet.
+**This is an early test version.** The website has run programs on a real EV3 (see [what was tested](#tested-on-a-real-ev3)). The Windows and Android apps still need real-brick tests. Start with the wheels off the ground.
 
 ## First lesson
 
-1. [Open the classroom](https://aacchhee.github.io/brickstudio/) in Chrome or Edge. **Build guides** includes the interactive Enterprise and Discovery lessons. For native apps, use the [Windows or Android build](https://github.com/aacchhee/brickstudio/actions/workflows/studio.yml). On Windows keep the folder together and start `BrickStudio.exe` with WebView2 installed. The Android build is a debug APK for a test tablet. Use a current Android System WebView. A tablet needs no PC service.
+1. [Open the classroom](https://aacchhee.github.io/brickstudio/) in Chrome or Edge. **Build guides** includes the interactive Enterprise and Discovery lessons. For native apps, use the [Windows or Android build](https://github.com/aacchhee/brickstudio/actions/workflows/studio.yml). On Windows extract the entire ZIP, keep the folder together and start `BrickStudio.exe` with the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) installed. On Android use a current Android System WebView. A tablet needs no PC service. In both apps **Build guides** opens the website in the chosen language. See [installation and updates](RELEASE.md) before replacing a test APK.
 2. The first lesson plays two tones. Tap **Simulate** above your program. On a small screen this opens the virtual brick. The log shows 523 Hz at 0.00 s and 784 Hz at 0.25 s. The virtual brick shows the tones and plays them if audio is available. **Check** should report 84 bytes without using the brick.
 3. Tap **Python**, change 523 to 600, then tap **Blocks**. The first frequency changes to 600. If a line has no block equivalent, the editor reports the problem and keeps the text.
 4. Pick **Try an example → React to a touch sensor**. Under **Virtual brick → Sensor inputs** choose port 1 and set Touch to Pressed. Simulate again. The screen should show Hello! and the log should show a tone. Try Released.
@@ -18,7 +18,7 @@ Save lesson files as UTF-8 and keep them within 40,000 characters. Windows and A
 
 Choose **English**, **Norsk bokmål**, **Русский** or **Deutsch** in the toolbar or the compact Menu. The choice stays on the device. The left categories, block labels, menus, examples menu, simulation controls, warnings and app prompts change language. The program, variable names, student text, comments and Python keywords stay as written. File and permission dialogs use the operating system language. Python's own message can appear in English below an uncommon problem.
 
-For example, start with English blocks. Convert to Python, put `# min første lyd` above the first beep, select Русский and convert back to blocks. The start block should now read “когда программа запущена”. Save the file from Blocks, switch back to Python, select Deutsch and save again. The two files should match exactly.
+For example, start with English blocks. Convert to Python, put `# min første lyd` above the first beep, select Русский and convert back to blocks. The start block should now read “при запуске программы”. Save the file from Blocks, switch back to Python, select Deutsch and save again. The two files should match exactly.
 
 Studio saves Python files in UTF-8 with LF line endings. Code stays as the student wrote it, see [what the editor shows](#what-the-editor-shows-and-what-a-file-holds). Comment text stays in the source. A comment can move if a statement is rewritten, removed or split across lines. An orphaned comment goes before the next surviving statement or at file end. Comments are visible in Python and need no extra project file.
 
@@ -168,12 +168,13 @@ The Python method for a timed drive uses the opposite sign and twice the magnitu
 After **Connect EV3** (the brick symbol, which then shows the battery level), the physical buttons act immediately. The first two use
 `../prjs/PyRBF/Lesson.rbf` and can overwrite it. **Run from PC** only plays
 sounds and waits. Clear the path before running motors, and press **Back** on the EV3 to stop.
-Motors have been tested loose on a table, not in a built robot. See the
+Use **Map ports** to check your wiring. A scan reads the sockets without driving motors or changing the lesson. Check left and right yourself. **Run on robot** checks the required devices again, including for cached programs. A mismatch stops transfer.
+Use **Stop** for a Studio program. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the
 [connection guide](classroom/README.md#connect-from-windows).
 
 ### How long can a loop run?
 
-**Repeat until**, `while` and **forever** run until their condition or the program ends them, like in Python. If the condition never comes true, the loop goes on until someone presses **Back** on the EV3.
+**Repeat until**, `while` and **forever** run until their condition or the program ends them, like in Python. If the condition never comes true, the loop goes on until stopped with **Stop** or **Back** on the EV3.
 
 In the published EV3 firmware, **Back** stops the program and the menu program then stops all motors. The lesson cannot block it. A test on a real EV3 confirmed it, also for a loop without a pause. The page then says that the program was stopped on the EV3.
 
@@ -212,7 +213,7 @@ On 26 December 2026 these programs were sent from the website to one EV3 with th
 - Gyro angle, colour together with reflected light, distance
 - Three stacks at the same time, with a light, a sound and an image
 
-Still untested: driving on the floor, My Blocks made from blocks, and both apps.
+The two native apps, their Stop and port checks, and native CSV retrieval still need testing with a real EV3.
 
 If the gyro angle changes while the robot stands still, unplug the gyro sensor and plug it in again without moving the robot.
 
@@ -222,7 +223,7 @@ The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `ch
 
 Edit model instructions using the [step plan standard](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md) in ev3-models. Regenerate and check the reader before staging it.
 
-Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop package uses pywebview and PyInstaller. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares no internet permission and asks for Bluetooth access only on request.
+Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop package uses pywebview and PyInstaller. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares the Internet permission for optional Ask AI requests and model lookup. Copy prompt works offline. The Bluetooth permission prompt appears when connecting on Android 12 or newer.
 
 ```powershell
 git init .deps/ev3-models
@@ -240,6 +241,21 @@ python -m studio.windows
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI also runs the packaged Windows executable with `--offline-check`. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
 Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+
+## Packaging and Android signing
+
+Use **Windows and Android apps** on the exact branch to test both packages without publishing. The Windows artifact contains the release ZIP. An ordinary manual run produces a release-mode APK signed with that runner’s temporary test certificate. Save work outside the app before changing builds. **Never distribute a test APK as the release.** Android uses `org.pyrbf.studio`, version code 4, up from 3 in v0.2.1.
+
+Set up the permanent key once, outside the checkout on a trusted computer with a JDK and GitHub CLI. Use a private directory and a strong unique password. Keep encrypted offline backups of the keystore and password for future releases.
+
+```sh
+umask 077
+keytool -genkeypair -keystore brickstudio.p12 -storetype PKCS12 -alias brickstudio -keyalg RSA -keysize 4096 -validity 12000
+base64 < brickstudio.p12 | tr -d '\r\n' | gh secret set ANDROID_KEYSTORE_BASE64 --repo aacchhee/brickstudio
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo aacchhee/brickstudio
+```
+
+Enter the same password at the last hidden prompt. Never paste signing material into a workflow input, log or commit. A signed manual rehearsal uses `gh workflow run studio.yml --ref apps/next-release -f sign=true`. Check both downloads and complete the hardware checks before tagging. Tag the reviewed commit as `v1.0.0` and push just that tag. The tag workflow requires both secrets, rebuilds and tests the packages, then creates or updates the GitHub release with these two files and [release notes](RELEASE.md). Keep the same key and increase the version code for every subsequent Android release.
 
 ## Recording on the brick
 

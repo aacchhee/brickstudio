@@ -114,7 +114,7 @@ public final class OfflineTest {
             try {
                 String source = "# spill av lyd på nytt · ü · звук\nrobot.beep(600, 0.15)";
                 String open = "$('open').click()";
-                Files.writeString(file, source);
+                Files.write(file, source.getBytes(StandardCharsets.UTF_8));
                 Intent intent = picker(app, Intent.ACTION_OPEN_DOCUMENT, file, open);
                 assertEquals("*/*", intent.getType());
                 assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE));
@@ -134,14 +134,14 @@ public final class OfflineTest {
                 assertEquals("text/plain", python.getType());
                 assertEquals(name, JSONObject.quote(python.getStringExtra(Intent.EXTRA_TITLE)));
                 footer(app, "saved");
-                String saved = Files.readString(file);
+                String saved = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
                 assertTrue(saved.contains("@classroom"));
                 assertTrue(saved.contains(source.split("\n")[0]));
                 assertTrue(saved.contains("robot.beep(600, 0.15)"));
                 assertFalse(saved.contains("\r"));
 
                 String rows = "seconds,touch\n0.0,0\n0.1,1\n";
-                Files.writeString(csv, rows.repeat(10));
+                Files.write(csv, new byte[256]);
                 Intent export = picker(app, Intent.ACTION_CREATE_DOCUMENT, csv,
                         "send('exportCsv',{name:'recording.csv',source:" + JSONObject.quote(rows)
                         + "}).then(() => window.csvSaved = true)");
@@ -193,6 +193,8 @@ public final class OfflineTest {
                 until(app, READY + " && !window.previousPage");
             }
             until(app, "$('python').getAttribute('aria-pressed') === 'true' && $('code').value === " + exact);
+            // Give WebView's batched localStorage writes time to commit before adb replaces the app.
+            if ("seed".equals(mode)) Thread.sleep(6000);
         }
     }
 
@@ -247,7 +249,7 @@ public final class OfflineTest {
     private static class BrickLink implements StudioActivity.BrickSocket {
         private final ByteArrayOutputStream request = new ByteArrayOutputStream();
         private ByteArrayInputStream reply = new ByteArrayInputStream(new byte[0]);
-        private volatile boolean closed;
+        volatile boolean closed;
 
         @Override public void connect() {}
         @Override public void close() { closed = true; }
@@ -403,6 +405,7 @@ public final class OfflineTest {
             app.onActivity(activity -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
             until(app, "innerWidth > innerHeight");
             assertSafeBounds(app);
+            assertLocalizedToolbar(app);
             app.onActivity(activity -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
             until(app, "innerHeight > innerWidth");
             assertSafeBounds(app);
@@ -415,24 +418,36 @@ public final class OfflineTest {
             });
             until(app, "document.documentElement.classList.contains('android-compact')");
             eval(app, "connected={device:'LEGO1',battery:37};renderConnection()");
-            assertEquals("true", eval(app, "document.getElementById('brickGauge').offsetWidth > 0 && " +
-                    "document.getElementById('connect').getAttribute('aria-label').includes('37%') && " +
-                    "document.getElementById('brickGauge').style.getPropertyValue('--charge') === '37%'"));
-            assertEquals("true", eval(app, """
+            assertLocalizedToolbar(app);
+            assertEquals("true", eval(app, "document.querySelector('#tools #language') !== null && " +
+                    "document.querySelector('#tools .scale') !== null"));
+            eval(app, "document.getElementById('menu').click();document.getElementById('larger').click()");
+            until(app, "document.getElementById('scale').textContent==='125%' && " +
+                    "document.getElementById('menu').getAttribute('aria-expanded')==='true'");
+        }
+    }
+
+    private void assertLocalizedToolbar(ActivityScenario<StudioActivity> app) throws Exception {
+        String[][] locales = {{"en", "Run from tablet"}, {"nb", "Kjør fra nettbrettet"},
+                {"de", "Vom Tablet starten"}, {"ru", "Запуск с планшета"}};
+        for (String[] locale : locales) {
+            String id = JSONObject.quote(locale[0]);
+            eval(app, "$('language').value = " + id + "; $('language').dispatchEvent(new Event('change'))");
+            until(app, "!busy && document.documentElement.lang === " + id);
+            assertEquals(JSONObject.quote(locale[1]), eval(app, "document.querySelector('#direct span').textContent"));
+            assertEquals("true", eval(app, "!connected || ($('brickGauge').offsetWidth > 0 && " +
+                    "$('connect').getAttribute('aria-label').includes(t('batteryLevel',{level:37})) && " +
+                    "$('brickGauge').style.getPropertyValue('--charge') === '37%')"));
+            until(app, """
                     (() => {
                         const bar = document.querySelector('header');
                         const buttons = ['menu','blockZoom','connect','play'].map(id => document.getElementById(id));
                         const rects = buttons.map(button => button.getBoundingClientRect());
                         return getComputedStyle(bar).flexWrap === 'nowrap' && bar.scrollWidth <= bar.clientWidth &&
                             rects.every(rect => rect.width > 0 && rect.top < rects[0].bottom &&
-                                rect.bottom > rects[0].top) &&
-                            document.querySelector('#tools #language') !== null &&
-                            document.querySelector('#tools .scale') !== null;
+                                rect.bottom > rects[0].top);
                     })()
-                    """));
-            eval(app, "document.getElementById('menu').click();document.getElementById('larger').click()");
-            until(app, "document.getElementById('scale').textContent==='125%' && " +
-                    "document.getElementById('menu').getAttribute('aria-expanded')==='true'");
+                    """);
         }
     }
 
@@ -454,7 +469,8 @@ public final class OfflineTest {
                     "document.getElementById('language').dispatchEvent(new Event('change'))");
             until(app, "document.documentElement.lang === 'ru' && !busy");
             eval(app, "document.getElementById('blocks').click()");
-            until(app, "document.getElementById('canvas').textContent.includes('запущена') && !busy");
+            until(app, "document.getElementById('canvas').textContent.replace(/\u00a0/g,' ')" +
+                    ".includes('при запуске программы') && !busy");
             eval(app, "document.getElementById('python').click()");
             // Monaco displays the lesson. The hidden textarea mirrors the exact file contents.
             until(app, "!busy && document.getElementById('python').getAttribute('aria-pressed') === 'true' && " +

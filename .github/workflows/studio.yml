@@ -55,21 +55,21 @@ jobs:
         with:
           version: "1.9.35"
       - run: npm --prefix studio run build
-      - run: npm --prefix studio test
       - run: python -m unittest discover -s tests -p test_windows.py
       - run: python -m PyInstaller --version-file tools/windows-version.txt --noconfirm --windowed --onedir --name BrickStudio --copy-metadata ev3_dc --add-data "studio/dist/native-editor:studio/dist/editor" windows_launcher.py
       - run: Compress-Archive -Path dist/BrickStudio -DestinationPath BrickStudio-Windows.zip
       - name: Test the ZIP as a standard user in a Norwegian folder
         timeout-minutes: 5
         run: ./tools/check-windows.ps1
+      - run: npm --prefix studio test
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BrickStudio-Windows
           path: BrickStudio-Windows.zip
           if-no-files-found: error
   android:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -103,8 +103,6 @@ jobs:
         with:
           version: "1.9.35"
       - run: npm --prefix studio run build
-      - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: node studio/test-apps.cjs
       - run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
       - run: bash tools/sign-android.sh test
       - name: Check the Android package contains the local editor only
@@ -141,6 +139,8 @@ jobs:
           adb -e shell input keyevent 82
           bash tools/check-android-upgrade.sh
           gradle -p android --no-daemon connectedDebugAndroidTest || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
+      - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node studio/test-apps.cjs
       - name: Sign with the permanent Android key
         if: github.ref_type == 'tag' || inputs.sign
         env:

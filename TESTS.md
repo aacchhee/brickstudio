@@ -12,8 +12,18 @@
 - [Brick Studio](tests) checks lessons, file exchange, indentation, text
   preservation, bytecode from blocks, diagnostics, Python, previews, practice
   and transport. Browser tests cover the editor, guide reader, custom blocks,
-  step reviews, AI feedback and the full offline website. Android runs unit and
-  emulator tests. Windows opens the packaged app and compiles the chime.
+  step reviews, AI feedback and the full offline website. Android runs channel tests and
+  exercises embedded Python, WebView, file intents, pairing failures and Stop
+  in an isolated API 35 emulator. The upgrade check verifies rejection of
+  the v0.2.1 certificate and saves a lesson across a same-signer update.
+  Windows runs the extracted ZIP as a fresh standard user in a path with spaces
+  and Norwegian letters. The packaged WebView2 check exercises local files,
+  simulation, guides, port mismatch and Stop. Missing WebView2 is simulated.
+- After staging, install Playwright Chromium as in [README](README.md) and run
+  `node studio/test-apps.cjs`. This tests the native editor in four languages at
+  phone and tablet sizes and emulated Windows display scales of 100%, 150% and
+  200%. It uses local Python with simulated device and picker replies, including
+  interrupted runs. No physical robot, live AI provider or real user files are needed.
 
 Shared simulator and wire fixtures live in
 [ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/testing.py).
@@ -28,7 +38,7 @@ The names below omit the `test_` prefix and `.py` suffix.
 | --- | --- |
 | EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
 | EV3 Models | `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `classroom_guides`, `community`, `device_profiles`, `ev3lessons`, `examples`, `fllcasts`, `guidance`, `methods`, `models`, `profiles`, `review`, `robotsquare`, `stack_audit`, `studio_waits` |
-| Brick Studio | `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport` |
+| Brick Studio | `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `windows` |
 
 The model-specific device cases are in `device_profiles`. The catalogue
 image check moved from `loop_limits` to `catalogue_images`. Guide inventory
