@@ -58,11 +58,9 @@ BLOCKS = {
 # Notes have names here. The library counts them.
 BLOCKS["note"]["args"] = dict(BLOCKS["note"]["args"], note="C4")
 
-# One block with a menu shows both of these: "larger of" and "smaller of". See web/music.js.
-SHARED = {"most", "least"}
+# Python writes these without "robot.". Their blocks stand in web/music.js, some behind one menu.
+SHARED = {"most", "least", "contains", "find", "total", "lowest", "highest", "trunc"}
 
 # What a student wrote, for the message that blocks have no such step.
-WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "trunc": "int()", "decimals": "{:.1f}",
-           "total": "sum()", "lowest": "min()", "highest": "max()",
-           "contains": "in", "find": "index()", "occurs": "count()",
+WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "decimals": "{:.1f}", "occurs": "count()",
            "sort": "sort()", "copies": "* 20", "print": "print()"}

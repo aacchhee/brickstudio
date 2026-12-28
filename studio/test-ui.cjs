@@ -632,6 +632,31 @@ let browser, page, file;
   assert.deepEqual(picked.shown,[100,3]);
   assert.deepEqual(picked.least,['least','least']);
   assert.deepEqual(picked.menu,['larger','smaller']);
+  // Searching and adding up a list, and int(), from blocks to Python and back.
+  const lists = await page.evaluate(async () => {
+    const node = (op,...args) => ({op,args}), value = node('find',9,'s');
+    const program = [{op:'start',args:[],body:[node('append',4,'s'),node('append',9,'s'),
+      {op:'if',args:[node('contains',9,'s')],body:[node('write',value,1)]},
+      ...['total','highest','lowest'].map(op => node('write',node(op,'s'),2)),
+      node('write',node('trunc',node('divide',-7,2)),3)]}];
+    editor.load(program);
+    const {source} = await send('convert',{program:editor.read()});
+    const again = (await send('convert',{source})).program;
+    editor.load(again);
+    const {events} = await send('simulate',{program:editor.read()});
+    const toolbox = editor.workspace.getToolbox();
+    toolbox.setSelectedItem(toolbox.getToolboxItems()[8]);
+    const flyout = editor.workspace.getFlyout().getWorkspace();
+    const menu = ['contains','find','tally'].map(op => flyout.getBlocksByType('ev_'+op).length);
+    toolbox.clearSelection();
+    return {same:[again,editor.read()].every(p => JSON.stringify(p) === JSON.stringify(program)),source,menu,
+      words:editor.outline().slice(3).map(row => row.words),shown:events.filter(e => e[1] === 'write').map(e => e[2])};
+  });
+  assert.ok(lists.same,lists.source);
+  assert.deepEqual(lists.menu,[1,1,1]);
+  assert.deepEqual(lists.shown,[2,13,9,4,-3]);
+  assert.deepEqual(lists.words,['if (9 is in s) then','write (position of 9 in s) on line 1','write (sum of s) on line 2',
+    'write (largest of s) on line 2','write (smallest of s) on line 2','write (without decimals ((-7 ÷ 2))) on line 3']);
   // Menu labels fit their subject. The stored state is identical in every language.
   await language('ru');
   const states = await page.evaluate(()=>{

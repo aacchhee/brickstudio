@@ -10,7 +10,7 @@ const command = "import json,sys; sys.path.insert(0,'..'); from studio.catalog i
 const [blocks,groups] = JSON.parse(execFileSync(python,['-I','-c',command], {encoding:'utf8'}));
 const Symbols = require('./web/symbols.js');
 const music = require('./web/music.js')().specs;
-const choices = new Set(['true','false','absolute','relative']);
+const choices = new Set(['true','false','absolute','relative','trunc']);
 for (const spec of Object.values({...blocks,...music})) {
   for (const d of Object.values(spec.args)) if (Array.isArray(d)) d.forEach(x => choices.add(x));
 }

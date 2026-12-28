@@ -5,7 +5,7 @@ from textwrap import dedent, indent
 from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, SourceProgram, every, parameters,
                               render, suite, tidy, validate)
 from ev3libs.language import from_python as parse_python, stacks_of as read_stacks
-from ev3libs.reader import BUILTINS, node
+from ev3libs.reader import BUILTINS, LIST_OPERATIONS, node
 
 from .catalog import BLOCKS, SHARED
 from .comments import preserve
@@ -97,11 +97,45 @@ def counting(before, loop):
     return {"op": "count", "args": [name, start, stop, step], "body": inside[1:]}
 
 
+def with_lists(stacks):
+    """Python must make a list before it can add it up or look in it. Blocks need not."""
+    steps = list(every(stacks))
+    made = {name for b in steps if b["op"] in LIST_OPERATIONS
+            for name, default in zip(b["args"], BLOCKS[b["op"]]["args"].values()) if str(default).startswith("@")}
+    read = {b["args"][-1] for b in steps if b["op"] in ("contains", "find", "total", "lowest", "highest")}
+    empty = [node("delete_all", name) for name in sorted(read - made)]
+    if not empty:
+        return stacks
+    start = next((s for s in stacks if s["op"] == "start"), None)
+    if start is None:
+        return [node("start", body=empty), *stacks]
+    return [dict(s, body=empty + s["body"]) if s is start else s for s in stacks]
+
+
+def positions(steps):
+    """x.index(v) + 1 is the position itself, because lists in blocks count from 1."""
+    def value(v):
+        if not isinstance(v, dict):
+            return v
+        v["args"] = list(map(value, v["args"]))
+        if v["op"] == "plus" and v["args"][1] == 1 and isinstance(v["args"][0], dict) and v["args"][0]["op"] == "minus":
+            found, one = v["args"][0]["args"]
+            if one == 1 and isinstance(found, dict) and found["op"] == "find":
+                return found
+        return v
+
+    for step in steps:
+        value(step)
+        positions(step.get("body", ()))
+        positions(step.get("otherwise", ()))
+    return steps
+
+
 def to_python(program, previous=None, bare=False):
     """The lesson as a file for any Python editor. Bare text is what Brick Studio shows."""
     validate(program)
     source = getattr(program, "source", "")
-    stacks = natural(named(program))
+    stacks = with_lists(natural(named(program)))
     starts = [s for s in stacks if s["op"] == "start"]
     if len(stacks) == 1 and starts:
         text = suite(stacks[0]["body"])
@@ -116,8 +150,8 @@ def to_python(program, previous=None, bare=False):
 
 
 def from_python(source):
-    return SourceProgram(named(parse_python(source, wrapper_module="studio")), source)
+    return SourceProgram(positions(named(parse_python(source, wrapper_module="studio"))), source)
 
 
 def stacks_of(source, issues=None):
-    return named(read_stacks(source, issues, wrapper_module="studio"))
+    return positions(named(read_stacks(source, issues, wrapper_module="studio")))

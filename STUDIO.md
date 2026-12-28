@@ -107,7 +107,7 @@ The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://
 | Control | 9 | Wait, repeats, forever, until, branches and stopping stacks |
 | Sensors | 23 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote and beacon, touch, distance, gyro, buttons and timer |
 | Operators | 17 | Arithmetic, comparisons, logic, random, strings, rounding, maths and the larger or smaller of two values |
-| Variables | 11 | Variables and one-based list operations |
+| Variables | 14 | Variables and one-based list operations, with search, sum, largest and smallest |
 | My Blocks | Your own | Make a block with named inputs, use it anywhere and give a value back |
 
 Each program starts with one or more event stacks. Use **Events → when program starts** to anchor a new stack. Snap a rounded reporter into a value field. A loose block produces an error instead of disappearing. Choose **My Blocks → Make a block** to name a rainbow block and its inputs. Each input gets a slot of its own, and a rounded reporter to use inside the definition. The pencil on the definition changes the name or the inputs, and every use follows. A block that gives a value back is round.
@@ -131,7 +131,9 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 
 `max(1, speed)` and `min(1, speed)` share one block under **Operators**, with **larger** and **smaller** in its menu. `max(a, b, c)` opens as one block inside another. `max(-100, min(100, speed))` keeps a number between two limits.
 
-Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting, searching or adding up a list, also `max` and `min` of a list. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
+Under **Variables**, `3 in scores` is **is in**, `scores.index(3) + 1` is **position of**, and `sum(scores)`, `max(scores)` and `min(scores)` share one block with a menu. Blocks count list positions from 1 and Python counts from 0, so a plain `scores.index(3)` opens as the position minus 1. **position of** stops the program when the value is not in the list. `int(x)` is **without decimals** in the maths block.
+
+Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting a list or counting in it. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 
 These do not run on the EV3 and are explained in the Problems bar: `class`, dictionaries, sets, lists inside lists, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
 

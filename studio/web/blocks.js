@@ -4,6 +4,10 @@ function createEditor(commands, groups) {
   const music = musicBlocks();
   let inputsOf = {}, parameters = [];
   const blocks = {...commands,...music.specs};
+  // int() has no command of its own on the robot. It stands beside the other ways to round.
+  const {args:mathArgs} = commands.math;
+  blocks.math = {...commands.math,args:{...mathArgs,
+    function:mathArgs.function.flatMap(name => name === 'ceil' ? [name,'trunc'] : [name])}};
   const B = Blockly;
   const isName = x => typeof x === 'string' && x.startsWith('@');
   const option = (op,v) => {

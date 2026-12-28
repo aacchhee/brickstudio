@@ -190,8 +190,31 @@ if __name__ == "__main__":
                        "a = [1, 2]\nb = [3, 4]\nfor x, y in zip(a, b):\n    robot.wait(x)"):
             with self.subTest(source):
                 self.assertNotIn("pythonOnly", respond(dict(method="convert", source=source)))
-        reply = respond(dict(method="convert", source="s = [1, 2]\nx = max(s)"))
-        self.assertEqual([s["name"] for s in reply["pythonOnly"]], ["max()"])
+        reply = respond(dict(method="convert", source="s = [2, 1]\ns.sort()\nx = max(s)"))
+        self.assertEqual([s["name"] for s in reply["pythonOnly"]], ["sort()"])
+
+    def test_searching_and_adding_up_a_list_have_blocks(self):
+        source = ("s = [4, 9]\nif 9 in s:\n    robot.write(s.index(9) + 1, 1)\nrobot.write(s.index(9), 2)\n"
+                  "robot.write(sum(s) + max(s) - min(s), 3)\nrobot.write(int(-3.5 * s[0] / 4), 4)")
+        reply = respond(dict(method="convert", source=source))
+        self.assertNotIn("pythonOnly", reply)
+        steps = reply["program"][0]["body"]
+        self.assertEqual(steps[3]["body"][0]["args"][0], dict(op="find", args=[9, "s"]))
+        self.assertEqual([e[2] for e in Lesson(from_python(source)).simulate()["events"]], [2, 1, 18, -3])
+        self.assertEqual(from_python(to_python(reply["program"])), reply["program"])
+
+    def test_a_list_that_nothing_fills_is_made_first(self):
+        def step(op, *args, **more):
+            return dict(op=op, args=list(args), **more)
+        total, find = step("write", step("total", "s"), 1), step("write", step("find", 3, "s"), 1)
+        for stacks in ([step("start", body=[total])], [step("when_touch", 1, "pressed", body=[find])],
+                       [step("start", body=[step("if", step("contains", 1, "s"), body=[total])])]):
+            text = to_python(stacks, bare=True)
+            self.assertEqual(text.count("delete_all"), 1)
+            self.assertEqual(from_python(text)[0]["body"][0], step("delete_all", "s"))
+            self.assertEqual(to_python(from_python(text), bare=True), text)
+        filled = to_python([step("start", body=[step("append", 3, "s"), total])], bare=True)
+        self.assertNotIn("delete_all", filled)
 
     def test_a_function_that_calls_itself_is_explained(self):
         reply = respond(dict(method="check", source="def f(n):\n    return f(n - 1)\nx = f(3)"))

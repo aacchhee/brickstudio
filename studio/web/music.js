@@ -10,6 +10,9 @@ function musicBlocks() {
   const specs = {
     // max() and min() are one block. More values are blocks inside each other.
     pick:{group:'Operators',kind:'value',args:{which:['most','least'],a:1,b:2},tip:'pickTip'},
+    contains:{group:'Variables',kind:'bool',args:{value:1,name:'@scores'},tip:'containsTip'},
+    find:{group:'Variables',kind:'value',args:{value:1,name:'@scores'},tip:'findTip'},
+    tally:{group:'Variables',kind:'value',args:{which:['total','highest','lowest'],name:'@scores'},tip:'tallyTip'},
     tempo:action({bpm:120},'tempoTip'),
     tuning:action({hz:440},'tuningTip'),
     rhythm:action({note:'C4',length:choices},'tempoTip'),
@@ -27,6 +30,8 @@ function musicBlocks() {
     const [a,b,c] = block.args;
     switch (block.op) {
       case 'pick': return node(a,b,c);
+      case 'tally': return node(a,b);
+      case 'math': return a === 'trunc' ? node('trunc',b) : block;
       case 'tempo': return node('set','tempo_bpm',a);
       case 'tuning': return node('set','a4_hz',a);
       case 'rhythm': return node('note',a,seconds(b));
@@ -40,6 +45,8 @@ function musicBlocks() {
   function shorten(block,parameters) {
     const {op,args:[a,b]} = block;
     if (op === 'most' || op === 'least') return node('pick',op,a,b);
+    if (['total','highest','lowest'].includes(op)) return node('tally',op,a);
+    if (op === 'trunc') return node('math','trunc',a);
     // A My Block parameter must remain visible and editable under its own name.
     if (['tempo_bpm','note_pitch','a4_hz'].some(name => parameters?.includes(name))) return block;
     if (op === 'set' && a === 'tempo_bpm') return node('tempo',b);
