@@ -1,0 +1,94 @@
+// Exercise the installed shell. Serve only content-addressed files, never a live editor.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const fs=require('node:fs'), path=require('node:path');
+const {createHash}=require('node:crypto');
+const {pathToFileURL}=require('node:url');
+const origin='https://aacchhee.github.io/brickstudio/app-v1/';
+const file=pathToFileURL(path.join(__dirname,'dist/native-editor/index.html')).href;
+const hash=b=>createHash('sha256').update(b).digest('hex');
+(async()=>{
+  const browser=await chromium.launch({channel:'chromium'});
+  try {
+    const page=await browser.newPage();
+    await page.addInitScript(()=>{ window.pywebview={api:{}}; });
+    let manifest=null, requests=[];
+    const parts=new Map();
+    await page.route(/^https?:/,route=>{
+      const url=route.request().url();
+      if (!url.startsWith(origin)) return route.abort();
+      const name=url.slice(origin.length);
+      requests.push(name);
+      const headers={'Access-Control-Allow-Origin':'*'};
+      if (name==='manifest.json') {
+        if (manifest==='offline') return route.abort();
+        if (!manifest) return route.fulfill({headers,status:404,body:process.env.STUDIO_OLD_FEED ?
+          fs.readFileSync(process.env.STUDIO_OLD_FEED) : 'Not Found'});
+        return route.fulfill({headers,json:manifest});
+      }
+      if (!parts.has(name)) return route.abort();
+      return route.fulfill({headers,body:parts.get(name)});
+    });
+    async function launch() {
+      await page.goto(file);
+      await page.waitForFunction(()=>document.documentElement.dataset.engine==='wasm',null,{timeout:60000});
+      await page.evaluate(()=>window.studioRefresh);
+      return page.evaluate(async()=>[
+        window.revisionTest||0,
+        (await send('compile',{source:"robot.drive_until(robot.pressed(1), 0, 20)"})).mask,
+        (await send('compile',{source:"robot.motor_until('A', robot.pressed(1), 20)"})).mask
+      ]);
+    }
+    assert.deepEqual(await launch(),[0,6,1]);
+    assert.deepEqual(requests,['manifest.json']);
+    const seed=await page.evaluate(()=>studioSeed.manifest);
+    const editor=Buffer.from(await page.evaluate(()=>studioSeed.data['editor.js']),'base64');
+    const script=Buffer.concat([editor,Buffer.from('\nwindow.revisionTest=1;')]);
+    const name=hash(script)+'.bin';
+    const next=structuredClone(seed);
+    next.revision+=2;
+    next.files['editor.js']=[hash(script),script.length];
+    parts.set(name,script);
+    async function offer(m,expected) {
+      requests=[];
+      manifest=m;
+      const result=await page.evaluate(async()=>{
+        const u=studioUpdates;
+        try { await u.accept(u.local); } catch {}
+        return (await u.select()).manifest.revision;
+      });
+      assert.equal(result,expected);
+    }
+    for (const bad of [{revision:seed.revision-1},{revision:seed.revision},{bridge:0},{library:'old'},{files:{}}]) {
+      await offer({...next,...bad},seed.revision);
+      assert.deepEqual(requests,['manifest.json']);
+    }
+    parts.set(name,Buffer.alloc(script.length));
+    await offer(next,seed.revision);
+    assert.deepEqual(requests,['manifest.json',name]);
+    parts.set(name,script);
+    const missing=structuredClone(next);
+    missing.files['compiler.zip']=[hash('missing'),7];
+    await offer(missing,seed.revision);
+    await offer(next,next.revision);
+    assert.deepEqual(requests,['manifest.json',name]);
+    assert.equal(await page.evaluate(()=>window.revisionTest),undefined);
+    manifest='offline';
+    assert.deepEqual(await launch(),[1,6,1]);
+    manifest={...seed,revision:seed.revision+1};
+    assert.deepEqual(await launch(),[1,6,1]);
+    assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.revision),next.revision);
+    // Correct checksum but not a working compiler. Discard it after startup fails.
+    const broken=Buffer.from('invalid archive');
+    manifest=structuredClone(next);
+    manifest.revision++;
+    manifest.files['compiler.zip']=[hash(broken),broken.length];
+    parts.set(hash(broken)+'.bin',broken);
+    assert.deepEqual(await launch(),[1,6,1]);
+    assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'pending');
+    manifest='offline';
+    assert.deepEqual(await launch(),[1,6,1]);
+    assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
+    console.log('Offline startup, older site, incomplete, corrupted, incompatible and valid updates, rollback passed.');
+  } finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});

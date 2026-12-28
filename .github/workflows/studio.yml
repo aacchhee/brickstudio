@@ -115,7 +115,17 @@ jobs:
           echo "STUDIO_TEST_STORE=$RUNNER_TEMP/test.p12" >> "$GITHUB_ENV"
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -alias androiddebugkey \
             -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Android Debug"
-      - run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
+      - name: Assemble and test Android
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease 2>&1 | tee "$RUNNER_TEMP/assemble.log"; then
+              break
+            fi
+            test "$attempt" -lt 3
+            grep -Ei 'could not resolve|could not (GET|HEAD)|timed out|connection reset' "$RUNNER_TEMP/assemble.log"
+            sleep 20
+          done
       - run: bash tools/sign-android.sh test
       - name: Check the Android package contains the local editor only
         shell: python
@@ -167,6 +177,8 @@ jobs:
           bash tools/check-android-upgrade.sh
           gradle -p android --no-daemon connectedDebugAndroidTest || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node studio/test-updates.cjs
+      - run: python -m unittest tests.test_studio_execution
       - run: node studio/test-apps.cjs
       - name: Require the release version before signing a tag
         if: github.event_name == 'push'
