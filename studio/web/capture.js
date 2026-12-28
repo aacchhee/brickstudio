@@ -30,12 +30,14 @@ function setupRecording() {
     }
     if (!grid.childElementCount) grid.textContent=t('captureChannels');
   }
+  let latest;
   async function refresh() {
     files.replaceChildren();
     note.textContent=t('captureRead');
     const {runs,free}=await send('runs');
     if (superseded()) return;
-    note.textContent=t('captureFree',{free});
+    const saved=latest?.device===connected && runs.some(run=>run.name===latest.name && run.complete);
+    note.textContent=(saved?t('captureDone',{name:latest.name})+' ':'')+t('captureFree',{free});
     if (!runs.length) files.textContent=t('captureEmpty');
     for (const {name,complete,size} of runs) {
       const row=document.createElement('div'), save=document.createElement('button');
@@ -84,20 +86,27 @@ function setupRecording() {
         return;
       }
       if (superseded() || !dialog.open) return;
-      const lesson=withProgram?active():{source:'while True:\n    robot.wait(1)'};
-      lesson.capture={channels,period:Number($('period').value),seconds:Number($('secondsData').value)};
+      const lesson=withProgram?active():{source:'pass'};
+      lesson.capture={channels,only:!withProgram,period:Number($('period').value),seconds:Number($('secondsData').value)};
       const {mask}=await send('compile',lesson);
       // Closing the dialog cancels preflight. After dispatch only Stop or EV3 Back stops a run.
       if (!dialog.open || start!==stopCount || device!==connected) return;
-      note.textContent=mask?t('moving'):t('captureStart');
+      latest=null;
+      note.textContent=withProgram?t('captureStart')+(mask?' '+t('moving'):''):t('captureSignals');
+      $('stopRecording').scrollIntoView({block:'nearest'});
       status(note.textContent);
       const result=await playOnRobot(lesson);
       if (start!==stopCount || device!==connected) return;
+      if (result.running!=='stopped') latest={device,name:result.recording};
       const message=result.running==='stopped'?t('stoppedOnRobot'):
+        result.running && !withProgram ? t('captureActive',{name:result.recording})+' '+t('captureSignals') :
         t(result.running?'captureActive':'captureDone',{name:result.recording});
       status(message);
       if (!result.running && dialog.open) await refresh();
-      if (!superseded()) note.textContent=message;
+      if (!superseded()) {
+        note.textContent=message;
+        if (dialog.open) note.scrollIntoView({block:'nearest'});
+      }
     });
   }
   $('sampleData').onclick=start(false);

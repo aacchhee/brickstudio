@@ -165,7 +165,11 @@ def respond(request, brick=None, *, should_stop=None):
             robot = Prepared(plan, capture)
             image, required = robot.image, robot.required
         elif capture:
-            robot = project.robot(capture=capture)
+            if options.get("only") is True:
+                from .recording import Recorder
+                robot = Recorder(capture)
+            else:
+                robot = project.robot(capture=capture)
             image, required = robot.compile_with_ports()
         else:
             robot, image, required = compiled(project)

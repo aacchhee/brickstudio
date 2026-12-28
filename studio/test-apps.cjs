@@ -128,6 +128,13 @@ async function runCase(browser, profile, lang) {
     const request = JSON.parse(raw);
     assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
     if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
+    if (request.method==='play' && request.capture?.only) {
+      assert.equal(request.compiled.mask,0);
+      assert.ok(request.compiled.recording);
+      const bytes=Buffer.from(request.compiled.image,'base64');
+      assert.ok(bytes.includes(Buffer.from('elapsed_ms,B_deg')));
+      return JSON.stringify({running:stillRunning,recording});
+    }
     if (request.method==='open' && bridge.scenario==='notPython')
       return JSON.stringify({name:'Stop.py',source:'\uFEFF\n<!DOCTYPE html><html>Web page</html>'});
     if (request.method === 'paired' && holdListing) await holdListing;
@@ -635,6 +642,20 @@ async function runCase(browser, profile, lang) {
     assert.equal(await locator('dataMessage').innerText(), ui('captureCopy', {rows:2}));
     assert.equal(requests('exportCsv').at(-1).request.name, recording);
     assert.equal(requests('exportCsv').at(-1).file, recordingData);
+    const beforeRecording=await page.evaluate(()=>JSON.stringify(files.snapshot()));
+    await page.locator('#channels select[name="B"]').selectOption('degrees');
+    stillRunning=true;
+    await click('sampleData');
+    const signals=ui('captureActive',{name:recording})+' '+ui('captureSignals');
+    await footer(signals);
+    assert.equal(await locator('dataMessage').innerText(),signals);
+    assert.ok(await locator('stopRecording').isEnabled());
+    await click('refreshData');
+    assert.ok((await locator('dataMessage').innerText()).startsWith(ui('captureDone',{name:recording})));
+    stillRunning=false;
+    await click('sampleData');
+    assert.equal(await locator('dataMessage').innerText(),ui('captureDone',{name:recording}));
+    assert.equal(await page.evaluate(()=>JSON.stringify(files.snapshot())),beforeRecording);
     await locator('closeData').click();
     await click('save');
     assert.equal(requests('export').at(-1).request.name, lessonName);

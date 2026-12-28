@@ -320,5 +320,10 @@ Enter the same password at the last hidden prompt. Never paste signing material 
 ## Recording on the brick
 
 The Windows and Android apps share the [recording controls](classroom/README.md#record-measurements)
-with the browser. After a completed measurement, choose **Save CSV** and a
+with the browser. With **Record only**, the EV3 gives a short high beep and
+lights up orange after the first valid reading. A longer low beep and green
+light mean sampling has ended. The EV3 then writes the file. Choose **Refresh**
+and wait for **Save CSV**. Interrupting with Stop or Back can leave an
+incomplete file. **Run code and record** leaves sound and light choices to
+the lesson. After a completed measurement, choose **Save CSV** and a
 local destination. Saving a CSV leaves the open lesson and its filename alone.
