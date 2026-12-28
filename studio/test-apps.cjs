@@ -349,7 +349,10 @@ async function runCase(browser, profile, lang) {
     assert.equal(drawings, 0);
     const beforeGuide = await page.evaluate(()=>JSON.stringify(editor.read()));
     await click('guides');
-    await page.waitForFunction(() => $('book')?.open && $('book').dataset.ready === 'true');
+    // A cached reader can take a full startup and fallback cycle on slow devices.
+    const waitForReader=()=>page.waitForFunction(() => $('book')?.open &&
+      $('book').dataset.ready === 'true', null, {timeout:15000});
+    await waitForReader();
     const reader = page.frameLocator('#book iframe');
     assert.equal(await reader.locator('meta[name=updated]').count(), live ? 1 : 0);
     assert.equal(await reader.locator('#lang').inputValue(), lang);
@@ -363,6 +366,20 @@ async function runCase(browser, profile, lang) {
     await startBuild.waitFor({state:'visible'});
     assert.equal(await page.locator('#book>p').evaluate(el=>getComputedStyle(el).position),'absolute');
     await startBuild.click();
+    await reader.locator('#stepNumber').waitFor({state:'visible'});
+    assert.deepEqual(await reader.locator('body').evaluate(()=>{
+      const img=new Image();
+      img.src='illustrations/pending.png';
+      const printButtons=['printStep','printPage'].map(id=>getComputedStyle(document.getElementById(id)).display);
+      let prints=0;
+      const original=window.print;
+      window.print=()=>prints++;
+      try {
+        for (const key of ['ctrlKey','metaKey']) document.dispatchEvent(
+          new KeyboardEvent('keydown',{code:'KeyP',[key]:true,cancelable:true}));
+      } finally { window.print=original; }
+      return [img.complete,...printButtons,prints];
+    }),[false,'none','none',0]);
     const stepNumber=reader.locator('#stepNumber');
     const initialStep=await stepNumber.inputValue();
     await reader.locator('#stepNext').click();
@@ -876,7 +893,7 @@ async function runCase(browser, profile, lang) {
       !['waitMonitor', 'release'].includes(entry.request.method)).every(entry => entry.request.lang === lang));
     if (live) {
       await click('guides');
-      await page.waitForFunction(() => $('book')?.dataset.ready === 'true');
+      await waitForReader();
       assert.equal(await reader.locator('meta[name=updated]').count(),1);
     }
     assert.deepEqual(refreshes,['GET',live?'HEAD':'GET']);
@@ -886,7 +903,7 @@ async function runCase(browser, profile, lang) {
         await page.reload();
         await page.waitForSelector('html[data-engine=wasm] #play:enabled',{timeout:45000});
         await click('guides');
-        await page.waitForFunction(() => $('book')?.dataset.ready === 'true', null, {timeout:15000});
+        await waitForReader();
         assert.equal(await reader.locator('head').getAttribute('data-revision'),'2');
         if (revision === 2) await page.waitForFunction(async url=>
           (await caches.match(url))?.headers.get('last-modified') === new Date(Date.UTC(2090,0,2)).toUTCString(),

@@ -2,11 +2,28 @@
 // document in the editor DOM or grant the reader access to native methods.
 'use strict';
 function installReader() {
+  // Print is a website feature. The app frame does not allow modal dialogs.
+  document.addEventListener('keydown',event=>{
+    if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.code==='KeyP') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },true);
   // The opaque reader cannot open the editor's storage. Request only the
   // pictures it actually displays. A clone may be inserted before its source
   // image has loaded, so the path travels with the node.
   const base='https://aacchhee.github.io/brickstudio/editor/';
   const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+  // A photo queued for the host has no src attribute yet. While it is pending,
+  // tell the reader to reserve space before scrolling the step into view.
+  const complete=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'complete');
+  Object.defineProperty(HTMLImageElement.prototype,'complete',{
+    configurable:true,
+    get() {
+      if (this.dataset.guidePicture && !this.hasAttribute('src')) return false;
+      return complete.get.call(this);
+    }
+  });
   const waiting=new Map();
   let edition=0;
   const lazy=new IntersectionObserver(entries=>{
@@ -113,7 +130,7 @@ window.addEventListener('message',function receive(event) {
   const head = '<meta name="referrer" content="no-referrer">'+
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob: '+base+
     '; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; base-uri '+base+'; form-action \'none\'">'+
-    '<base href="'+base+'"><style>#back{display:none!important}</style>'+
+    '<base href="'+base+'"><style>#back,#printStep,#printPage{display:none!important}</style>'+
     '<script>('+installReader.toString()+')()<\/script>';
   document.open();
   document.write(html.replace(/<head(\s[^>]*)?>/i,tag=>tag+head));
