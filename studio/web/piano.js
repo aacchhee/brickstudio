@@ -30,7 +30,8 @@ const Piano = (() => {
     const own=template.type==='ev_frequency';
     if (!own) {
       while ((block=block?.getPreviousBlock())) {
-        if (block.type==='ev_tuning') break;
+        if (block.type==='ev_tuning' ||
+            (block.type==='ev_set' && block.getFieldValue('A0')==='a4_hz')) break;
         if (block.type==='ev_change' && block.getFieldValue('A0')==='a4_hz') {
           const by=block.getInputTargetBlock('A1');
           if (by?.type!=='lit_number') return 440;
@@ -38,7 +39,7 @@ const Piano = (() => {
         }
       }
     }
-    const value=block?.getInputTargetBlock(own?'A1':'A0');
+    const value=block?.getInputTargetBlock(own || block.type==='ev_set' ? 'A1' : 'A0');
     const hz=(value?.type==='lit_number' ? Number(value.getFieldValue('VALUE')) : 440)+delta;
     return hz > 0 ? hz : 440;
   }
