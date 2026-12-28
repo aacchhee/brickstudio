@@ -513,7 +513,7 @@ async function checkLines(book) {
 // Changing the batteries takes the robot apart after the last building step. These steps have their own count.
 async function checkBatterySteps(book) {
   const ids=await book.locator('.course:has([data-service])').evaluateAll(all=>all.map(course=>course.id.slice(6)));
-  assert.ok(ids.includes('robodoz3r') && ids.includes('endeavour'),String(ids));
+  assert.ok(ids.includes('bobb3e') && ids.includes('endeavour'),String(ids));
   for (const id of ids.filter(id=>!id.includes('/'))) {
     // A version with drawings of its own is reached through the card of its robot.
     const card=models[id]?.variantOf ??
