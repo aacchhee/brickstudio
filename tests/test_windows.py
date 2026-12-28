@@ -35,6 +35,7 @@ class WindowsStartup(unittest.TestCase):
         started, finish = Event(), Event()
         bridge = Bridge()
         bridge._device = "AA:BB:CC:DD:EE:FF"
+        bridge._channel = Mock()
 
         def stalled_read(*args, **kwargs):
             started.set()
@@ -42,7 +43,7 @@ class WindowsStartup(unittest.TestCase):
             return None
 
         bridge._window = SimpleNamespace(create_file_dialog=stalled_read)
-        with patch.dict(sys.modules, {"webview": MagicMock()}), patch("studio.windows.open_bluetooth"), \
+        with patch.dict(sys.modules, {"webview": MagicMock()}), patch("studio.windows.BluetoothChannel"), \
                 patch("studio.windows.respond", return_value={"stopped": True}), ThreadPoolExecutor(2) as pool:
             opening = pool.submit(bridge.request, '{"method":"open"}')
             try:
@@ -126,23 +127,129 @@ class WindowsBridge(unittest.TestCase):
     def request(self, method, **args):
         return json.loads(self.bridge.request(json.dumps({"method": method, **args})))
 
+    def test_classic_pairing_api_uses_cached_records_and_closes_search(self):
+        from studio.windows import _paired_devices
+        dll = Mock()
+        def first(search, device):
+            self.assertTrue(search._obj.authenticated and search._obj.remembered)
+            self.assertFalse(search._obj.inquiry)
+            if sys.platform == "win32":
+                self.assertEqual(search._obj.size, 40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 32)
+                self.assertEqual(device._obj.size, 560)
+            device._obj.authenticated = True
+            device._obj.name = "Bjørn"
+            device._obj.address = 0x001653123456
+            return 321
+        dll.BluetoothFindFirstDevice.side_effect = first
+        dll.BluetoothFindNextDevice.return_value = False
+        with patch.object(ctypes, "WinDLL", create=True, return_value=dll), \
+                patch.object(ctypes, "get_last_error", create=True, return_value=259):
+            self.assertEqual(_paired_devices(), [("Bjørn", 0x001653123456)])
+        dll.BluetoothFindDeviceClose.assert_called_once_with(321)
+
+    def test_picker_preserves_renamed_bricks_and_duplicate_names(self):
+        records = [("BOBB3E", 0x001653112233), ("EV3", 0x112233445566),
+                   ("EV3", 0x001653445566), ("Mouse", 0x998877665544)]
+        with patch("studio.windows._paired_devices", return_value=records + [records[1]]), \
+                patch("studio.windows.BluetoothChannel") as dial:
+            self.assertEqual(self.request("paired")["bricks"], [
+                {"name": "BOBB3E", "address": "00:16:53:11:22:33"},
+                {"name": "EV3", "address": "00:16:53:44:55:66"},
+                {"name": "EV3", "address": "11:22:33:44:55:66"}])
+            dial.assert_not_called()
+        with patch("studio.windows._paired_devices", side_effect=OSError()):
+            self.assertEqual(self.request("paired"), {"bricks": [], "unavailable": True})
+        with patch("studio.windows.os.startfile", create=True) as launch:
+            self.assertEqual(self.request("bluetoothSettings"), {})
+            launch.assert_called_once_with("ms-settings:bluetooth")
+
     def test_failed_repair_clears_the_previous_device(self):
         connected = "00:16:53:12:34:56"
         self.bridge._device = connected
-        with patch("studio.windows.open_bluetooth", side_effect=NoEV3()) as connect:
+        previous = self.bridge._channel = Mock()
+        with patch("studio.windows.BluetoothChannel", side_effect=NoEV3()) as connect:
             self.assertEqual(self.request("connect", address="00-16-53-65-43-21"), {"error": "portOpenFailed"})
             self.assertEqual(self.request("stop"), {"error": "chooseFirst"})
             connect.assert_called_once_with("00:16:53:65:43:21")
+            previous.close.assert_called_once_with()
 
     def test_dropped_and_short_replies_clear_the_device_without_confirming_stop(self):
         for error in (ConnectionResetError(), NoEV3(), struct.error("short reply"),
                       RuntimeError("invalid EV3 reply. Check the brick")):
             with self.subTest(error=error):
                 self.bridge._device = "00:16:53:12:34:56"
-                with patch("studio.windows.open_bluetooth", side_effect=error) as connect:
+                channel = self.bridge._channel = Mock()
+                with patch("studio.windows.respond", side_effect=error) as connect:
                     self.assertEqual(self.request("stop"), {"error": "interrupted"})
                     self.assertEqual(self.request("stop"), {"error": "chooseFirst"})
                     connect.assert_called_once()
+                    channel.close.assert_called_once_with()
+
+    def test_single_stream_from_battery_through_first_run_and_disconnect(self):
+        from tests.test_studio_transport import MemoryChannel, IDLE, RUNNING, ACTIVE, STOPPED, PATH
+        from studio.api import respond
+        ports = bytes([126, 0]) * 8
+        link = MemoryChannel(bytes(8) + bytes([87]), ports, ports, IDLE, IDLE, RUNNING, ACTIVE,
+                             RUNNING + bytes([1, 0, 0, 73, 2, 0, 1]), STOPPED, STOPPED)
+        packet = bytearray()
+
+        def send(frame):
+            self.assertFalse(packet)
+            packet.extend(link.exchange(frame))
+
+        def receive(n):
+            chunk = bytes(packet[:min(n, 3)])
+            del packet[:len(chunk)]
+            return chunk
+
+        sock = Mock()
+        sock.sendall.side_effect = send
+        sock.recv.side_effect = receive
+        with patch("studio.windows.socket") as sockets, \
+                patch.object(sockets, "socket", return_value=sock) as dial:
+            self.assertEqual(self.request("connect", address="001653112233")["battery"], 87)
+            self.assertEqual(len(self.request("ports")["ports"]), 8)
+            compiled = respond(dict(method="compile", source="robot.note('C4', 0.5)\nrobot.note('E4', 0.5)", prepare=True))
+            result = self.request("play", compiled=compiled["compiled"], runId=1)
+            self.assertEqual(result.get("mask"), 0, result)
+            self.assertEqual(sum(f[4] == 0 and PATH.encode() in f for f in link.commands), 1)
+            self.assertEqual(self.request("stop"), {"stopped": False})
+            dial.assert_called_once()
+            sock.connect.assert_called_once_with(("00:16:53:11:22:33", 1))
+            sock.close.assert_not_called()
+            self.assertEqual(self.request("disconnect"), {"disconnected": True})
+            sock.close.assert_called_once()
+            self.assertEqual(self.request("play", compiled=compiled["compiled"]), {"error": "chooseFirst"})
+
+    def test_stale_probe_can_reconnect_but_run_never_retries(self):
+        from tests.test_studio_transport import MemoryChannel, CHIME
+        def channel():
+            link = MemoryChannel(bytes(8) + bytes([87]), bytes([126, 0]) * 8)
+            link.close = Mock()
+            return link
+        first, second = channel(), channel()
+        mac = "001653112233"
+        with patch("studio.windows.BluetoothChannel", side_effect=[first, second]) as dial:
+            self.assertFalse(self.request("connect", address=mac)["sameTarget"])
+            first.exchange = Mock(side_effect=TimeoutError())
+            self.assertTrue(self.request("connect", address=mac)["sameTarget"])
+            first.close.assert_called_once()
+            second.exchange = Mock(side_effect=ConnectionResetError())
+            self.assertEqual(self.request("play", program=CHIME), {"error": "interrupted"})
+            second.exchange.assert_called_once()
+            second.close.assert_called_once()
+            self.assertEqual(dial.call_count, 2)
+            self.assertEqual(self.request("ports"), {"error": "chooseFirst"})
+
+    def test_bad_battery_and_port_replies_close_the_socket(self):
+        from tests.test_studio_transport import MemoryChannel
+        for replies, message in [([b""], "noBatteryReply"), ([bytes(9), b""], "portScanFailed")]:
+            channel = MemoryChannel(*replies)
+            channel.close = Mock()
+            with patch("studio.windows.BluetoothChannel", return_value=channel):
+                self.assertEqual(self.request("connect", address="001653112233"), {"error": message})
+                channel.close.assert_called_once()
+                self.assertIsNone(self.bridge._device)
 
     def test_file_picker_uses_utf8_and_rejects_invalid_content_and_wrong_extensions(self):
         dialog = SimpleNamespace(OPEN=1, SAVE=2)

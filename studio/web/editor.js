@@ -680,12 +680,71 @@ async function start() {
     showPorts(null);
     await send('ports');
   });
+  const pair=$('pair'), manual=$('manualPair'), list=$('pairedBricks');
+  const confirmPair=pair.querySelector('[value=ok]');
+  let listing=0;
+  function pairMode() {
+    list.disabled=manual.open;
+    confirmPair.disabled=!manual.open && !list.value;
+  }
+  manual.ontoggle=pairMode;
+  list.onchange=pairMode;
+  for (const value of ['cancel','disconnect']) {
+    pair.querySelector('[value='+value+']').onclick = ()=>pair.close(value);
+  }
+  $('bluetoothSettings').onclick=async()=>{
+    try { await send('bluetoothSettings'); }
+    catch { $('pairNotice').textContent=t('pairUnavailable'); }
+  };
+  async function loadBricks() {
+    const attempt=++listing;
+    let last;
+    try { last=localStorage.getItem('lastEV3'); } catch {}
+    const result=window.studioCore ? await send('paired').catch(()=>({})) : {};
+    if (attempt!==listing) return;
+    const bricks=result.bricks || [];
+    $('pairTools').hidden=!result.bricks;
+    $('pairNotice').textContent=result.unavailable ? t('pairUnavailable') :
+      result.bricks && !bricks.length ? t('pairEmpty') : '';
+    list.replaceChildren(...bricks.map(b=>new Option(b.name+' · '+b.address,b.address)));
+    list.hidden=!bricks.length;
+    if (bricks.some(b=>b.address===last)) list.value=last;
+    else if (bricks.length>1) {
+      list.prepend(new Option(t('pair'),''));
+      list.value='';
+    }
+    manual.open=!bricks.length;
+    if (manual.open && last && !$('address').value) $('address').value=last;
+    pairMode();
+  }
+  $('refreshBricks').onclick=loadBricks;
   $('connect').onclick = action(async () => {
+    let target='';
     if (!window.mobile && !window.browserStudio) {
-      $('pair').returnValue = 'cancel';
-      const answer = new Promise(resolve => $('pair').onclose = () => resolve($('pair').returnValue));
-      $('pair').showModal();
-      if (await answer !== 'ok') return;
+      const disconnect=pair.querySelector('[value=disconnect]');
+      disconnect.hidden = !connected?.canDisconnect;
+      disconnect.textContent = t('disconnect');
+      list.ariaLabel=t('pair');
+      $('refreshBricks').textContent=t('scan');
+      $('bluetoothSettings').textContent=t('pairSettings');
+      manual.querySelector('summary').textContent=t('pairManual');
+      await loadBricks();
+      if (actionStart!==stopCount) return;
+      pair.returnValue = 'cancel';
+      const answer = new Promise(resolve => pair.onclose = () => resolve(pair.returnValue));
+      pair.showModal();
+      (manual.open ? $('address') : list).focus();
+      const choice=await answer;
+      ++listing;
+      if (choice==='disconnect' && connected?.canDisconnect) {
+        await send('disconnect');
+        connected=null;
+        renderConnection();
+        status(t('disconnected'));
+        return;
+      }
+      if (choice!=='ok') return;
+      target=manual.open ? $('address').value : list.value;
     }
     // Stop must never queue against a different brick while changing targets.
     const previous=connected;
@@ -696,7 +755,7 @@ async function start() {
       status(t(previous ? 'switchBrick' : 'openingPort'));
     }
     try {
-      const result = await send('connect',{address:$('address').value});
+      const result = await send('connect',{address:target});
       if (result.disconnected) {
         connected = null;
         renderConnection();
@@ -704,6 +763,10 @@ async function start() {
         return;
       }
       connected = result;
+      if (target) {
+        const mac=target.replace(/[:-]/g,'').trim().toUpperCase().match(/../g)?.join(':');
+        if (mac) try { localStorage.setItem('lastEV3',mac); } catch {}
+      }
     } catch (error) {
       if (error.key==='cancelled' && !window.browserStudio) {
         connected=previous;

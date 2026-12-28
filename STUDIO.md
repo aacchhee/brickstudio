@@ -145,6 +145,8 @@ A note is a letter with its octave, such as `C4` or `G♯5`. Use `#` or `♯` fo
 
 **Move all notes so that A4 = 440 Hz** shifts the whole scale. Every note after it follows, and the block shows how many semitones that is. At 494 Hz a tune sounds two semitones higher, at 880 Hz one octave higher. Tones in Hz stay as they are. In Python this is `a4_hz = 494`.
 
+The piano previews the selected note length using the preceding tempo, or 120 BPM by default. Use Simulate for values calculated at run time.
+
 These Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `a4_hz` and the duration in seconds (for example, `60 / tempo_bpm`). The former blocks **set pitch**, **pitch** and **frequency** are no longer in the drawer. Programs that use them still open and sound the same. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
 
 In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
@@ -180,7 +182,9 @@ After **Connect EV3** (the brick symbol, which then shows the battery level), th
 `../prjs/PyRBF/Lesson.rbf` and can overwrite it. **Run from PC** only plays
 sounds and waits. Clear the path before running motors, and press **Back** on the EV3 to stop.
 
-On Android, **Connect EV3** keeps the verified Bluetooth connection open for reading ports, Run and Stop. Tap the battery and choose **Disconnect** before using another device. Disconnecting does not stop a running program. After a lost connection, press **Back** on the brick, then connect again. Connecting never repeats a Run.
+On Windows, choose your paired EV3 by name and check the ID if several have the same name. The last successful choice is selected when available. For a missing brick, open **Windows Bluetooth settings**, pair the EV3, then select **Refresh** in Studio. **Advanced** lets you enter the ID from **Settings → Brick Info** on the EV3. Press Enter or select **Connect**.
+
+On Windows and Android, **Connect EV3** keeps the verified Bluetooth connection open for reading ports, Run and Stop. Tap the battery and choose **Disconnect** before using another device. Disconnecting does not stop a running program. After a lost connection, press **Back** on the brick, then connect again. Connecting never repeats a Run.
 
 Use **Map ports** to check your wiring. A scan reads the sockets without driving motors or changing the lesson. Check left and right yourself. **Run on robot** checks the required devices again, including for cached programs. A mismatch stops transfer.
 Use **Stop robot** (the square marked **EV3** on small screens) for a Studio program. **End simulation** (×) stops only the local replay. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the

@@ -230,9 +230,18 @@
   <dialog id="pair">
     <form method="dialog">
       <h2>Choose a paired EV3</h2>
-      <p>Enter the ID from Settings → Brick Info.</p>
-      <input id="address" placeholder="00:16:53:00:00:00" aria-label="Brick ID">
-      <div class="actions"><button value="cancel">Cancel</button><button value="ok">Connect</button></div>
+      <select id="pairedBricks" hidden></select>
+      <div id="pairNotice" role="status"></div>
+      <div id="pairTools">
+        <button id="refreshBricks" type="button"></button>
+        <button id="bluetoothSettings" type="button"></button>
+      </div>
+      <details id="manualPair">
+        <summary></summary>
+        <p>Enter the ID from Settings → Brick Info.</p>
+        <input id="address" placeholder="00:16:53:00:00:00" aria-label="Brick ID">
+      </details>
+      <div class="actions"><button type="button" value="cancel">Cancel</button><button type="button" value="disconnect" hidden>Disconnect</button><button type="submit" value="ok">Connect</button></div>
     </form>
   </dialog>
 </body>

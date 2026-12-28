@@ -2,7 +2,7 @@
 import json
 import struct
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lesson import lesson
 from studio.api import CHIME, request_json
@@ -119,13 +119,14 @@ class StudioLink(unittest.TestCase):
     def test_windows_interrupt_bypasses_device_lock_and_only_targets_one_play(self):
         bridge = Bridge()
         bridge._device = "AA:BB:CC:DD:EE:FF"
-        with patch("studio.windows.open_bluetooth"), patch("studio.windows.respond", return_value={}) as respond:
+        bridge._channel = Mock()
+        with patch("studio.windows.respond", return_value={}) as respond:
             with bridge._lock:
                 self.assertEqual(bridge.request('{"method":"interrupt","runId":1}'), "{}")
             for run_id in (1, 2):
                 bridge.request(json.dumps(dict(method="play", program=CHIME, runId=run_id)))
                 self.assertEqual(respond.call_args.kwargs["should_stop"](), run_id == 1)
-        with patch("studio.windows.open_bluetooth", side_effect=ConnectionError):
+        with patch("studio.windows.respond", side_effect=ConnectionError):
             result = json.loads(bridge.request('{"method":"stop"}'))
             self.assertEqual(result, {"error": "interrupted"})
             self.assertIsNone(bridge._device)
@@ -205,16 +206,18 @@ class StudioLink(unittest.TestCase):
     def test_windows_explicit_commands_need_no_overwrite_dialog(self):
         bridge = Bridge()
         bridge._device = "AA:BB:CC:DD:EE:FF"
-        with patch("ev3libs.transport.ev.FileSystem") as connect, patch("studio.windows.respond", return_value={}) as respond:
+        bridge._channel = Mock()
+        with patch("studio.windows.BluetoothChannel") as connect, patch("studio.windows.respond", return_value={}) as respond:
             for method in ("upload", "play", "direct", "play"):
                 request = {"method": method, "program": CHIME}
                 self.assertEqual(json.loads(bridge.request(json.dumps(request))), {})
-                respond.assert_called_with(request, connect.return_value.__enter__.return_value)
-            self.assertEqual(connect.call_count, 4)
+                self.assertEqual(respond.call_args.args[0], request)
+                self.assertIs(respond.call_args.args[1]._physical_ev3.channel, bridge._channel)
+            connect.assert_not_called()
 
     def test_windows_no_connection_when_editing_or_cancelling(self):
         bridge = Bridge()
-        with patch("ev3libs.transport.ev.FileSystem") as connect:
+        with patch("studio.windows.BluetoothChannel") as connect:
             result = json.loads(bridge.request(json.dumps(dict(method="compile", program=CHIME))))
             self.assertEqual(result["size"], 84)
             self.assertIn("error", bridge.request('{"method":"play"}'))

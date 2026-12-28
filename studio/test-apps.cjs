@@ -183,8 +183,16 @@ async function runCase(browser, profile, lang) {
       await locator('pair').waitFor();
       if (cancel) await page.locator('#pair [value=cancel]').click();
       else {
-        await locator('address').fill(address);
-        await page.locator('#pair [value=ok]').click();
+        if (fromRun || bridge.scenario==='noBluetooth') {
+          if (!await locator('address').isVisible()) await page.locator('#manualPair summary').click();
+          await locator('address').fill(address);
+          if (fromRun) await locator('address').press('Enter');
+          else await page.locator('#pair [value=ok]').click();
+        } else {
+          const mac=address.match(/../g).join(':');
+          await locator('pairedBricks').selectOption(mac);
+          await page.locator('#pair [value=ok]').click();
+        }
       }
     }
     await settled();
@@ -432,7 +440,7 @@ async function runCase(browser, profile, lang) {
     }
     bridge.scenario = 'wrongBrick';
     await connect();
-    await footer(ui(android ? 'noBatteryReply' : 'portOpenFailed'));
+    await footer(ui('noBatteryReply'));
     await disconnected();
     assert.equal(requests('play').length, 0);
 
@@ -442,6 +450,19 @@ async function runCase(browser, profile, lang) {
     assert.equal(requests('play').length, 0, 'Connecting from Run only connects');
     assert.match(await locator('connect').getAttribute('aria-label'), /93/);
     assert.ok(await locator('stopRobot').isEnabled());
+    if (!android) {
+      await connect({cancel:true});
+      assert.ok(await locator('stopRobot').isEnabled());
+      await locator('connect').click();
+      assert.equal(await locator('pairedBricks').inputValue(),'AA:BB:CC:DD:EE:FF');
+      assert.equal(await page.locator('#pairedBricks option').count(),2);
+      await page.locator('#pair [value=disconnect]').click();
+      await settled();
+      await footer(ui('disconnected'));
+      await disconnected();
+      await connect();
+      await footer(ui('battery'));
+    }
     await click('guides');
     assert.ok(await locator('guideStop').isVisible());
     await locator('guideEditor').click();

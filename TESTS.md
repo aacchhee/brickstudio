@@ -11,7 +11,7 @@
   and translations. The LDraw check verifies CAD part references in robot folders on main and development.
 - [Brick Studio](tests) checks lessons, file exchange, indentation, text
   preservation, bytecode from blocks, diagnostics, Python, previews, practice
-  and transport. Browser tests cover the editor, guide reader, custom blocks, the piano,
+  and transport. Browser tests cover the editor, guide reader, custom blocks, piano preview timing,
   the panel for direction and speed,
   step reviews, AI feedback and the full offline website. Android runs channel tests and
   exercises embedded Python, WebView, file intents, pairing failures and Stop
@@ -27,6 +27,9 @@
   the extracted app as a fresh standard user in a path with spaces and Norwegian
   letters. A second launch checks that the saved Python lesson reopens. The packaged WebView2 check exercises local files,
   simulation, guides, port mismatch and Stop. Missing WebView2 is simulated.
+  Windows tests cover the paired brick list, identical names, keyboard entry,
+  a fragmented first Run over one connection, a stale probe and recovery
+  without automatically repeating a Run.
 - After staging, install Playwright Chromium as in [README](README.md) and run
   `node studio/test-apps.cjs`. This tests the native editor in four languages at
   phone and tablet sizes and emulated Windows display scales of 100%, 150% and

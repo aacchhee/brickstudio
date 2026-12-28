@@ -59,7 +59,15 @@ footer { padding:9px 18px; font-weight:500; font-size:13px; color:#48597a; borde
 footer.error { color:#9d2231; background:#fff0f2 }
 dialog { border:none; padding:26px; border-radius:16px; max-width:94vw }
 dialog::backdrop { background:#15223880 }
-#address { width:100% }
+#pair { width:440px; max-width:calc(96vw / var(--size)); color:var(--ink) }
+#pair h2 { margin-top:0 }
+#pair button,#manualPair summary { min-height:42px; white-space:normal }
+#pairTools { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 }
+#pairTools[hidden],#pair [hidden] { display:none }
+#manualPair summary { align-content:center; color:var(--accent) }
+#pair [value=ok] { background:var(--accent); color:white }
+#address,#pairedBricks { width:100%; min-height:44px }
+#pairNotice { line-height:1.45; color:#48597a }
 #canvas .blocklyMainBackground { stroke:none }
 #canvas .blocklyToolbox { background:#fff; border-right:1px solid var(--line); padding:7px 0 }
 #canvas .blocklyToolboxCategory { height:39px; line-height:39px; padding-right:14px; margin:3px 5px; border-radius:6px; cursor:pointer }

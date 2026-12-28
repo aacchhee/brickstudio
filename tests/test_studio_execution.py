@@ -7,7 +7,6 @@ from unittest.mock import patch
 from ev3libs.testing import ACTIVE, IDLE, RUNNING, PATH
 from outcomes import Result
 from studio.api import request_json, respond
-from studio.mobile import AndroidBrick
 from studio.windows import Bridge
 from tests.test_studio_native import ENDED, status
 from tests.test_studio_transport import MemoryChannel
@@ -29,7 +28,7 @@ class Handoff(unittest.TestCase):
         channel = MemoryChannel()
         bridge = Bridge()
         bridge._device = "00:11:22:33:44:55"
-        with patch("studio.windows.open_bluetooth") as device:
+        with patch("studio.windows.BluetoothChannel") as device:
             for call in (bridge.request, lambda raw: request_json(raw, channel)):
                 self.assertEqual(json.loads(call(json.dumps(request))), {"execution": 1})
                 for change in ({"version": True}, {"version": 2}, {"digest": ""}, {"mask": 1},
@@ -86,8 +85,9 @@ class Handoff(unittest.TestCase):
                                   [status(RUNNING), ACTIVE, b"", IDLE + bytes(5)])
         with patch("studio.api.compiled", side_effect=AssertionError("recompiled")), \
                 patch("runner.ENDLESS_SECONDS", 0 if result == "normal" and not touch else 10), \
-                patch("studio.windows.open_bluetooth") as device:
-            device.return_value.__enter__.return_value = AndroidBrick(channel)
+                patch("studio.windows.BluetoothChannel", side_effect=AssertionError("reconnected")):
+            channel.close = lambda: None
+            bridge._channel = channel
             answer = json.loads(request_json(request, channel) if platform == "android" else bridge.request(request))
         self.assertEqual(channel.file, image, answer)
         self.assertEqual(sum(f[4] == 0 and PATH.encode() in f for f in channel.commands), 1)

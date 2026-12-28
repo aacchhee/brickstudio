@@ -1,7 +1,6 @@
 """Offline host boundaries for the native editor browser matrix."""
 
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import contextmanager
 import json
 from pathlib import Path
 import struct
@@ -17,7 +16,6 @@ sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 from ev3libs.testing import ACTIVE, IDLE, RUNNING, STOPPED
 from studio.api import request_json
 from studio.windows import Bridge
-from studio.mobile import AndroidBrick
 from test_studio_transport import MemoryChannel
 
 CSV_NAME = "R261228100000.csv"
@@ -139,11 +137,19 @@ class Host:
         return Channel(IDLE, IDLE, RUNNING, ACTIVE,
                        RUNNING + b"\x01\0\0\x49\x03\0\x01", STOPPED)
 
-    @contextmanager
+    def paired(self):
+        if self.call.scenario == "noBluetooth":
+            return []
+        return [("EV3", 0xAABBCCDDEEFF), ("EV3", 0x11223344EEFF), ("Mouse", 0x1234567890AB)]
+
     def bluetooth(self, _):
         if self.call.scenario == "noBluetooth":
             raise ConnectionError("Bluetooth adapter unavailable")
-        yield AndroidBrick(self.channel())
+        def exchange(frame):
+            if self.call.channel is None:
+                self.call.channel = self.channel()
+            return self.call.channel.exchange(frame)
+        return SimpleNamespace(exchange=exchange, timeoutMillis=lambda: 5000, close=lambda: None)
 
     def android(self, request):
         method = request["method"]
@@ -182,7 +188,7 @@ class Host:
         if method == "release":
             self.release.set()
             return {"result": {}}
-        self.call.method, self.call.scenario = method, scenario
+        self.call.method, self.call.scenario, self.call.channel = method, scenario, None
         if method in ("play", "direct"):
             self.release.clear()
         if platform == "android":
@@ -217,7 +223,8 @@ def main():
                 print(json.dumps({"id": message["id"], **result}), flush=True)
 
         webview = SimpleNamespace(FileDialog=SimpleNamespace(OPEN="open", SAVE="save"))
-        with patch("studio.windows.open_bluetooth", host.bluetooth), \
+        with patch("studio.windows.BluetoothChannel", host.bluetooth), \
+             patch("studio.windows._paired_devices", host.paired), \
              patch("webbrowser.open", host.launch_guide), patch.dict(sys.modules, webview=webview):
             for line in sys.stdin:
                 pool.submit(reply, json.loads(line))

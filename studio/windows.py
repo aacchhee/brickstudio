@@ -9,10 +9,11 @@ import socket
 import struct
 import sys
 from threading import Lock
+from time import monotonic
 from urllib.parse import urlsplit
 
 from ev3_dc.exceptions import DirCmdError, NoEV3, SysCmdError
-from ev3libs.transport import open_bluetooth
+from ev3libs.transport import PacketBrick
 
 from .api import RunFault, respond
 from .language import MAX_SOURCE_CHARS
@@ -73,9 +74,110 @@ def address(value):
     return ":".join(value[i:i + 2] for i in range(0, 12, 2))
 
 
+def _paired_devices():
+    """Read Windows' paired Classic Bluetooth list without discovery or connection."""
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    class Search(c.Structure):
+        _fields_ = [("size", w.DWORD), ("authenticated", w.BOOL), ("remembered", w.BOOL),
+                    ("unknown", w.BOOL), ("connected", w.BOOL), ("inquiry", w.BOOL),
+                    ("timeout", w.BYTE), ("radio", w.HANDLE)]
+
+    class Device(c.Structure):
+        _fields_ = [("size", w.DWORD), ("address", c.c_ulonglong), ("device_class", w.DWORD),
+                    ("connected", w.BOOL), ("remembered", w.BOOL), ("authenticated", w.BOOL),
+                    ("last_seen", w.WORD * 8), ("last_used", w.WORD * 8), ("name", w.WCHAR * 248)]
+
+    api = c.WinDLL("bthprops.cpl", use_last_error=True)
+    first, following, close = api.BluetoothFindFirstDevice, api.BluetoothFindNextDevice, api.BluetoothFindDeviceClose
+    first.argtypes, first.restype = [c.POINTER(Search), c.POINTER(Device)], w.HANDLE
+    following.argtypes, following.restype = [w.HANDLE, c.POINTER(Device)], w.BOOL
+    close.argtypes, close.restype = [w.HANDLE], w.BOOL
+    search = Search(c.sizeof(Search), True, True)
+    device = Device(c.sizeof(Device))
+    handle = first(c.byref(search), c.byref(device))
+    if not handle:
+        if c.get_last_error() == 259:  # ERROR_NO_MORE_ITEMS
+            return []
+        raise c.WinError(c.get_last_error())
+    found = []
+    try:
+        while True:
+            if device.authenticated or device.remembered:
+                found.append((device.name, device.address))
+            if not following(handle, c.byref(device)):
+                if c.get_last_error() != 259:
+                    raise c.WinError(c.get_last_error())
+                return found
+    finally:
+        close(handle)
+
+
+def paired_bricks():
+    candidates = {}
+    for name, number in _paired_devices():
+        # Renamed LEGO bricks retain the manufacturer prefix. Keep a manual
+        # fallback for other addresses without exposing unrelated device names.
+        mac = address(f"{number:012X}")
+        if mac.startswith("00:16:53:") or "ev3" in name.casefold():
+            candidates[mac] = name.strip() or "EV3"
+    return [{"name": name, "address": mac} for mac, name in
+            sorted(candidates.items(), key=lambda pair: (pair[1].casefold(), pair[0]))]
+
+
+class BluetoothChannel:
+    """A single RFCOMM stream shared by serialized EV3 requests."""
+
+    def __init__(self, mac):
+        self.socket = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
+        try:
+            self.socket.settimeout(self.timeoutMillis() / 1000)
+            self.socket.connect((mac, 1))
+        except Exception:
+            self.close()
+            raise
+
+    def close(self):
+        try:
+            self.socket.close()
+        except OSError:
+            pass
+
+    def timeoutMillis(self):
+        return 8000
+
+    def exchange(self, frame):
+        # RFCOMM is a stream. A short read can be only the start of a reply.
+        timeout = self.timeoutMillis() / 1000
+        deadline = monotonic() + timeout
+        self.socket.settimeout(timeout)
+        self.socket.sendall(frame)
+        data = bytearray()
+
+        def read_to(size):
+            while len(data) < size:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    raise TimeoutError()
+                self.socket.settimeout(remaining)
+                chunk = self.socket.recv(size - len(data))
+                if not chunk:
+                    raise ConnectionError()
+                data.extend(chunk)
+
+        read_to(2)
+        length = int.from_bytes(data, "little") + 2
+        if not 5 <= length <= 1024:
+            raise ConnectionError()
+        read_to(length)
+        return bytes(data)
+
+
 class Bridge:
     def __init__(self):
         self._device = None
+        self._channel = None
         self._lock = Lock()
         self._interrupt = None
 
@@ -153,28 +255,33 @@ class Bridge:
                 if pending is not None:
                     pending.unlink(missing_ok=True)
             return {"name": path.name}
-        if method not in ("connect", "play", "stop", "upload", "direct", "ports", "runs", "csv"):
-            return respond(req)
+        if method == "paired":
+            try:
+                return {"bricks": paired_bricks()}
+            except OSError:
+                return {"bricks": [], "unavailable": True}
+        if method == "bluetoothSettings":
+            os.startfile("ms-settings:bluetooth")
+            return {}
+        if method == "disconnect":
+            self._disconnect()
+            return {"disconnected": True}
         if method == "connect":
-            previous = self._device
-            self._device = None
-            mac = address(req["address"])
-            req = {"method": "battery", "scan": True}
-        else:
-            mac = self._device
-            if not mac:
-                raise ValueError("chooseFirst")
+            return self._connect(req["address"])
+        if method not in ("play", "stop", "upload", "direct", "ports", "runs", "csv"):
+            return respond(req)
+        if self._channel is None:
+            raise ValueError("chooseFirst")
+        # Like Android, keep the socket but isolate each request's driver
+        # state. A refused command can leave a driver lock held.
+        brick = PacketBrick(self._channel)
         try:
-            with open_bluetooth(mac) as brick:
-                run_id = req.get("runId")
-                if method in ("play", "direct") and run_id:
-                    result = respond(req, brick, should_stop=lambda: self._interrupt == run_id)
-                else:
-                    result = respond(req, brick)
+            run_id = req.get("runId")
+            if method in ("play", "direct") and run_id:
+                return respond(req, brick, should_stop=lambda: self._interrupt == run_id)
+            return respond(req, brick)
         except (DirCmdError, SysCmdError):
-            if method != "connect":
-                return {"error": "robotRefused"}
-            return {"error": "portOpenFailed"}
+            return {"error": "robotRefused"}
         except (NoEV3, OSError, struct.error, RuntimeError) as error:
             message = str(error)
             if message == "captureRetry" or "read-back mismatch" in message or "refused a " in message:
@@ -183,13 +290,43 @@ class Bridge:
                 cause = error.__cause__
                 if not isinstance(cause, (NoEV3, OSError, struct.error)) and not message.startswith("invalid EV3 reply"):
                     raise
-            self._device = None
-            return {"error": "portOpenFailed" if method == "connect" else "interrupted"}
-        if method == "connect":
-            self._device = mac
-            result["device"] = "EV3 " + mac[-5:]
-            result["sameTarget"] = previous == mac
-        return result
+            self._disconnect()
+            return {"error": "interrupted"}
+
+    def _disconnect(self):
+        channel, self._channel = self._channel, None
+        self._device = None
+        if channel is not None:
+            channel.close()
+
+    def _connect(self, value):
+        try:
+            mac = address(value)
+        except (AttributeError, ValueError):
+            self._disconnect()
+            return {"error": "idHint"}
+        same = mac == self._device
+        if not same:
+            self._disconnect()
+        # Only a read-only reconnect may retry once on a stale link.
+        attempts = 2 if self._channel is not None else 1
+        for attempt in range(attempts):
+            failure = "portOpenFailed"
+            try:
+                if self._channel is None:
+                    self._channel = BluetoothChannel(mac)
+                failure = "noBatteryReply"
+                brick = PacketBrick(self._channel)
+                result = respond({"method": "battery"}, brick)
+                failure = "portScanFailed"
+                result.update(respond({"method": "ports"}, brick))
+            except Exception:
+                self._disconnect()
+                if attempt + 1 == attempts:
+                    return {"error": failure}
+            else:
+                self._device = mac
+                return dict(result, device="EV3 " + mac[-5:], sameTarget=same, canDisconnect=True)
 
 
 def main(*, verify=False, report=None, check_profile=None, reopen=False):
@@ -221,7 +358,6 @@ def main(*, verify=False, report=None, check_profile=None, reopen=False):
 
 def _start_editor(verify, report, check_profile, reopen):
     import webview
-    socket.setdefaulttimeout(8)
     editor = Path(__file__).resolve().parent / "dist" / "native-editor" / "index.html"
     if not editor.exists():
         raise FileNotFoundError("Missing local editor index.html")
@@ -229,7 +365,10 @@ def _start_editor(verify, report, check_profile, reopen):
     api._window = webview.create_window(
         "Brick Studio", editor.as_uri(), js_api=api, width=1250, height=800, min_size=(700, 480))
     if not verify:
-        webview.start(gui="edgechromium", private_mode=False)
+        try:
+            webview.start(gui="edgechromium", private_mode=False)
+        finally:
+            api._disconnect()
         return
 
     passed = False
@@ -290,7 +429,11 @@ def _offline_check(webview, view, report, reopen=False):
     def pair(address):
         click("connect")
         until("$('pair').open", "Pairing dialog did not open")
-        evaluate(f"$('address').value = {json.dumps(address)}; $('pair').close('ok')")
+        if address:
+            evaluate(f"$('manualPair').open = true; $('address').value = {json.dumps(address)}; $('pair').close('ok')")
+        else:
+            require(evaluate("$('pairedBricks').value === '00:16:53:44:55:66'"), "Missing paired brick")
+            evaluate("$('pair').querySelector('[value=ok]').click()")
 
     require(view.events.loaded.wait(30), "WebView2 did not load")
     require(webview.renderer == "edgechromium", "The editor did not use WebView2")
@@ -367,13 +510,13 @@ def _offline_check(webview, view, report, reopen=False):
                                          ev.RUNNING + bytes(3) + bytes([MAGIC, 1, 0, 0]),
                                          b"", ev.STOPPED + bytes(5), ConnectionResetError()]
     connection = Mock()
-    connection.__enter__ = Mock(return_value=brick)
-    connection.__exit__ = Mock(return_value=False)
-    with patch(__name__ + ".open_bluetooth", side_effect=[NoEV3()] + [connection] * 5):
+    with patch(__name__ + "._paired_devices", return_value=[("EV3", 0x001653445566)]), \
+            patch(__name__ + ".BluetoothChannel", side_effect=[NoEV3(), connection]) as dial, \
+            patch(__name__ + ".PacketBrick", return_value=brick):
         pair("001653112233")
         status("portOpenFailed")
         require(evaluate("$('stopRobot').disabled"), "Rejected pairing enabled Stop")
-        pair("001653445566")
+        pair(None)
         status("battery")
         require(evaluate("$('connect').title.includes('87%')"), "Battery level did not reach the editor")
         click("play")
@@ -387,6 +530,8 @@ def _offline_check(webview, view, report, reopen=False):
         status("robotStopped")
         click("stopRobot")
         status("interrupted")
+        require(dial.call_count == 2, "Reopened Bluetooth during Run or Stop")
+        connection.close.assert_called_once_with()
         require(evaluate("$('stopRobot').disabled && !$('connect').classList.contains('connected')"),
                 "A dropped connection left robot controls enabled")
     report("Simulated Bluetooth checked pairing, wiring, guarded Stop and a dropped connection.")
