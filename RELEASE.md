@@ -14,7 +14,7 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 
 - Edit the student's own Python lines and keep comments when switching views. **Save code** adds the frame needed to run the file in VS Code.
 - Use **Map ports** to compare a model with the connected brick. **Run on robot** checks required devices again before transfer, even for previously compiled code. Check wheel sides yourself.
-- Stop a Studio lesson from the toolbar. If the connection drops or Stop is unconfirmed, **press Back on the EV3**. A lost connection can leave a program running.
+- Use **Stop robot** (■ EV3) to stop a Studio lesson. **End simulation** (×) stops only the local replay. If the connection drops or Stop is unconfirmed, **press Back on the EV3**. A lost connection can leave a program running.
 - Export completed measurements as CSV without changing the open lesson.
 
 Both native apps still need real EV3 testing. Start with the wheels off the ground and keep the EV3 Back button within reach.

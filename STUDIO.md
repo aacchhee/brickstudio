@@ -161,7 +161,7 @@ The Python method for a timed drive uses the opposite sign and twice the magnitu
 | --- | --- |
 | **Simulate** | Runs all categories with virtual time. A step the virtual brick cannot do is outlined and explained. Estimates motor angle at 10 degrees per second per speed point. Power and speed share this model. No inertia, traction, resistance or real timing guarantee. The default 10 s preview can be extended to 60 s. |
 | **Check** | Builds the EV3 file. Every block in the palette compiles. Simple lessons use the existing EV3 compiler. Lessons with several stacks, events, decimals, text, lists, drawing or motors that keep running use [native.py](studio/native.py). |
-| **Run on robot** | Checks any program that **Check** accepts, motors included. Uploads if missing or different, verifies the copy, starts it once and reports the step if the brick stops it. A lesson from Studio that is still running is replaced. Any other running program is left alone. A lesson with events or **forever** keeps running after Studio stops watching. |
+| **Run on robot** | Checks any program that **Check** accepts, motors included. Uploads if missing or different, verifies the copy and starts it once. The apps show the reported error and the affected port when available. A lesson from Studio that is still running is replaced. Any other running program is left alone. A lesson with events or **forever** keeps running after Studio stops watching. |
 | **Send to robot** | Checks or replaces the same file without starting it. |
 | **Run from PC** | Sends finite tones directly over Bluetooth. On Android this is **Run from tablet**. No file transfer. |
 
@@ -169,7 +169,7 @@ After **Connect EV3** (the brick symbol, which then shows the battery level), th
 `../prjs/PyRBF/Lesson.rbf` and can overwrite it. **Run from PC** only plays
 sounds and waits. Clear the path before running motors, and press **Back** on the EV3 to stop.
 Use **Map ports** to check your wiring. A scan reads the sockets without driving motors or changing the lesson. Check left and right yourself. **Run on robot** checks the required devices again, including for cached programs. A mismatch stops transfer.
-Use **Stop** for a Studio program. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the
+Use **Stop robot** (the square marked **EV3** on small screens) for a Studio program. **End simulation** (×) stops only the local replay. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the
 [connection guide](classroom/README.md#connect-from-windows).
 
 ### How long can a loop run?
