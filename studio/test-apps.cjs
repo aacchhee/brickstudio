@@ -393,6 +393,27 @@ async function runCase(browser, profile, lang) {
 
     await click('python');
     await typePython(page, "robot.motor_at('C', 1, 'seconds', 20)");
+    // Dismissing a pending recording must never launch a motor program.
+    for (const dismiss of ['button', 'escape']) {
+      await click('recordings');
+      await page.locator('#channels select[name="B"]').selectOption('degrees');
+      const before = requests('compile').length, plays = requests('play').length;
+      let finish;
+      heldReply = {method:'compile', wait:new Promise(resolve => { finish = resolve; })};
+      try {
+        await locator('runData').click();
+        const pending = await waitForRequest('compile', true, before);
+        assert.ok(pending.result.mask, JSON.stringify(pending.result));
+        if (dismiss === 'button') await locator('closeData').click();
+        else await page.keyboard.press('Escape');
+        await locator('dataDialog').waitFor({state:'hidden'});
+      } finally {
+        finish();
+        heldReply = null;
+      }
+      await settled();
+      assert.equal(requests('play').length, plays, 'Cancelled recording must never start Run');
+    }
     bridge.scenario = 'wiring';
     await click('play');
     const mismatch = requests('play').at(-1).result.mismatch;

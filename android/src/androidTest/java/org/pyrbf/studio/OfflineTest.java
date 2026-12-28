@@ -110,6 +110,30 @@ public final class OfflineTest {
         until(app, "!busy && document.querySelector('footer').textContent === t(" + JSONObject.quote(key) + ")");
     }
 
+    @Test public void pickerResultWithoutItsOriginalEditorWarnsAndDoesNotWrite() throws Exception {
+        try (var app = fresh()) {
+            var target = cache(app).resolve("interrupted.py");
+            Files.write(target, new byte[]{42});
+            String message = eval(app, "t('pickerInterrupted')");
+            app.onActivity(activity -> activity.onActivityResult(StudioActivity.EXPORT, Activity.RESULT_OK,
+                    new Intent().setData(Uri.fromFile(target.toFile()))));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            var found = new java.util.concurrent.atomic.AtomicBoolean();
+            app.onActivity(activity -> {
+                for (var root : WindowInspector.getGlobalWindowViews()) {
+                    android.widget.TextView label = root.findViewById(android.R.id.message);
+                    if (label != null && JSONObject.quote(label.getText().toString()).equals(message)) {
+                        found.set(true);
+                        root.findViewById(android.R.id.button1).performClick();
+                        break;
+                    }
+                }
+            });
+            assertTrue("Missing interrupted picker warning", found.get());
+            assertArrayEquals(new byte[]{42}, Files.readAllBytes(target));
+        }
+    }
+
     @Test public void opensUtf8AndExportsPythonAndCsvThroughAndroid() throws Exception {
         try (var app = fresh()) {
             Path file = Files.createTempFile(cache(app), "student", ".py");

@@ -625,6 +625,23 @@ let browser, page, file;
     count += await sweep();
   }
   assert.equal(count,472);
+  // A Python file cannot preserve a loose stack. Even the starter tab must survive New.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector('#play:enabled');
+  await page.evaluate(() => {
+    const block = editor.workspace.newBlock('ev_wait');
+    block.initSvg(); block.render(); block.moveBy(420,40);
+  });
+  await page.click('#python');
+  await page.click('#mismatchSkip');
+  await done();
+  await click('save');
+  assert.equal(await status(),await page.evaluate(() => t('savedLoose')));
+  await click('new');
+  assert.deepEqual(await tabs(),['• my_lesson.py','my_lesson_2.py']);
+  await page.locator('.tab button').first().click();
+  assert.equal(await page.evaluate(() => editor.loose().length),1);
   assert.deepEqual(errors,[]);
   console.log(count+' blocks round-tripped. Desktop, tablet and phone passed offline.');
 })().catch(async error => {

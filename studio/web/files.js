@@ -115,13 +115,15 @@ function installFiles({capture, show, renamed}) {
     starter() { list[current].starter = true; },
     restored() { list[current].dirty = true; },
     touch() {
+      delete list[current].starter;
       if (list[current].dirty) return;
       list[current].dirty = true;
       render();
     },
-    saved(name) {
+    saved(name, hasLooseBlocks=false) {
+      delete list[current].starter;
       list[current].name = clean(name || '') || list[current].name;
-      list[current].dirty = false;
+      list[current].dirty = hasLooseBlocks;
       render();
     }
   };

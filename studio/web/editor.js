@@ -600,8 +600,9 @@ async function start() {
     // The file also runs in other Python editors. The lines for that stay out of the student's way here.
     const {source} = await send('wrap',{source:python ? $('code').value : (await generate()).source});
     const {name} = await send('export',{source,name:files.name});
-    files.saved(name);
-    status(t(raw ? 'original' : 'saved'));
+    const loose = editor.loose().length > 0;
+    files.saved(name, loose);
+    status(t(loose ? 'savedLoose' : raw ? 'original' : 'saved'));
   });
   $('open').onclick = action(async () => {
     const file = await send('open'), {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});

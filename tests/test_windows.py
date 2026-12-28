@@ -16,6 +16,32 @@ from studio.windows import Bridge, main, webview2_installed
 
 
 class WindowsStartup(unittest.TestCase):
+    def test_stop_while_a_document_provider_is_waiting(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        started, finish = Event(), Event()
+        bridge = Bridge()
+        bridge._device = "AA:BB:CC:DD:EE:FF"
+
+        def stalled_read(*args, **kwargs):
+            started.set()
+            finish.wait(5)
+            return None
+
+        bridge._window = SimpleNamespace(create_file_dialog=stalled_read)
+        with patch.dict(sys.modules, {"webview": MagicMock()}), patch("studio.windows.open_bluetooth"), \
+                patch("studio.windows.respond", return_value={"stopped": True}), ThreadPoolExecutor(2) as pool:
+            opening = pool.submit(bridge.request, '{"method":"open"}')
+            try:
+                self.assertTrue(started.wait(2))
+                stop = pool.submit(bridge.request, '{"method":"stop"}')
+                self.assertEqual(json.loads(stop.result(timeout=2)), {"stopped": True})
+                self.assertFalse(opening.done())
+            finally:
+                finish.set()
+            self.assertEqual(json.loads(opening.result()), {"error": "cancelled"})
+
+
     @staticmethod
     def registry(version=None, *, scope="user", view=1):
         def open_key(root, _path, _reserved, flags):

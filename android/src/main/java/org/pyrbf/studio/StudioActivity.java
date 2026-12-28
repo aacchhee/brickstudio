@@ -39,7 +39,8 @@ import java.util.concurrent.Executors;
 
 public final class StudioActivity extends Activity {
     private static final UUID SERIAL = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
-    private static final int CONNECT = 1, EXPORT = 2, OPEN = 3;
+    private static final int CONNECT = 1, OPEN = 3;
+    static final int EXPORT = 2;
     private final java.util.concurrent.ExecutorService worker = Executors.newSingleThreadExecutor();
     private final java.util.concurrent.ScheduledExecutorService clock =
             Executors.newSingleThreadScheduledExecutor();
@@ -55,6 +56,9 @@ public final class StudioActivity extends Activity {
     private ValueCallback<Uri[]> chooser;
     private Integer permissionRequest;
     private FileRequest fileRequest;
+    private String pickerWarning;
+    // Slow document providers must never queue Stop behind a read or write.
+    private final java.util.concurrent.ExecutorService files = Executors.newSingleThreadExecutor();
     private JSONObject languages, labels;
     BluetoothAccess bluetooth = new AndroidBluetooth();
 
@@ -114,6 +118,7 @@ public final class StudioActivity extends Activity {
     @Override @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (state != null) pickerWarning = state.getString("pickerWarning");
         try (var input = getAssets().open("ui.json")) {
             var reader = new java.io.InputStreamReader(input, StandardCharsets.UTF_8);
             StringBuilder json = new StringBuilder();
@@ -335,6 +340,14 @@ public final class StudioActivity extends Activity {
         }
     }
 
+    @Override protected void onSaveInstanceState(Bundle state) {
+        super.onSaveInstanceState(state);
+        // The original WebView callback is gone after recreation. Never restore
+        // an old request ID or put a large lesson or CSV into the state bundle.
+        state.putString("pickerWarning", fileRequest == null ? pickerWarning
+                : labels.optString("pickerInterrupted"));
+    }
+
     @Override protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == BOOK && chooser != null) {
@@ -344,7 +357,16 @@ public final class StudioActivity extends Activity {
             return;
         }
         FileRequest request = fileRequest;
-        if (request == null || code != request.code()) return;
+        if (code != OPEN && code != EXPORT) return;
+        if (request == null || code != request.code()) {
+            if (result == RESULT_OK) {
+                new AlertDialog.Builder(this).setMessage(pickerWarning == null
+                        ? labels.optString("pickerInterrupted") : pickerWarning)
+                        .setPositiveButton(android.R.string.ok, null).show();
+            }
+            pickerWarning = null;
+            return;
+        }
         fileRequest = null;
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         int id = request.id();
@@ -353,7 +375,7 @@ public final class StudioActivity extends Activity {
             return;
         }
         if (code == OPEN) {
-            worker.execute(() -> {
+            files.execute(() -> {
                 try (var input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new IOException();
                     String source = LessonFile.read(input);
@@ -363,7 +385,7 @@ public final class StudioActivity extends Activity {
             });
             return;
         }
-        worker.execute(() -> {
+        files.execute(() -> {
             try {
                 try (var stream = getContentResolver().openOutputStream(uri, "wt")) {
                     if (stream == null) throw new IOException();
@@ -467,6 +489,7 @@ public final class StudioActivity extends Activity {
     @Override protected void onDestroy() {
         closed = true;
         Channel.close(active);
+        files.shutdown();
         worker.shutdownNow();
         clock.shutdownNow();
         view.destroy();

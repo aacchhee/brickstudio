@@ -59,7 +59,7 @@ function setupRecording() {
     for (const [id,key] of Object.entries({dataTitle:'captureTitle',dataPeriod:'capturePeriod',
       dataSeconds:'captureSeconds',stopHint:'captureHint',sampleData:'captureOnly',runData:'capturePlay',
       dataFiles:'captureFiles',refreshData:'captureRefresh'})) $(id).textContent=t(key);
-    $('closeData').ariaLabel=t('cancel');
+    $('closeData').ariaLabel=t('wireClose');
     files.replaceChildren();
     controls(null);
     note.textContent=t('captureRead');
@@ -83,11 +83,12 @@ function setupRecording() {
         if (!superseded()) dialog.close();
         return;
       }
-      if (superseded()) return;
+      if (superseded() || !dialog.open) return;
       const lesson=withProgram?active():{source:'while True:\n    robot.wait(1)'};
       lesson.capture={channels,period:Number($('period').value),seconds:Number($('secondsData').value)};
       const {mask}=await send('compile',lesson);
-      if (start!==stopCount || device!==connected) return;
+      // Closing the dialog cancels preflight. After dispatch only Stop or EV3 Back stops a run.
+      if (!dialog.open || start!==stopCount || device!==connected) return;
       note.textContent=mask?t('moving'):t('captureStart');
       status(note.textContent);
       const result=await playOnRobot(lesson);

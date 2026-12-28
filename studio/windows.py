@@ -90,6 +90,9 @@ class Bridge:
             if req.get("method") == "interrupt":
                 self._interrupt = req["runId"]
                 return "{}"
+            # A slow file picker or network drive must not hold up EV3 Stop.
+            if req.get("method") in ("open", "export", "exportCsv", "guide"):
+                return json.dumps(self._handle(req), allow_nan=False)
             with self._lock:
                 return json.dumps(self._handle(req), allow_nan=False)
         except RunFault as error:
