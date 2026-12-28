@@ -689,7 +689,7 @@ ui:
   noColor: "ingen farge"
   beaconTip: "Retningen går fra −25 til 25. Avstanden går fra 0 til 100. −1 betyr at sensoren ikke finner senderen."
   tuningTip: "Flytter hele skalaen opp eller ned. Notene etter denne blokken følger med. A4 er vanligvis 440 Hz. Med 880 Hz låter alle noter en oktav høyere."
-  tuningShift: "halvtoner: {count}"
+  tuningShift: "· halvtoner: {count}"
   piano: "Piano"
   noteLength: "Notelengde"
   octave: "Oktav"

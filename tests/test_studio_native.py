@@ -16,6 +16,7 @@ from studio.catalog import BLOCKS
 from studio.compiler import build, record
 from studio.language import node
 from studio.native import NativeLesson, slot
+from studio.notes import numbered
 from studio.wording import ascii_text, number_text
 from ev3libs.testing import IDLE, QUIET, RUNNING, STOPPED, fake_brick
 from tests.test_studio import demo
@@ -59,7 +60,7 @@ class Images(unittest.TestCase):
                 elif op == "define":
                     program.append(node("start", body=[node("call", "greet", 1)]))
                 lesson = Lesson(program)
-                self.layout(NativeLesson(lesson.program).compile())
+                self.layout(NativeLesson(numbered(lesson.program)).compile())
                 self.assertEqual(lesson.compile(), lesson.compile())
 
     def test_one_thread_for_each_stack_and_one_for_events(self):
