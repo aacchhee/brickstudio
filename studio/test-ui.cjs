@@ -573,6 +573,40 @@ let browser, page, file;
   });
   assert.deepEqual(variablePort,[{op:'variable',args:['sensor_port']},24,'lit_port','4']);
   await require('./test-music.cjs')({page,click,language,asPython});
+  // A move that holds its own stop condition always shows one, in the menu, in Python and after an undo.
+  await language('en');
+  const stops = await page.evaluate(async () => {
+    const toolbox = editor.workspace.getToolbox(), flyout = editor.workspace.getFlyout();
+    const menu = [0,1].map(index => {
+      toolbox.setSelectedItem(toolbox.getToolboxItems()[index]);
+      return flyout.getContents().map(item => item.getElement()).filter(item => item.isLabel?.() || item.type)
+        .map(item => item.type || item.getButtonText());
+    });
+    const first = flyout.getWorkspace().getTopBlocks(true)[0];
+    const shadow = first.getInputTargetBlock('A0');
+    const chosen = [first.type,shadow.type,shadow.isShadow()];
+    toolbox.clearSelection();
+    const pressed = {op:'pressed',args:[1,'pressed']}, black = {op:'color_is',args:[3,'black']};
+    const program = [{op:'start',args:[],body:[{op:'drive_until',args:[black,0,25]},{op:'motor_until',args:['A',black,25]}]}];
+    editor.load(program);
+    const same = JSON.stringify(editor.read()) === JSON.stringify(program);
+    const words = editor.outline().slice(1).map(row => row.words);
+    editor.workspace.getBlocksByType('ev_drive_until')[0].getInputTargetBlock('A0').dispose(true);
+    editor.workspace.getBlocksByType('ev_motor_until')[0].getInputTargetBlock('A1').dispose(true);
+    const emptied = editor.read()[0].body.map(b => b.args.find(v => v.op));
+    const result = await send('simulate',{program:editor.read(),inputs:{touch1:[[0,0],[1,1]]}});
+    return {menu,chosen,same,words,emptied,pressed,moves:result.events.filter(e => e[1] === 'move').length,seconds:result.seconds};
+  });
+  assert.deepEqual(stops.menu[0].slice(0,2),['Stops by itself','ev_motor_until']);
+  assert.deepEqual(stops.menu[1],['Stops by itself','ev_drive_until','ev_drive','ev_move','ev_steer','ev_tank',
+    'Keeps driving until “stop moving”','ev_start_drive','ev_start_steer','ev_start_tank','ev_stop_moving',
+    'Settings','ev_move_speed','ev_wheels','ev_move_brake']);
+  assert.deepEqual(stops.chosen,['ev_drive_until','ev_pressed',true]);
+  assert.ok(stops.same);
+  assert.deepEqual(stops.words,['drive until (sensor 3 sees black) · speed 25 % · steering 0',
+    'run motor A at 25 % until (sensor 3 sees black)']);
+  assert.deepEqual(stops.emptied,[stops.pressed,stops.pressed]);
+  assert.deepEqual([stops.moves,stops.seconds],[1,1]);
   // Menu labels fit their subject. The stored state is identical in every language.
   await language('ru');
   const states = await page.evaluate(()=>{
@@ -624,7 +658,7 @@ let browser, page, file;
     await language(id);
     count += await sweep();
   }
-  assert.equal(count,472);
+  assert.equal(count,480);
   assert.deepEqual(errors,[]);
   console.log(count+' blocks round-tripped. Desktop, tablet and phone passed offline.');
 })().catch(async error => {

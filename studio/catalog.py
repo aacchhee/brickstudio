@@ -9,12 +9,12 @@ GROUPS = dict(Motors="#2465c5", Movement="#ad3782", Display="#7046c7", Sound="#b
 
 PALETTE = {
     "Motors": (
-        "motor motor_at motor_to motor_start motor_stop motor_speed motor_brake "
-        "motor_start_at motor_power reset_degrees degrees speed"
+        "motor_until motor motor_at motor_to motor_start motor_start_at motor_power "
+        "motor_stop motor_speed motor_brake reset_degrees degrees speed"
     ),
     "Movement": (
-        "move steer start_steer stop_moving move_speed wheels move_brake drive tank "
-        "start_drive start_tank"
+        "drive_until drive move steer tank start_drive start_steer start_tank "
+        "stop_moving move_speed wheels move_brake"
     ),
     "Display": "image_for image write draw line pixel clear led",
     "Sound": "sound start_sound beep start_beep stop_sounds volume note",
@@ -37,8 +37,14 @@ PALETTE = {
     "My Blocks": "define call args result return",
 }
 
+# A heading stands above the first block of its part of the menu.
+HEADINGS = {"motor_until": "headStops", "motor_start": "headRuns", "motor_speed": "headSettings",
+            "degrees": "headReadings", "drive_until": "headStops", "start_drive": "headDrives",
+            "move_speed": "headSettings"}
+
 BLOCKS = {
-    op: dict(group=group, kind=ROBOT_CALLS[op]["kind"], args=ROBOT_CALLS[op]["args"])
+    op: dict(group=group, kind=ROBOT_CALLS[op]["kind"], args=ROBOT_CALLS[op]["args"],
+             **({"heading": HEADINGS[op]} if op in HEADINGS else {}))
     for group, names in PALETTE.items()
     for op in names.split()
 }

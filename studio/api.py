@@ -9,7 +9,7 @@ from . import Lesson
 from .catalog import BLOCKS, GROUPS, WRITTEN
 from .keep import edited, keeps, unwrap, wrap
 from .language import MAX_SOURCE_CHARS, from_python, node, python_only
-from .problems import find, locate, refused
+from .problems import ends_moving, find, locate, refused
 
 CHIME = [node("start", body=[node("volume", 20), node("beep", 523, .15),
                              node("wait", .1), node("beep", 784, .25)])]
@@ -192,10 +192,12 @@ def respond(request, brick=None, *, should_stop=None):
                     transfer(brick, "Lesson", image)
                 else:
                     _stream_sound(brick, image)
+        advice = ends_moving(project.program) if method == "compile" else None
         return dict(size=len(image), digest=sha256(image).hexdigest(), steps=robot.steps(lang=lang),
                     mask=robot.motor_mask, tones=tones, running=running,
                     **({"recording": capture.name, "maxRows": capture.rows,
                         "requiredKiB": capture.required_kib} if capture else {}),
+                    **({"advice": advice} if advice else {}),
                     **({"ports": actual} if actual else {}))
     raise ValueError("Unknown editor action")
 

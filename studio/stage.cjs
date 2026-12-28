@@ -53,7 +53,7 @@ fs.cpSync(base+'media', dist+'/media', {recursive: true,
 const webOnly = new Set(['build.html','proprietary.html','illustrations','sources.json']);
 fs.cpSync(dist, native, {recursive:true,
   filter:file=>!webOnly.has(path.relative(dist,file).split(path.sep)[0])});
-execFileSync(require('./localize.cjs').python, ['-I', '-m', 'ev3libs.build_resources', modules, '1.1.1'], {stdio:'inherit'});
+execFileSync(require('./localize.cjs').python, ['-I', '-m', 'ev3libs.build_resources', modules, '1.2.0'], {stdio:'inherit'});
 fs.mkdirSync(modules+'/studio');
 for (const name of fs.readdirSync('.').filter(s => s.endsWith('.py') && s !== 'windows.py')) {
   fs.copyFileSync(name, modules+'/studio/'+name);

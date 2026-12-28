@@ -15,6 +15,8 @@ function installProblems() {
     if (advice) return [advice,''];
     const values = {...params,step:params.op && step(params.op)};
     if (!python && ['Inputs','Option'].includes(code) && values.name === problem.op) values.name = step(problem.op);
+    // Name both moves without their settings, which come after the first dot.
+    if (params.until) [values.step,values.until] = [params.op,params.until].map(op => step(op).split(' · ')[0].trim());
     return [t('p'+code,values),t('p'+code+'Try',values)];
   }
 
@@ -80,6 +82,7 @@ function installProblems() {
     const el = $('warning');
     el.hidden = !message;
     el.replaceChildren();
+    for (const part of [el,$('canvas')]) part.classList.toggle('advice',message?.stage === 'advice');
     editor?.markProblem(message?.path);
     if (!message) return;
     const [what,todo] = message.text ? [message.text,''] : words(message);
@@ -112,6 +115,13 @@ function installProblems() {
       } else tell(problems[0]);
       status(t('problemsFound',{count:problems.length}),true);
       return true;
+    },
+    // The program works, but probably not as the student meant. This keeps nothing off the robot.
+    advise(problem) {
+      if (!python) return tell(problem);
+      open = true;
+      show([...list,problem]);
+      choose(list.length-1);
     },
     loose() {
       editor.showLoose();

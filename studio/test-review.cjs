@@ -66,6 +66,22 @@ module.exports = async function review({page, click, methods}) {
   assert.equal(await page.isVisible('footer.error'),false);
   await page.waitForFunction(()=>!playing);
   await click('blocks');
+  // A start block that ends the program does nothing visible. Check says so, and the file is still ready.
+  const before = await page.evaluate(() => editor.snapshot());
+  await page.evaluate(() => editor.load([{op:'start',args:[],body:[
+    {op:'wait',args:[1]},{op:'start_drive',args:[0,30]}]}]));
+  await click('compile');
+  assert.equal(await page.isVisible('footer.error'),false);
+  assert.match(await page.textContent('#warning.advice'),/“start and keep driving”.*“drive until …”/);
+  assert.equal(await page.locator('#canvas.advice .problem').count(),1);
+  await click('python');
+  assert.equal(await page.isVisible('#warning'),false);
+  for (let i=0; i<2; i++) await click('compile');
+  assert.equal(await page.isVisible('footer.error'),false);
+  assert.equal(await page.locator('#problems .advice').count(),1);
+  assert.match(await page.textContent('#problems .advice'),/robot\.start_drive.*robot\.drive_until/);
+  await click('blocks');
+  await page.evaluate(data => editor.restore(data),before);
   // Let Blockly lay out the workspace, then change only the banner height.
   const checkFit = async name => {
     const [clipped, bin] = await page.evaluate(async () => {
