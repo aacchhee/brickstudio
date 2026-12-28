@@ -614,6 +614,8 @@ async function start() {
     const raw = python && await checkSource();
     // The file also runs in other Python editors. The lines for that stay out of the student's way here.
     const {source} = await send('wrap',{source:python ? $('code').value : (await generate()).source});
+    // A native picker must never open over the result of a physical Stop.
+    if (actionStart!==stopCount) return;
     const {name} = await send('export',{source,name:files.name});
     const loose = editor.loose().length > 0;
     files.saved(name, loose);

@@ -210,7 +210,7 @@ async function runCase(browser, profile, lang) {
 
   // Let the OS finish the request but hold back its reply until Stop has failed.
   const refusedStopDuring = async (method, control) => {
-    const recording = method !== 'simulate';
+    const recording = !['simulate','wrap'].includes(method);
     const before = requests(method).length;
     let finish;
     heldReply = {method, wait:new Promise(resolve => { finish = resolve; })};
@@ -239,7 +239,7 @@ async function runCase(browser, profile, lang) {
       studioCore.request=async raw=>{
         const result=await request(raw);
         const req=JSON.parse(raw);
-        if (['compile','simulate'].includes(req.method)) await window.workerResult(req,JSON.parse(result));
+        if (['compile','simulate','wrap'].includes(req.method)) await window.workerResult(req,JSON.parse(result));
         return result;
       };
     });
@@ -642,6 +642,9 @@ async function runCase(browser, profile, lang) {
     if (await locator('close').isVisible()) await click('close');
     bridge.scenario = 'connected';
     await connect();
+    const exportsBeforeStop=requests('export').length;
+    await refusedStopDuring('wrap', await visible('save'));
+    assert.equal(requests('export').length,exportsBeforeStop,'Save covered the Stop result');
     await refusedStopDuring('simulate', locator('simulate'));
     assert.equal(await page.evaluate(() => playing), false);
     await footer(ui('stopFailed'));
