@@ -430,7 +430,7 @@ def _offline_check(webview, view, report, reopen=False):
         click("connect")
         until("$('pair').open", "Pairing dialog did not open")
         if address:
-            evaluate(f"$('manualPair').open = true; $('address').value = {json.dumps(address)}; $('pair').close('ok')")
+            evaluate(f"$('manualPair').open = true; $('address').value = {json.dumps(address)}; $('pair').querySelector('form').requestSubmit()")
         else:
             require(evaluate("$('pairedBricks').value === '00:16:53:44:55:66'"), "Missing paired brick")
             evaluate("$('pair').querySelector('[value=ok]').click()")

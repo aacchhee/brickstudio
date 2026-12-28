@@ -119,7 +119,7 @@ async function runCase(browser, profile, lang) {
     } else network.push(url);
     return route.abort();
   });
-  let holdPairing, heldReply, delayedLink, stillRunning=false;
+  let holdListing, holdPairing, heldReply, delayedLink, stillRunning=false;
   await page.exposeFunction('workerResult',async (request,result)=>{
     bridge.requests.push({request,result,worker:true});
     if (request.method === heldReply?.method) await heldReply.wait;
@@ -128,6 +128,7 @@ async function runCase(browser, profile, lang) {
     const request = JSON.parse(raw);
     assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
     if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
+    if (request.method === 'paired' && holdListing) await holdListing;
     if (request.method === 'connect' && holdPairing) await holdPairing;
     const result = await bridge.call(request, bridge.scenario);
     if (stillRunning && request.method==='play') {
@@ -459,6 +460,24 @@ async function runCase(browser, profile, lang) {
       await locator('connect').click();
       assert.equal(await locator('pairedBricks').inputValue(),'AA:BB:CC:DD:EE:FF');
       assert.equal(await page.locator('#pairedBricks option').count(),2);
+      const priorCount=requests('connect').length;
+      let releaseList;
+      holdListing=new Promise(resolve=>{releaseList=resolve;});
+      try {
+        await page.locator('#manualPair summary').click();
+        await locator('address').fill('001653000000');
+        await locator('refreshBricks').click();
+        assert.ok(await locator('address').isDisabled());
+        assert.ok(await locator('pairedBricks').isDisabled());
+        assert.ok(await page.locator('#pair [value=ok]').isDisabled());
+        await page.evaluate(()=>$('pair').querySelector('form').requestSubmit());
+        assert.ok(await locator('pair').isVisible());
+      } finally {
+        releaseList();
+        holdListing=null;
+      }
+      await page.waitForFunction(()=>!$('refreshBricks').disabled);
+      assert.equal(requests('connect').length, priorCount);
       await page.locator('#pair [value=disconnect]').click();
       await settled();
       await footer(ui('disconnected'));

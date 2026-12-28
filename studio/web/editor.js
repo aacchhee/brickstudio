@@ -682,10 +682,20 @@ async function start() {
   });
   const pair=$('pair'), manual=$('manualPair'), list=$('pairedBricks');
   const confirmPair=pair.querySelector('[value=ok]');
-  let listing=0;
+  let listing=0, refreshing=false, submitted;
+  function submitPair(event) {
+    event.preventDefault();
+    if (refreshing || !pair.open || (!manual.open && !list.value)) return;
+    // The close event runs later. Capture the confirmed address now.
+    submitted=manual.open ? $('address').value : list.value;
+    ++listing;
+    pair.close('ok');
+  }
+  pair.querySelector('form').onsubmit=submitPair;
   function pairMode() {
-    list.disabled=manual.open;
-    confirmPair.disabled=!manual.open && !list.value;
+    list.disabled=refreshing || manual.open;
+    $('address').disabled=$('refreshBricks').disabled=refreshing;
+    confirmPair.disabled=refreshing || (!manual.open && !list.value);
   }
   manual.ontoggle=pairMode;
   // The details toggle event can run after focus and Enter. Submit the
@@ -693,8 +703,7 @@ async function start() {
   $('address').onfocus=pairMode;
   $('address').onkeydown=event=>{
     if (event.key!=='Enter' || event.isComposing || !manual.open) return;
-    event.preventDefault();
-    pair.close('ok');
+    submitPair(event);
   };
   list.onchange=pairMode;
   for (const value of ['cancel','disconnect']) {
@@ -706,10 +715,13 @@ async function start() {
   };
   async function loadBricks() {
     const attempt=++listing;
+    refreshing=true;
+    pairMode();
     let last;
     try { last=localStorage.getItem('lastEV3'); } catch {}
     const result=window.studioCore ? await send('paired').catch(()=>({})) : {};
     if (attempt!==listing) return;
+    refreshing=false;
     const bricks=result.bricks || [];
     $('pairTools').hidden=!result.bricks;
     $('pairNotice').textContent=result.unavailable ? t('pairUnavailable') :
@@ -738,6 +750,7 @@ async function start() {
       manual.querySelector('summary').textContent=t('pairManual');
       await loadBricks();
       if (actionStart!==stopCount) return;
+      submitted=undefined;
       pair.returnValue = 'cancel';
       const answer = new Promise(resolve => pair.onclose = () => resolve(pair.returnValue));
       pair.showModal();
@@ -751,8 +764,8 @@ async function start() {
         status(t('disconnected'));
         return;
       }
-      if (choice!=='ok') return;
-      target=manual.open ? $('address').value : list.value;
+      if (choice!=='ok' || submitted===undefined) return;
+      target=submitted;
     }
     // Stop must never queue against a different brick while changing targets.
     const previous=connected;
