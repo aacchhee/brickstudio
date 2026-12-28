@@ -48,8 +48,11 @@ async function check({name,language,viewport,touch}) {
       await new Promise(next => setTimeout(next,30));
       document.querySelector('[data-slot]')?.removeAttribute('data-slot');
       const block = editor.workspace.getBlocksByType(type)[0];
-      editor.workspace.centerOnBlock(block.id,true);
-      block.getInputTargetBlock(input).getSvgRoot().setAttribute('data-slot','');
+      // A two-line block can be taller than the free space in landscape.
+      // Pan to the actual number, leaving the bottom scrollbar clear.
+      const target = block.getInputTargetBlock(input);
+      editor.workspace.centerOnBlock(target.id,true);
+      target.getSvgRoot().setAttribute('data-slot','');
     },[type,input]);
     return page.locator('[data-slot]');
   };

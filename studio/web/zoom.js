@@ -85,6 +85,9 @@ function installZoom(editor) {
   function layout() {
     // In the apps leave enough room for Stop at every editor zoom level.
     if (!window.browserStudio) bar.style.zoom = Math.min(scale, Math.max(1, innerWidth / 360));
+    // Keep the keyboard and steering controls reachable at large text sizes.
+    const panelWidth = $('workbench').clientWidth || innerWidth;
+    root.style.setProperty('--panel-size',String(Math.min(scale, Math.max(1,panelWidth/336))));
     // The virtual brick stands beside the code wherever both fit. Elsewhere a simulation opens it.
     const drawer = innerWidth/scale < 900;
     if (drawer && !root.classList.contains('drawer')) showPanel(false);

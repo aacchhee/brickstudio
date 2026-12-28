@@ -432,7 +432,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #stopRecording { width:100%; margin-bottom:12px }
 
 /* The piano stands under the program, which keeps the room above it. */
-#piano { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--size); display:grid; gap:8px; padding:9px 12px 12px;
+#piano { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--panel-size,var(--size)); display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:9px 12px 12px;
   max-height:78%; overflow:auto; color:var(--ink); background:#fdf5f9; border-top:3px solid #b4387b; box-shadow:0 -8px 26px #22305622 }
 #piano[hidden] { display:none }
 .tuning #surface { bottom:var(--piano) }
@@ -447,7 +447,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #piano .done { margin-left:auto; color:white; background:var(--accent); border-color:var(--accent) }
 .lengths { gap:4px; justify-content:center }
 .lengths button { flex:1 1 auto }
-.octaves { display:flex; align-items:center; gap:4px }
+.octaves { display:flex; flex-wrap:wrap; align-items:center; gap:4px }
 .octaves span { margin-right:3px; font-size:14px; font-weight:600 }
 .octaves button { font-variant-numeric:tabular-nums }
 #piano :is(.pianoMode,.lengths)[hidden],#piano button[hidden] { display:none }
@@ -482,7 +482,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #canvas .blocklyShadow:is(.lit_turn,.lit_pace,.lit_spin) .blocklyText { fill:#1c2740 }
 .colorName { display:flex; align-items:center; gap:8px }
 .symbolText { display:grid } .symbolText svg { width:26px; height:26px }
-#drive { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--size); display:flex; flex-wrap:wrap; justify-content:center; gap:8px 34px; padding:9px 12px 12px;
+#drive { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--panel-size,var(--size)); display:flex; flex-wrap:wrap; justify-content:center; gap:8px 34px; padding:9px 12px 12px;
   max-height:78%; overflow:auto; color:var(--ink); background:#fbf8fc; border-top:3px solid var(--tone); box-shadow:0 -8px 26px #22305622 }
 #drive[hidden] { display:none }
 #drive button { min-height:42px; min-width:0; padding:3px 9px }

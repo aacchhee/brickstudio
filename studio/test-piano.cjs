@@ -38,7 +38,15 @@ async function check({name,language,viewport,touch}) {
   },[language,Boolean(touch)]);
   await page.goto(pathToFileURL(path.resolve('dist/editor/index.html')).href);
   await page.waitForSelector('#play:enabled');
-  const press = locator => touch ? locator.tap() : locator.click();
+  const press = async locator => {
+    // Tap the exposed end of a white key even when the panel is zoomed.
+    if (touch && await locator.evaluate(el=>el.matches('.keys .white'))) {
+      await locator.scrollIntoViewIfNeeded();
+      const box=await locator.boundingBox();
+      return page.touchscreen.tap(box.x+box.width/2,box.y+box.height*.82);
+    }
+    return touch ? locator.tap() : locator.click();
+  };
   const key = midi => page.locator(`#piano [data-midi="${midi}"]`);
   const body = () => page.evaluate(() => editor.read()[0].body);
   const load = steps => page.evaluate(steps => editor.load([{op:'start',args:[],body:steps}]),steps);
@@ -49,7 +57,7 @@ async function check({name,language,viewport,touch}) {
       await new Promise(next => setTimeout(next,30));
       document.querySelector('[data-slot]')?.removeAttribute('data-slot');
       const block = editor.workspace.getBlocksByType(type)[0];
-      editor.workspace.centerOnBlock(block.id,true);
+      editor.workspace.centerOnBlock(block.getInputTargetBlock(input).id,true);
       block.getInputTargetBlock(input).getSvgRoot().setAttribute('data-slot','');
     },[type,input]);
     return page.locator('[data-slot]');
@@ -65,6 +73,7 @@ async function check({name,language,viewport,touch}) {
   await load([tempo,note('C4',1),last]);
 
   // One key changes the note. The tap that opens the piano must not press a key.
+  if (name==='small phone') await page.evaluate(()=>$('larger').click());
   await press(await slot('ev_rhythm','A0'));
   await page.waitForSelector('#piano:not([hidden])');
   await page.waitForTimeout(450);
