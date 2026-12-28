@@ -59,7 +59,8 @@ window.studioUpdates = (() => {
       ? record.manifest.revision : installed.revision;
   }
   function same(stored,record) {
-    return stored?.seed===seedId && version(stored)===record.manifest.revision &&
+    return stored?.seed===seedId && stored.writeId===record.writeId &&
+      version(stored)===record.manifest.revision &&
       validate(stored.manifest)===record.id;
   }
   async function verify(record) {

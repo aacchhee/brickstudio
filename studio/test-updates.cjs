@@ -28,11 +28,13 @@ async function guideRace(browser) {
           }));
         });
       },day);
-      await tab.addScriptTag({content:script.replace('let latest = update();','let latest = window.readerFetch = update();')});
+      await tab.addScriptTag({content:script.replace('let latest = update();','let latest = window.readerFetch = update(); window.ready=()=>replacement.save();')});
       await tab.waitForFunction(()=>typeof window.finish==='function');
     }
     for (const tab of windows.reverse()) {
       await tab.evaluate(()=>{ window.finish(); return window.readerFetch; });
+      if (tab===windows[0]) assert.equal(await tab.evaluate(async url=>!!await caches.match(url),url),false);
+      await tab.evaluate(()=>window.ready());
       assert.equal(await tab.evaluate(async url=>(await caches.match(url))?.headers.get('last-modified'),url),
         new Date(Date.UTC(2090,0,2)).toUTCString());
     }
@@ -147,6 +149,7 @@ async function guideRace(browser) {
     await offer({...seed,revision:next.revision-1},next.revision);
     manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
+    const oldWrite=await page.evaluate(async()=>(await studioUpdates.select()).writeId);
     // A damaged local copy must not block a repair from the same publication.
     await page.evaluate(()=>new Promise((resolve,reject)=>{
       const db=indexedDB.open('brick-studio-runtime',1);
@@ -167,6 +170,11 @@ async function guideRace(browser) {
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'pending');
     manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
+    await page.evaluate(async writeId=>{
+      const active=await studioUpdates.select();
+      await studioUpdates.reject({...active,writeId});
+    },oldWrite);
+    assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     // Correct checksum but not a working compiler. Discard it after startup fails.
     const broken=Buffer.from('invalid archive');
     manifest=structuredClone(next);

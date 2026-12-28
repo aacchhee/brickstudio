@@ -53,8 +53,9 @@
           const stamp=date(response);
           displayedDate=stamp;
           const save = () => changeCache(stamp,new Response(html,{headers}));
-          if (saved) replacement = {saved,save};
-          else await save();
+          // A different window may have installed a working copy while
+          // this download was in flight, even on the first launch.
+          replacement = {saved,save};
           return html;
         }
       }
@@ -102,7 +103,7 @@
         const {saved} = replacement;
         replacement = null;
         displayedDate=date(saved);
-        const previous = await saved.text().catch(()=>null);
+        const previous = await saved?.text().catch(()=>null);
         if (next === frame && book.dataset.ready !== 'true') load(previous);
       } else {
         load(null);
