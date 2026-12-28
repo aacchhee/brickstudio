@@ -12,6 +12,7 @@ groups:
   "My Blocks": "Meine Blöcke"
 
 blocks:
+  motor_until: "Motor %1 drehen, bis %2 · Tempo %3 %"
   motor: "Motor %1 %2 drehen · %3 %4"
   motor_at: "Motor %1 drehen · %2 %3 · Tempo %4 %"
   motor_to: "Motor %1 %5 %2 %4 drehen · Tempo %3 %"
@@ -24,6 +25,7 @@ blocks:
   reset_degrees: "Gradzähler von Motor %1 zurücksetzen"
   degrees: "Winkel von Motor %1 (°)"
   speed: "Tempo von Motor %1 (%)"
+  drive_until: "fahren, bis %1 · Tempo %3 % · Lenkung %2"
   move: "%1 fahren · %2 %3"
   steer: "fahren · %2 %3 · Lenkung %1"
   start_steer: "dauerhaft fahren · Lenkung %1"
@@ -672,6 +674,12 @@ ui:
   layoutSkip: "Zu den Blöcken"
   stoppedOnRobot: "Das Programm auf dem EV3 wurde gestoppt."
   steeringTip: "Der Lenkwert hat keine Einheit und reicht von −100 bis +100. Bei Vorwärtsfahrt bedeutet 0 geradeaus, Minus links und Plus rechts. Bei ±50 steht ein Rad still. Bei ±100 dreht sich der Roboter auf der Stelle."
+  untilTip: "Stoppt, sobald die Bedingung wahr wird. Ist sie schon wahr, bewegt sich nichts. Wird sie nie wahr, laufen die Motoren weiter, bis du Stopp oder Zurück am EV3 drückst. Tempo und Lenkung können unterwegs einem Sensor folgen."
+  headStops: "Stoppt von selbst"
+  headRuns: "Läuft bis „Motor stoppen“"
+  headDrives: "Fährt bis „anhalten“"
+  headSettings: "Einstellungen"
+  headReadings: "Messwerte"
   brakeTip: "Wähle, wie die Motoren stoppen. Auf einem Standard-EV3 wirken „Position halten“ und „bremsen“ gleich."
   motorTargetTip: "„Auf“ zählt ab null. „Um“ zählt ab der aktuellen Position. Startest du bei 90°, kommst du mit „auf 180°“ bei 180° an, mit „um 180°“ bei 270°. Eine Umdrehung hat 360°."
   tempo: "Tempo auf %1 BPM setzen"

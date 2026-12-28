@@ -26,7 +26,7 @@ HEADERS = ("if", "elif", "else", "while", "for", "def", "with")
 OTHER_NAMES = {"forward": "move", "move_forward": "move", "backward": "move", "back": "move", "go": "move",
                "run": "start_drive", "turn": "drive", "turn_left": "steer", "turn_right": "steer", "left": "steer",
                "right": "steer", "brake": "stop_moving", "stop_all": "stop_moving", "stop_motors": "stop_moving",
-               "stop_motor": "motor_stop", "run_motor": "motor_at", "start_motor": "motor_start_at",
+               "stop_motor": "motor_stop", "run_until": "motor_until", "move_until": "drive_until", "run_motor": "motor_at", "start_motor": "motor_start_at",
                "sleep": "wait", "delay": "wait", "pause": "wait", "touch": "pressed", "is_pressed": "pressed",
                "light": "reflection", "gyro": "angle", "ultrasonic": "distance", "reset_gyro": "reset_angle",
                "show": "write", "print": "write", "log": "write", "display": "write", "text": "write",
