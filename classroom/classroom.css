@@ -23,6 +23,8 @@ body { margin:0; overflow:hidden; }
 #credits { position:absolute; top:0; right:6px; z-index:20; }
 #credits summary { list-style:none; font-size:1.2rem; color:#415472; text-align:center; cursor:pointer; width:40px; line-height:42px; margin-left:auto; }
 #credits div { background:white; color:#162541; padding:1rem; border:1px solid #d5dfed; box-shadow:0 8px 28px #11274422; border-radius:.7rem; font-size:.94rem; line-height:1.8; max-width:92vw; }
+/* The names wrap. They never make the panel wider than its links do. */
+#makerLabel,#maker { display:block; width:0; min-width:100%; }
 
 /* One bar for the site, in the same ink as the editor directly below it. */
 #quarto-document-content .nav-tabs { background:#172541; border:0; align-items:stretch; padding-left:50px;

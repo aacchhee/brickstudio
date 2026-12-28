@@ -375,7 +375,7 @@ ui:
   groupRobot: "EV3-robot"
   groupGuides: "Bygg en robot"
   groupView: "Visning"
-  madeBy: "Brick Studio og EV3-kompilatoren er laget av Andrey Chesnokov"
+  madeBy: "Brick Studio og EV3-kompilatoren er laget av Andrey Chesnokov og hans digitale minioner"
   bin: "Dra blokker hit for å slette dem. Klikk for å hente dem tilbake."
   hideList: "Skjul blokklisten"
   showList: "Vis blokklisten"

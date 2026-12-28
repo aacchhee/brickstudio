@@ -18,13 +18,13 @@ window.addEventListener('DOMContentLoaded', () => {
 const editorFrame=document.getElementById('studioFrame'),guideFrame=document.getElementById('buildFrame');
 const labels={
   en:['Build guides','About Brick Studio','Brick Studio source','changes','Isolation worker','Manuals and redraws based on',
-    'Brick Studio, the EV3 compiler, and the redesign and redrawing of the guides:','Andrey Chesnokov'],
+    'Brick Studio, the EV3 compiler, and the redesign and redrawing of the guides:','Andrey Chesnokov and his digital minions'],
   nb:['Byggeveiledninger','Om Brick Studio','Kildekode for Brick Studio','endringer','Isolasjonsmodul','Byggeveiledninger og nye tegninger basert på',
-    'Brick Studio, EV3-kompilatoren og omarbeiding og nytegning av veiledningene:','Andrey Chesnokov'],
+    'Brick Studio, EV3-kompilatoren og omarbeiding og nytegning av veiledningene:','Andrey Chesnokov og hans digitale minioner'],
   ru:['Инструкции','О Brick Studio','Исходный код Brick Studio','изменения','Модуль изоляции','Инструкции и новые иллюстрации по материалам',
-    'Brick Studio, компилятор для EV3, переработка и перерисовка инструкций:','Андрей Чесноков'],
+    'Brick Studio, компилятор для EV3, переработка и перерисовка инструкций:','Андрей Чесноков и его цифровые миньоны'],
   de:['Anleitungen','Über Brick Studio','Quellcode von Brick Studio','Änderungen','Isolationsmodul','Anleitungen und neue Zeichnungen nach Vorlagen von',
-    'Brick Studio, der EV3-Compiler sowie Überarbeitung und Neuzeichnung der Anleitungen:','Andrey Chesnokov']
+    'Brick Studio, der EV3-Compiler sowie Überarbeitung und Neuzeichnung der Anleitungen:','Andrey Chesnokov und seine digitalen Minions']
 };
 const loading={
   en:['Loading the editor…','The editor could not load. Check the internet connection.','Reload Brick Studio'],
