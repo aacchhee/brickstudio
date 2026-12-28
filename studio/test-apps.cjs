@@ -95,12 +95,12 @@ async function runCase(browser, profile, lang) {
   });
   // Fail closed even when a browser configuration handles offline mode differently.
   await context.route(/^https?:/, route => route.abort());
-  let holdPairing, holdSimulation;
+  let holdPairing, heldReply;
   await page.exposeFunction('nativeCall', async raw => {
     const request = JSON.parse(raw);
     if (request.method === 'connect' && holdPairing) await holdPairing;
     const result = await bridge.call(request, bridge.scenario);
-    if (request.method === 'simulate' && holdSimulation) await holdSimulation;
+    if (request.method === heldReply?.method) await heldReply.wait;
     return result;
   });
   await page.addInitScript(android => {
@@ -172,6 +172,29 @@ async function runCase(browser, profile, lang) {
       await new Promise(resolve => setTimeout(resolve, 20));
     }
     throw Error('Timed out waiting for ' + method + ' bridge request');
+  };
+
+  // Let the OS finish the request but hold back its reply until Stop has failed.
+  const refusedStopDuring = async (method, control) => {
+    const recording = method !== 'simulate';
+    const before = requests(method).length;
+    let finish;
+    heldReply = {method, wait:new Promise(resolve => { finish = resolve; })};
+    try {
+      await control.click();
+      await waitForRequest(method, true, before);
+      bridge.scenario = 'refused';
+      await locator(recording ? 'stopRecording' : 'stopRobot').click();
+      await page.waitForFunction(() => !stopping && connected !== null);
+      await footer(ui('stopFailed'));
+    } finally {
+      finish();
+      heldReply = null;
+      bridge.scenario = 'connected';
+    }
+    await settled();
+    await footer(ui('stopFailed'));
+    if (recording) assert.equal(await locator('dataMessage').innerText(), ui('stopFailed'));
   };
 
   try {
@@ -346,12 +369,19 @@ async function runCase(browser, profile, lang) {
     await locator('closeWiring').click();
 
     const lessonName = requests('export').at(-1).request.name;
+    await refusedStopDuring('ports', await visible('recordings'));
+    await locator('closeData').click();
     await click('recordings');
     assert.ok(await locator('dataDialog').isVisible());
+    await refusedStopDuring('runs', locator('refreshData'));
+    await click('refreshData');
     const saveCsv = page.locator('#savedRuns button:enabled');
     const partialCsv = page.locator('#savedRuns button:disabled');
     assert.equal(await saveCsv.innerText(), ui('captureSave'));
     assert.equal(await partialCsv.innerText(), ui('capturePartial'));
+    await refusedStopDuring('csv', saveCsv);
+    assert.equal(requests('exportCsv').length, 0);
+    await refusedStopDuring('exportCsv', saveCsv);
     await saveCsv.click();
     await settled();
     assert.equal(await locator('dataMessage').innerText(), ui('captureCopy', {rows:2}));
@@ -411,31 +441,24 @@ async function runCase(browser, profile, lang) {
     bridge.scenario = 'wrongBrick';
     await locator('simulate').click();
     await page.waitForFunction(() => playing);
-    assert.ok(await page.evaluate(() => {
-      if (!playing) return false;
+    const controls = await page.evaluate(() => {
+      if (!playing) return null;
+      const labels = [$('simulate').querySelector('span').textContent,
+        $('stopRobot').querySelector('span').textContent, $('simulate').querySelector('b').textContent];
+      if (document.documentElement.classList.contains('symbols') &&
+          getComputedStyle($('stopRobot'), '::after').content !== '"EV3"') return null;
       $('stopRobot').click();
-      return !playing;
-    }));
+      return playing ? null : labels;
+    });
+    assert.deepEqual(controls, [ui('stopSim'), ui('stopRobot'), '×']);
+    assert.notEqual(controls[0], controls[1]);
     await settled();
     await footer(ui('interrupted'));
     await disconnected();
     if (await locator('close').isVisible()) await click('close');
     bridge.scenario = 'connected';
     await connect();
-    let finishSimulation;
-    holdSimulation = new Promise(resolve => { finishSimulation = resolve; });
-    const before = requests('simulate').length;
-    try {
-      await locator('simulate').click();
-      await page.waitForFunction(() => busy && document.querySelector('footer').textContent === t('running'));
-      await waitForRequest('simulate', true, before);
-      assert.equal(requests('simulate').length, before + 1);
-      bridge.scenario = 'refused';
-      await locator('stopRobot').click();
-      await page.waitForFunction(() => !stopping && connected !== null);
-      await footer(ui('stopFailed'));
-    } finally { finishSimulation(); }
-    await settled();
+    await refusedStopDuring('simulate', locator('simulate'));
     assert.equal(await page.evaluate(() => playing), false);
     await footer(ui('stopFailed'));
     if (await locator('close').isVisible()) await click('close');

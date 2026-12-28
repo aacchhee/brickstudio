@@ -468,7 +468,7 @@ ui:
   portHelp: "Slå på Bluetooth og synlighet på EV3. Slå av iPhone/iPad-modus. Par klossen i Bluetooth-innstillingene på denne enheten. Trykk så Koble til EV3 og velg klossen. På Windows kan den vises som en utgående Bluetooth COM-port."
   running: "Kjører"
   completed: "Ferdig"
-  stopSim: "Stopp"
+  stopSim: "Avslutt simulering"
   stoppedSim: "Simuleringen er stoppet"
   problems: "Problemer"
   showProblems: "Vis"

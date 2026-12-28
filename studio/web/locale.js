@@ -37,7 +37,7 @@ function localize(id) {
   }
   for (const method of ['upload','play','direct']) $(method).title=t(method+'Hint');
   for (const button of document.querySelectorAll('.robotStop')) {
-    button.querySelector('span').textContent=t('stopSim');
+    button.querySelector('span').textContent=t('stopRobot');
     button.title=button.ariaLabel=t('stopRobot');
   }
   $('compile').title=t('compileHelp');

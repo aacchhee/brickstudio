@@ -5,10 +5,13 @@ function setupRecording() {
   const motors=['both','degrees','speed'];
   const choices={7:motors,8:motors,1:['touch'],16:['touch'],29:['reflection','ambient','color','rgb'],
     30:['distance'],32:['angle','gyro_rate'],33:['proximity']};
+  // The modal covers the footer. A late read or export must not hide a Stop warning.
+  const superseded=()=>actionStart!==stopCount;
   const guarded=fn=>action(async()=>{
     dialog.setAttribute('aria-busy','true');
     try { await fn(); }
     catch(e) {
+      if (superseded()) return;
       note.textContent=e.message;
       if (!dialog.open) throw e;
     } finally { dialog.removeAttribute('aria-busy'); }
@@ -31,6 +34,7 @@ function setupRecording() {
     files.replaceChildren();
     note.textContent=t('captureRead');
     const {runs,free}=await send('runs');
+    if (superseded()) return;
     note.textContent=t('captureFree',{free});
     if (!runs.length) files.textContent=t('captureEmpty');
     for (const {name,complete,size} of runs) {
@@ -41,7 +45,9 @@ function setupRecording() {
       save.onclick=guarded(async()=>{
         note.textContent=t('captureRead');
         const {source}=await send('csv',{name});
+        if (superseded()) return;
         await send('exportCsv',{name,source});
+        if (superseded()) return;
         note.textContent=t('captureCopy',{rows:source.split('\n').length-2});
       });
       row.append(name+' · '+Math.ceil(size/1024)+' KiB',save);
@@ -59,6 +65,7 @@ function setupRecording() {
     note.textContent=t('captureRead');
     dialog.showModal();
     const {ports}=await send('ports');
+    if (superseded()) return;
     controls(ports);
     await refresh();
   });
@@ -72,7 +79,11 @@ function setupRecording() {
       const channels={};
       for (const menu of $('channels').querySelectorAll('select')) if (menu.value) channels[menu.name]=menu.value;
       if (!Object.keys(channels).length) throw Error(t('captureChannels'));
-      if (withProgram && await blocked()) { dialog.close(); return; }
+      if (withProgram && await blocked()) {
+        if (!superseded()) dialog.close();
+        return;
+      }
+      if (superseded()) return;
       const lesson=withProgram?active():{source:'while True:\n    robot.wait(1)'};
       lesson.capture={channels,period:Number($('period').value),seconds:Number($('secondsData').value)};
       const {mask}=await send('compile',lesson);
@@ -85,7 +96,7 @@ function setupRecording() {
         t(result.running?'captureActive':'captureDone',{name:result.recording});
       status(message);
       if (!result.running && dialog.open) await refresh();
-      note.textContent=message;
+      if (!superseded()) note.textContent=message;
     });
   }
   $('sampleData').onclick=start(false);

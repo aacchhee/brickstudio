@@ -468,7 +468,7 @@ ui:
   portHelp: "On the EV3, turn on Bluetooth and Visibility and turn off iPhone/iPad mode. Pair the brick in Bluetooth settings on this device. Then tap Connect EV3 and select the brick. On Windows, it may appear as an outgoing Bluetooth COM port."
   running: "Running"
   completed: "Finished"
-  stopSim: "Stop"
+  stopSim: "End simulation"
   stoppedSim: "Simulation stopped"
   problems: "Problems"
   showProblems: "Show"

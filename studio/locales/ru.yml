@@ -468,7 +468,7 @@ ui:
   portHelp: "Включите на EV3 Bluetooth и видимость, выключите режим iPhone/iPad. Выполните сопряжение в настройках Bluetooth этого устройства. Нажмите «Подключить EV3» и выберите блок. На Windows он может отображаться как исходящий COM-порт Bluetooth."
   running: "Идёт запуск"
   completed: "Готово"
-  stopSim: "Стоп"
+  stopSim: "Завершить симуляцию"
   stoppedSim: "Симуляция остановлена"
   problems: "Ошибки"
   showProblems: "Показать"

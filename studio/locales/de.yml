@@ -468,7 +468,7 @@ ui:
   portHelp: "Aktiviere Bluetooth und Sichtbarkeit am EV3 und schalte den iPhone/iPad-Modus aus. Kopple den EV3 in den Bluetooth-Einstellungen dieses Geräts. Tippe auf EV3 verbinden und wähle ihn aus. Unter Windows kann er als ausgehender Bluetooth-COM-Port erscheinen."
   running: "Läuft"
   completed: "Fertig"
-  stopSim: "Stopp"
+  stopSim: "Simulation beenden"
   stoppedSim: "Simulation gestoppt"
   problems: "Probleme"
   showProblems: "Anzeigen"

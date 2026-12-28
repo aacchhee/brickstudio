@@ -421,6 +421,10 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
   background:#d392c2; color:#463252; font-weight:650; font-size:15px; border-color:transparent;
 }
 #stopRobot:enabled:hover,#dataDialog #stopRecording:enabled:hover { background:#dfa6cf }
+/* In compact mode reserve the solid square for physical Stop. */
+.symbols #stopRobot { flex-direction:column; gap:2px }
+.symbols #stopRobot::after { content:"EV3"; font-size:11px; line-height:1 }
+#simulate.stop b { font-size:21px; line-height:1 }
 .robotStop:disabled { opacity:.68 }
 .robotStop::before { content:""; width:12px; height:12px; background:currentColor; border-radius:2px }
 #stopRecording { width:100%; margin-bottom:12px }
