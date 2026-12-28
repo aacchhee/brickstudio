@@ -18,24 +18,48 @@ if (location.search === '?android') {
 
 (() => {
   const url = 'https://aacchhee.github.io/brickstudio/editor/build.html';
-  // Revalidate once per launch, without waiting for the network to edit.
-  // A guide that is already open keeps its revision and current step.
+  // A reader can exceed the WebView HTTP cache's per-entry size. Keep just
+  // one copy, and check Pages' Last-Modified before downloading it again.
+  // Drawings use the ordinary HTTP image cache, never this storage.
+  const storage = (async () => {
+    try { return await caches.open('studio-guide-v1'); }
+    catch { return null; }
+  })();
   async function update() {
+    const cache = await storage;
+    let saved;
+    try { saved = await cache?.match(url); } catch {}
     const controller = new AbortController();
     const timeout = setTimeout(()=>controller.abort(),8000);
+    const options = {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
+      redirect:'error', signal:controller.signal};
     try {
-      const response = await fetch(url,{cache:'no-cache',credentials:'omit',
-        referrerPolicy:'no-referrer',redirect:'error',signal:controller.signal});
-      if (!response.ok || Number(response.headers.get('content-length')) > 16000000) return;
-      const html = await response.text();
-      if (html.length < 16000000 && html.includes('id="library"') && html.includes('id="guideNav"')) return html;
-    } catch { /* Offline. Use the packaged reader. */ }
+      const stamp = saved?.headers.get('last-modified');
+      if (stamp) {
+        const check = await fetch(url,{...options,method:'HEAD'});
+        if (check.ok && check.headers.get('last-modified') === stamp) return await saved.text();
+      }
+      const response = await fetch(url,options);
+      if (response.ok && Number(response.headers.get('content-length')) <= 16000000) {
+        const html = await response.text();
+        if (html.length < 16000000 && /<head(\s[^>]*)?>/i.test(html) &&
+            html.includes('id="library"') && html.includes('id="guideNav"')) {
+          const modified = response.headers.get('last-modified');
+          const headers = modified ? {'last-modified':modified} : {};
+          try { await cache?.put(url,new Response(html,{headers})); } catch {}
+          return html;
+        }
+      }
+    } catch { /* Offline. Try the most recently downloaded reader. */ }
     finally { clearTimeout(timeout); }
+    try { return await saved?.text(); } catch { /* Use the bundled reader. */ }
   }
   let latest = update();
-  let book, frame, back, stop, retry, timeout;
+  let book, frame, back, stop, retry, loading, timeout;
   function labels() {
-    book.ariaLabel = frame.title = t('guides');
+    book.ariaLabel = t('guides');
+    if (frame) frame.title = t('guides');
+    loading.textContent = t('guides')+'…';
     back.textContent = '← '+t('guideEditor');
     stop.textContent = t('stopRobot');
     stop.hidden = !connected;
@@ -65,7 +89,11 @@ if (location.search === '?android') {
     }
     window.addEventListener('message',start);
     // A changed or incomplete hosted page must not strand the user.
-    if (html) timeout = setTimeout(()=>load(null),5000);
+    if (html) timeout = setTimeout(async ()=>{
+      clearTimeout(timeout);
+      load(null);
+      try { await (await storage)?.delete(url); } catch {}
+    },5000);
   }
   function create() {
     book = document.createElement('dialog');
@@ -77,7 +105,9 @@ if (location.search === '?android') {
       bar.append(button);
       return button;
     });
-    book.append(bar);
+    loading = document.createElement('p');
+    loading.setAttribute('role','status');
+    book.append(bar,loading);
     document.body.append(book);
     retry.hidden = true;
     back.onclick = ()=>book.close();
@@ -89,6 +119,7 @@ if (location.search === '?android') {
       const {guide,studioLanguage:id,failed,href} = event.data || {};
       if (guide === 'ready') {
         clearTimeout(timeout);
+        loading.hidden = true;
         book.dataset.ready = 'true';
         post({studioLanguage:language});
       }
@@ -105,15 +136,16 @@ if (location.search === '?android') {
       }
     });
   }
-  document.getElementById('guides').onclick = async () => {
-    if (!book) create();
-    if (!frame) {
-      const html = await Promise.race([latest,new Promise(resolve=>setTimeout(resolve,1200))]);
-      if (frame || busy || stopping || document.querySelector('dialog[open]')) return;
-      load(html);
+  document.getElementById('guides').onclick = () => {
+    // Never cover the physical Stop result while it is pending, including
+    // when returning to an already loaded guide.
+    if (busy || stopping || book?.open) return;
+    if (!book) {
+      create();
+      latest.then(load);
     }
     labels();
     book.showModal();
-    post({studioLanguage:language,retryPictures:true});
+    if (frame) post({studioLanguage:language,retryPictures:true});
   };
 })();

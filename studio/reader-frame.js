@@ -35,13 +35,13 @@ window.addEventListener('message',function receive(event) {
   window.removeEventListener('message',receive);
   const html = event.data.html || bundledReader;
   const base = 'https://aacchhee.github.io/brickstudio/editor/';
-  const head = '<head><meta name="referrer" content="no-referrer">'+
+  const head = '<meta name="referrer" content="no-referrer">'+
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob: '+base+
     '; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; base-uri '+base+'; form-action \'none\'">'+
     '<base href="'+base+'"><style>#back{display:none!important}</style>'+
     '<script>('+installReader.toString()+')()<\/script>';
   document.open();
-  document.write(html.replace(/<head>/i,()=>head));
+  document.write(html.replace(/<head(\s[^>]*)?>/i,tag=>tag+head));
   document.close();
 });
 parent.postMessage({guide:'load'},'*');

@@ -250,8 +250,8 @@ def _offline_check(webview, view, report, reopen=False):
         if not condition:
             raise RuntimeError(description)
 
-    def until(expression, description):
-        deadline = monotonic() + 8
+    def until(expression, description, seconds=8):
+        deadline = monotonic() + seconds
         while monotonic() < deadline:
             if evaluate(expression):
                 return
@@ -304,7 +304,7 @@ def _offline_check(webview, view, report, reopen=False):
             status("langChanged")
             require(evaluate("$('play').getAttribute('aria-label') === t('play')"), "Run label did not localize")
             click("guides")
-            until("$('book')?.open && $('book').dataset.ready === 'true'", "Embedded reader did not start")
+            until("$('book')?.open && $('book').dataset.ready === 'true'", "Embedded reader did not start", seconds=20)
             require(evaluate("$('book').querySelector('iframe').title === t('guides')"), "Missing guide label")
             click("guideEditor")
             until("!$('book').open", "Could not return to the editor")

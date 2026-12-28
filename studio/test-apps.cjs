@@ -91,19 +91,24 @@ async function runCase(browser, profile, lang) {
   const network = [];
   const site = 'https://aacchhee.github.io/brickstudio/editor/';
   const live = lang === 'en';
-  let pictures = false;
-  let refreshes = 0, drawings = 0;
+  let pictures = false, revision = 1;
+  const refreshes = [];
+  let drawings = 0;
   page.on('pageerror', error => browserErrors.push(error.message));
   // The editor revalidates just the reader. Simulate a new website revision,
   // an offline launch, failed images and subsequent recovery without live traffic.
   await context.route(/^https?:/, route => {
     const url = route.request().url();
     if (url === site+'build.html') {
-      ++refreshes;
+      refreshes.push(route.request().method());
+      if (!revision) return route.abort();
+      const headers = {'Access-Control-Allow-Origin':'*',
+        'Last-Modified':revision===1?'Sun, 27 Dec 2026 21:31:49 GMT':'Mon, 28 Dec 2026 12:00:00 GMT'};
+      if (route.request().method() === 'HEAD') return route.fulfill({headers,status:200});
       if (live) {
         const html = fs.readFileSync(path.join(__dirname,'dist/editor/build.html'),'utf8');
-        return route.fulfill({body:html.replace('<head>', '<head><meta name="updated">'),
-          contentType:'text/html',headers:{'Access-Control-Allow-Origin':'*'}});
+        return route.fulfill({body:html.replace('<head>', '<head data-revision="'+revision+'"><meta name="updated">'),
+          contentType:'text/html',headers});
       }
     } else if (url.startsWith(site+'illustrations/')) {
       ++drawings;
@@ -264,7 +269,7 @@ async function runCase(browser, profile, lang) {
     await click('save');
     assert.equal(requests('export').at(-1).file, pythonFile);
 
-    assert.equal(refreshes, 1);
+    assert.deepEqual(refreshes,['GET']);
     assert.equal(drawings, 0);
     const beforeGuide = await page.evaluate(()=>JSON.stringify(editor.read()));
     await click('guides');
@@ -302,7 +307,7 @@ async function runCase(browser, profile, lang) {
     const {url} = await waitForRequest('guideLink',true);
     assert.equal(url,site+'proprietary.html?lang='+lang);
     await locator('guideEditor').click();
-    assert.equal(refreshes,1);
+    assert.deepEqual(refreshes,['GET']);
 
     assert.equal(await page.evaluate(() => typeof AIFeedback), 'undefined');
     await click('ai');
@@ -411,6 +416,34 @@ async function runCase(browser, profile, lang) {
     assert.equal(await locator('book').isVisible(),false);
     await footer(ui('noLesson'));
     assert.equal(requests('stop').at(-1).result.stopped, false);
+
+    for (const failure of ['refused','wrongBrick']) {
+      const before = requests('stop').length;
+      bridge.scenario = failure;
+      let release;
+      heldReply = {method:'stop',wait:new Promise(resolve=>{release=resolve;})};
+      try {
+        await click('guides');
+        await locator('guideStop').click();
+        await waitForRequest('stop',true,before);
+        await page.evaluate(()=>$('guides').click());
+        assert.ok(await page.evaluate(()=>stopping && !$('book').open));
+      } finally {
+        release();
+        heldReply = null;
+      }
+      await settled();
+      assert.ok(!await locator('book').isVisible());
+      if (failure === 'refused') {
+        await footer(ui('stopFailed'));
+        assert.ok(await locator('stopRobot').isEnabled());
+      } else {
+        await footer(ui('interrupted'));
+        await disconnected();
+        bridge.scenario = 'connected';
+        await connect();
+      }
+    }
 
     await click('mapPorts');
     await locator('scanPorts').click();
@@ -588,7 +621,23 @@ async function runCase(browser, profile, lang) {
     assert.equal(await locator('code').inputValue(), initial);
     assert.ok(bridge.requests.filter(entry => entry.request.method !== 'init' &&
       !['waitMonitor', 'release'].includes(entry.request.method)).every(entry => entry.request.lang === lang));
-    assert.equal(refreshes,2);
+    if (live) {
+      await click('guides');
+      await page.waitForFunction(() => $('book')?.dataset.ready === 'true');
+      assert.equal(await reader.locator('meta[name=updated]').count(),1);
+    }
+    assert.deepEqual(refreshes,['GET',live?'HEAD':'GET']);
+    if (live && (profile.layout === 'tablet' || profile.layout === '100% DPI')) {
+      // A newer reader supersedes the old one. An offline restart keeps it.
+      for (revision of [2,0]) {
+        await page.reload();
+        await page.waitForSelector('#play:enabled');
+        await click('guides');
+        await page.waitForFunction(() => $('book')?.dataset.ready === 'true');
+        assert.equal(await reader.locator('head').getAttribute('data-revision'),'2');
+      }
+      assert.deepEqual(refreshes,['GET','HEAD','HEAD','GET','HEAD']);
+    }
     assert.deepEqual(browserErrors, []);
     assert.deepEqual(network, []);
   } finally {

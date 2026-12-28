@@ -8,7 +8,7 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 
 - **Android** — Download `BrickStudio-Android.apk`. Use Android 7 or later with a current Android System WebView. Allow installation from the download source if prompted. Pair your brick in Settings and allow Nearby devices when you connect.
 - **Windows** — Extract `BrickStudio-Windows.zip` into a new local folder and open the single `BrickStudio.exe` inside. The runtime is bundled, so no separate `_internal` folder is needed. Use a Windows PC with .NET Framework 4.8 or later. Windows may warn about an unknown publisher. If prompted, install Microsoft's [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
-- **Browser** — Open [Brick Studio](https://aacchhee.github.io/brickstudio/). Editing, **Check** and **Simulate** work offline. Both apps open **Build guides** inside the editor. At launch they check the published reader for updates in the background. If the site is slow or offline, the included reader opens instead. The drawings load as needed and the system can discard cached pictures. Use **Retry pictures** when back online. Following a source link opens the browser.
+- **Browser** — Open [Brick Studio](https://aacchhee.github.io/brickstudio/). Editing, **Check** and **Simulate** work offline. Both apps open **Build guides** inside the editor. At launch they check the published reader for updates in the background. If the site is slow or offline, the apps use the last cached reader or the copy included with the app. The drawings load as needed and the system can discard cached pictures. Use **Retry pictures** when back online. Following a source link opens the browser.
 
 ## Changes since v0.2.1
 

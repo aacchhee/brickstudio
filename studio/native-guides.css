@@ -7,3 +7,4 @@
 #guideStop::before { content:"■ "; }
 #retryDrawings { margin-left:auto; color:#5e3b00; background:#ffdf9e; white-space:normal }
 #book iframe { border:0; width:100%; min-height:0; flex:1 }
+#book>p { margin:24px; color:var(--ink); font-weight:600 }
