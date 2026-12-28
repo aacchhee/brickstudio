@@ -530,7 +530,7 @@ let browser, page, file;
   assert.deepEqual(await checkPort(),['lit_port',['1','2','3','4'],distance]);
   const words=await page.evaluate(() => editor.outline().map(row=>row.words));
   assert.equal(words[1],'drivmotorene skal bremse ved stopp');
-  assert.equal(words[2],'start å kjøre · fart 10 % · sving 0');
+  assert.equal(words[2],'start å kjøre og fortsett · fart 10 % · sving 0');
   assert.equal(words[3],'vent til sensoren i port 4 måler ≤ 5 cm');
   await page.evaluate(() => {
     const port=editor.workspace.getBlocksByType('ev_wait_distance')[0].getInputTargetBlock('A0');

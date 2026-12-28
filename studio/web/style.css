@@ -416,3 +416,62 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 .robotStop:disabled { opacity:.68 }
 .robotStop::before { content:""; width:12px; height:12px; background:currentColor; border-radius:2px }
 #stopRecording { width:100%; margin-bottom:12px }
+
+/* The piano stands under the program, which keeps the room above it. */
+#piano { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--size); display:grid; gap:8px; padding:9px 12px 12px;
+  max-height:78%; overflow:auto; color:var(--ink); background:#fdf5f9; border-top:3px solid #b4387b; box-shadow:0 -8px 26px #22305622 }
+#piano[hidden] { display:none }
+.tuning #surface { bottom:var(--piano) }
+.pianoTop,.lengths { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px }
+#piano>* { width:100%; max-width:1100px; margin-inline:auto }
+#piano button { min-height:42px; min-width:42px; padding:0 9px }
+#piano button[aria-pressed=true] { color:white; background:#b4387b; border-color:#b4387b }
+.pianoMode { display:flex; padding:3px; border-radius:11px; background:#f0dce7 }
+#piano .pianoMode button { min-height:38px; border:0; background:none }
+#piano .pianoMode button[aria-pressed=true] { background:#b4387b }
+#piano .typed { min-width:70px; font-size:17px; font-weight:700; text-decoration:underline dotted; text-underline-offset:4px }
+#piano .done { margin-left:auto; color:white; background:var(--accent); border-color:var(--accent) }
+.lengths { gap:4px; justify-content:center }
+.lengths button { flex:1 1 auto }
+.octaves { display:flex; align-items:center; gap:4px }
+.octaves span { margin-right:3px; font-size:14px; font-weight:600 }
+.octaves button { font-variant-numeric:tabular-nums }
+#piano :is(.pianoMode,.lengths)[hidden],#piano button[hidden] { display:none }
+.keys { position:relative; height:clamp(96px,calc(21vh / var(--size)),160px); --width:calc(100% / var(--count)) }
+#piano .keys button { position:absolute; top:0; min-width:0; padding:0 0 7px; display:flex; align-items:flex-end; justify-content:center;
+  touch-action:none; user-select:none; -webkit-user-select:none; -webkit-tap-highlight-color:transparent }
+#piano .white { left:calc(var(--at)*var(--width)); width:var(--width); height:100%; background:white; border:1px solid #a9b2c4; border-radius:0 0 8px 8px; font-size:15px }
+#piano .black { z-index:1; left:calc(var(--at)*var(--width) - var(--width)*.34); width:calc(var(--width)*.68); height:60%; min-height:0;
+  color:white; background:#25304a; border:1px solid #25304a; border-radius:0 0 6px 6px; font-size:13px }
+#piano .white:active { background:#f6d5e6 } #piano .black:active { background:#7c2756 }
+#canvas .tuned>.blocklyPath { stroke:#ffb400; stroke-width:4px }
+.tiny .tuning .history { top:4px; bottom:auto; right:24px }
+.tiny #piano { padding:7px 6px 9px; gap:6px }
+.tiny .lengths { display:grid; grid-template-columns:repeat(7,1fr) }
+.tiny .octaves { order:1; flex:1 0 100%; justify-content:space-between }
+.tiny #piano .octaves button { flex:1 }
+.tiny #piano .typed { min-width:58px }
+.tiny .pianoTop,.tiny .lengths { gap:5px 4px }
+.tiny #piano button { min-width:36px; min-height:40px; padding-inline:4px }
+.tiny #piano .pianoMode button { padding-inline:8px }
+.tiny #piano .done { min-width:44px }
+.tiny #piano .done span { display:none }
+@media(max-height:480px) {
+  #piano { max-height:86%; gap:5px; padding-block:5px 7px }
+  .keys { height:84px }
+  .octaves span,#piano .done span { display:none }
+  #piano button { min-height:38px }
+}
+
+#value { width:22rem; margin-top:8vh; color:var(--ink) }
+#value label { display:block; margin:0 0 9px; font-size:16px; font-weight:600 }
+#value form>div:not(.actions) { display:flex; gap:7px }
+#value input { flex:1; width:100%; min-width:0; min-height:48px; font-size:20px }
+#value input[aria-invalid=true] { border:2px solid #b12020 }
+#value button { min-height:46px; min-width:46px }
+#value #valueDone { color:white; background:var(--accent); border-color:var(--accent) }
+#value #valueDone:disabled { opacity:.45 }
+/* Names are part of the block, as its menus are. Only slots for blocks and values are white. */
+#canvas .nameField>.blocklyFieldRect { fill:#00000030; stroke:#00000038 }
+#canvas .nameField>.blocklyText { fill:white }
+#canvas .nameField:hover>.blocklyFieldRect { fill:#00000048 }

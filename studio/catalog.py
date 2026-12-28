@@ -43,6 +43,9 @@ BLOCKS = {
     for op in names.split()
 }
 
+# Notes have names here. The library counts them.
+BLOCKS["note"]["args"] = dict(BLOCKS["note"]["args"], note="C4")
+
 # What a student wrote, for the message that blocks have no such step.
 WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "least": "min()",
            "most": "max()", "trunc": "int()", "decimals": "{:.1f}", "total": "sum()", "lowest": "min()",
