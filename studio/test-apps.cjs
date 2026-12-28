@@ -487,7 +487,9 @@ async function runCase(browser, profile, lang) {
       try {
         await click('guides');
         const links = requests('guideLink').length;
-        await reader.locator('#moreRobots').click();
+        // The first visit above checks the pointer. On reopening the guide
+        // exercise keyboard activation independently of scroll restoration.
+        await reader.locator('#moreRobots').press('Enter');
         await waitForRequest('guideLink',true,links);
         await locator('guideStop').click();
         await waitForRequest('stop',true,before);

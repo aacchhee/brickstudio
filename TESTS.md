@@ -18,7 +18,11 @@
   in an isolated API 35 emulator. It checks that Connect, port reads, Run
   and Stop reuse a verified socket, a dropped first Run is never retried,
   and switching, disconnecting and closing release the socket. The upgrade check verifies rejection of
-  the v0.2.1 certificate and saves a lesson across a same-signer update.
+  the v0.2.1 certificate and saves a lesson across a same-signer update with
+  a disposable test key. Signed builds download the uploaded APK, compare
+  every byte and verify its signature. While the earlier preview is available,
+  a signed rehearsal also installs the unmodified download over that preview
+  on the emulator and checks that Nearby devices permission survives.
   Windows marks the ZIP and its single executable as Internet downloads and runs
   the extracted app as a fresh standard user in a path with spaces and Norwegian
   letters. A second launch checks that the saved Python lesson reopens. The packaged WebView2 check exercises local files,

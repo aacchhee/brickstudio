@@ -199,6 +199,12 @@ jobs:
           name: BrickStudio-Android
           path: BrickStudio-Android*.apk
           if-no-files-found: error
+      - name: Verify the downloaded APK and upgrade a permanently signed preview
+        if: github.event_name == 'push' || inputs.sign
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash tools/check-signed-upgrade.sh
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [desktop, android]
