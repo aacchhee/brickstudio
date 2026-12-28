@@ -375,6 +375,7 @@ ui:
   groupRobot: "EV3 robot"
   groupGuides: "Build a robot"
   groupView: "View"
+  madeBy: "Brick Studio and the EV3 compiler by Andrey Chesnokov"
   bin: "Drag blocks here to delete them. Click to get deleted blocks back."
   hideList: "Hide block list"
   showList: "Show block list"

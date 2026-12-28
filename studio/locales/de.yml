@@ -375,6 +375,7 @@ ui:
   groupRobot: "EV3-Roboter"
   groupGuides: "Roboter bauen"
   groupView: "Ansicht"
+  madeBy: "Brick Studio und der EV3-Compiler von Andrey Chesnokov"
   bin: "Blöcke zum Löschen hierher ziehen. Klicken, um gelöschte Blöcke zurückzuholen."
   hideList: "Blockliste ausblenden"
   showList: "Blockliste einblenden"
