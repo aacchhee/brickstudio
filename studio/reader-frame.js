@@ -5,6 +5,8 @@ function installReader() {
   // Size the main drawing inside this frame. Translated captions and the
   // sticky step controls can occupy more room than the page's height estimate.
   document.addEventListener('DOMContentLoaded',()=>{
+    // Overview readers size their own drawings, including photo pages.
+    if (document.getElementById('startBuild')) return;
     const drawings=document.getElementById('drawings');
     const bar=document.querySelector('#workshop .stepBar');
     if (!drawings || !bar) return;
@@ -37,6 +39,9 @@ function installReader() {
   document.addEventListener('error',event=>{
     const img = event.target;
     if (img instanceof HTMLImageElement && img.src.startsWith('https://')) {
+      // Keep the original node and URL for Retry pictures. The standalone
+      // reader otherwise replaces failed drawings with a text placeholder.
+      if (img.closest('#drawings')) event.stopPropagation();
       img.dataset.missing = '';
       report();
     }

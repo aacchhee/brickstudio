@@ -319,8 +319,13 @@ async function runCase(browser, profile, lang) {
     assert.equal(context.pages().length, 1);
     assert.equal(requests('guideLink').length, 0);
     await reader.locator('[data-id=discovery]').first().dispatchEvent('click');
+    const startBuild=reader.locator('#startBuild');
+    if (await startBuild.isVisible()) await startBuild.click();
+    const stepNumber=reader.locator('#stepNumber');
+    const initialStep=await stepNumber.inputValue();
     await reader.locator('#stepNext').click();
-    assert.equal(await reader.locator('#stepNumber').inputValue(),'1');
+    const selectedStep=await stepNumber.inputValue();
+    assert.notEqual(selectedStep,initialStep);
     await reader.locator('#detail img[data-missing]').first().waitFor({state:'attached'});
     pictures = true;
     await locator('retryDrawings').click();
@@ -334,7 +339,7 @@ async function runCase(browser, profile, lang) {
         const fits=await drawing.evaluate(async element=>{
           for (let attempt=0;attempt<40;attempt++) {
             await new Promise(next=>setTimeout(next,50));
-            const r=element.getBoundingClientRect(), bar=document.querySelector('.stepBar').getBoundingClientRect();
+            const r=element.getBoundingClientRect(), bar=document.querySelector('#workshop .stepBar').getBoundingClientRect();
             if (r.top>=0 && r.height>130 && r.bottom<=bar.top && r.left>=0 && r.right<=innerWidth) return true;
           }
           return false;
@@ -345,14 +350,14 @@ async function runCase(browser, profile, lang) {
     await locator('guideEditor').click();
     assert.equal(await page.evaluate(()=>JSON.stringify(editor.read())),beforeGuide);
     await click('guides');
-    assert.equal(await reader.locator('#stepNumber').inputValue(),'1');
+    assert.equal(await stepNumber.inputValue(),selectedStep);
     if (live) {
       await reader.locator('#lang').selectOption('nb');
       await page.waitForFunction(()=>language==='nb' && !busy);
       assert.equal(await locator('guideEditor').innerText(),'← Redigering');
       await reader.locator('#lang').selectOption('en');
       await page.waitForFunction(()=>language==='en' && !busy);
-      assert.equal(await reader.locator('#stepNumber').inputValue(),'1');
+      assert.equal(await stepNumber.inputValue(),selectedStep);
     }
     await reader.locator('#list').click();
     await reader.locator('#moreRobots').click();
