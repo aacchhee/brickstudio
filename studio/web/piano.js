@@ -9,7 +9,7 @@ function noteNumber(text) {
 }
 
 // A piano for every note socket. One key picks the note and plays it.
-// With "Add notes" each key also adds the next block, so a tune is one tap per note.
+// With "Play a tune" each key also adds the next block, so a tune is one tap per note.
 const Piano = (() => {
   const WHITE = [0,2,4,5,7,9,11];
   let workspace, trail = [], template, adding = false, length, base, shown, marked;
@@ -144,7 +144,12 @@ const Piano = (() => {
     const done = button('done','✓',t('pianoDone'),close);
     done.append(make('span','',' '+t('pianoDone')));
     const top = make('div','pianoTop');
-    top.append(modes,typed,back,octaves,done);
+    // On a phone the floating Undo buttons would cover the next note.
+    const history=$('undo').parentElement;
+    if (document.documentElement.classList.contains('tiny')) top.append(history);
+    else if (panel().contains(history)) $('workbench').append(history);
+    top.prepend(modes);
+    top.append(typed,back,octaves,done);
     // The button shows the number of the menu entry. Its full name is the hint.
     const lengths = group('lengths',t('noteLength'));
     for (const key of musicBlocks().specs.rest.args.length) {
@@ -153,7 +158,9 @@ const Piano = (() => {
       lengths.append(el);
     }
     lengths.append(button('rest',t('pianoRest'),'',rest));
-    panel().replaceChildren(top,lengths,group('keys',t('piano')));
+    const hint = make('div','tuneHint',t(template.type === 'ev_rhythm' ? 'tuneBeats' : 'tuneSeconds'));
+    hint.setAttribute('role','status');
+    panel().replaceChildren(top,lengths,hint,group('keys',t('piano')));
     panel().setAttribute('aria-label',t('piano'));
   }
   function drawKeys() {
@@ -214,7 +221,7 @@ const Piano = (() => {
     q('.add').setAttribute('aria-pressed',String(adding));
     q('.typed').textContent = field ? field.getText() : t('pianoRest');
     q('.typed').disabled = !field;
-    q('.back').hidden = q('.rest').hidden = !adding;
+    q('.tuneHint').hidden = q('.back').hidden = q('.rest').hidden = !adding;
     q('.back').disabled = block.id === trail[0];
     q('.lengths').hidden = !rhythmic && !adding;
     for (const el of panel().querySelectorAll('[data-length]')) {
@@ -282,6 +289,7 @@ const Piano = (() => {
   function close() {
     if (panel().hidden) return;
     if (!playing) silence();
+    if (panel().contains($('undo'))) $('workbench').append($('undo').parentElement);
     panel().hidden = true;
     resized.disconnect();
     workspace.removeChangeListener(follow);

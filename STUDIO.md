@@ -137,7 +137,7 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
-Tap a note to open the piano. A key changes the note and plays it. Choose **Add notes** and every key adds the next block, so a tune takes one tap per note. The numbers above the keys are the octave and the note length, and **Rest** adds a pause. **⌫** takes the last added block away. **✓** or Esc closes the piano. With a mouse you can also type the name straight into the note. By touch, tap the name in the piano.
+Tap a note to open the piano. **Change note** edits the current note. **Play a tune** adds a new block for each key you play, just after the current block. Choose **1/2** once and every key adds a half note until you select a different length. Tapping and holding give the same duration. A note block measured in seconds keeps its duration for each new note. **Rest** adds a pause. **⌫** takes the last added block away. **✓** or Esc closes the piano. With a mouse you can also type the name straight into the note. By touch, tap the name in the piano.
 
 A note is a letter with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. Python uses the same names, as in `robot.note('G#5', 0.5)`. The EV3 plays notes from C4 to D♯9. Write the name in the note itself. A variable or a list can't hold a note name yet. Older programs with MIDI numbers, such as `robot.note(60, 0.5)`, still work, and their blocks show the names. [notes.py](studio/notes.py) translates names for the simulator and the EV3.
 

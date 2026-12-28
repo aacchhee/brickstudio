@@ -101,8 +101,12 @@ async function check({name,language,viewport,touch}) {
   await press(key(64));
   assert.deepEqual(await previews(),[3]);
 
+  const hint=page.locator('#piano .tuneHint');
+  assert.ok(await hint.isHidden());
   // Then every key adds a block, once, in front of what followed.
   await press(page.locator('#piano .add'));
+  assert.ok(await hint.isVisible());
+  assert.equal(await hint.innerText(),await page.evaluate(()=>t('tuneBeats')));
   await press(page.locator('#piano [data-length=eighth]'));
   for (const midi of [63,64,63]) await press(key(midi));
   await press(page.locator('#piano .rest'));
@@ -155,6 +159,7 @@ async function check({name,language,viewport,touch}) {
   await press(await slot('ev_note','A0'));
   await press(key(67));
   await press(page.locator('#piano .add'));
+  assert.equal(await hint.innerText(),await page.evaluate(()=>t('tuneSeconds')));
   await press(key(69));
   await press(page.locator('#piano .rest'));
   assert.deepEqual(await previews(),[.5,.5]);
@@ -215,10 +220,11 @@ async function check({name,language,viewport,touch}) {
     await load([note('C4',1)]);
     await press(await slot('ev_rhythm','A0'));
     await press(page.locator('#piano .add'));
+    await press(page.locator('#piano [data-length=halfNote]'));
     await key(64).click({delay:850});
-    assert.equal((await body()).length,2);
-    await key(64).press('Enter');
-    assert.equal((await body()).length,3);
+    await key(65).click();
+    await key(67).press('Enter');
+    assert.deepEqual(await body(),[note('C4',1),note('E4',2),note('F4',2),note('G4',2)]);
     await press(page.locator('#piano .done'));
   }
   // A later tuning at 400 Hz must not disable a preceding C4.
