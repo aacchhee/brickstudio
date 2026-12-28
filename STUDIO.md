@@ -95,17 +95,17 @@ A lesson that reads only once at startup will see the initial value. Use a wait 
 
 ## Block coverage and boundaries
 
-The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 120 operations, including convenience blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
+The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 120 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
 
-| Palette | Operations | Offline behavior |
+| Palette | In the menu | Offline behavior |
 | --- | ---: | --- |
-| Motors | 13 | Running until a condition, timed or measured movement, turning to an angle, ports, direction, speed, power, stop settings, encoder reset and readings |
-| Movement | 12 | Driving until a condition, wheel selection, steering and tank moves, start, stop, speed and braking |
+| Motors | 10 | Running until a condition, timed or measured movement, turning to an angle, ports, direction, speed, power, stop settings, encoder reset and readings |
+| Movement | 8 | Driving until a condition, wheel selection, steering and tank moves, start, stop, speed and braking |
 | Display | 8 | Temporary and persistent images, line or coordinate text, lines, dots, clear and status light |
 | Sound | 7 | Four local effect presets, timed and continuous tones, note names, stop and volume |
 | Events | 11 | Start, sensor and timer edges, conditions, receiving, sending and waiting for messages |
 | Control | 9 | Wait, repeats, forever, until, branches and stopping stacks |
-| Sensors | 28 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote and beacon, touch, distance, gyro, buttons and timer |
+| Sensors | 23 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote and beacon, touch, distance, gyro, buttons and timer |
 | Operators | 16 | Arithmetic, comparisons, logic, random, strings, rounding and maths |
 | Variables | 11 | Variables and one-based list operations |
 | My Blocks | Your own | Make a block with named inputs, use it anywhere and give a value back |
@@ -227,9 +227,24 @@ Still untested: driving on the floor, My Blocks made from blocks, and both apps.
 
 If the gyro angle changes while the robot stands still, unplug the gyro sensor and plug it in again without moving the robot.
 
+### Symbols on the blocks
+
+A symbol stands for a thing, such as a motor, a sensor, a speed or a sound. A word stands for the action. The blocks stay short and look almost the same in every language. The full sentence is one step away: hold the mouse over a block, or press and hold it by touch. Screen readers get the same sentence.
+
+A move has two lines. The first says when it stops, the second gives direction and speed. Tap one of these to open the panel below the program:
+
+- Drag the arrow to choose the path of the robot, or tap one of the seven directions. The dotted lines are the paths of the wheels.
+- Choose the speed with the slider or a gauge, then **forward** or **backward**. A motor turns **clockwise** or **counterclockwise**.
+- Tap the number itself to type another value. With a mouse you can also type straight into the block.
+- The arrow keys move the arrow and the slider. **✓** or Esc closes the panel.
+
+A variable or a calculation still fits into every slot. The symbol then stands in front of it. Colors show as dots, with their names in the open menu and in the full sentence.
+
+[symbols.js](studio/web/symbols.js) draws the symbols and [drive.js](studio/web/drive.js) is the panel. In the YAML files, `blocks` holds the full sentence and `symbols` the short label. `{motor}` in a label places a symbol, and `\n` starts the second line. The validator checks that all languages use the same symbols and inputs.
+
 ## Building and reviewing
 
-The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown and `%5` is the reference-point dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
+The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `symbols`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown and `%5` is the reference-point dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
 
 Edit model instructions using the [step plan standard](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md) in ev3-models. Regenerate and check the reader before staging it.
 

@@ -24,6 +24,7 @@ function createEditor(commands, groups) {
   const sensorPorts = ['1','2','3','4'];
   const portSockets = new Map();
   function upgradeShadows(block) {
+    Symbols.upgrade(block);
     if (['ev_note','ev_rhythm','ev_set_pitch','ev_frequency'].includes(block.type)) {
       const note = block.inputs?.A0?.shadow;
       const midi = note?.type === 'lit_string' ? noteNumber(note.fields.VALUE) : NaN;
@@ -79,12 +80,19 @@ function createEditor(commands, groups) {
       // The piano opens for every pointer. A mouse or keyboard can also type at once.
       showEditor_(event,...how) {
         const {MOBILE,ANDROID,IPAD} = B.utils.userAgent;
+        DrivePanel.close();
         Piano.open(this);
         if (!MOBILE && !ANDROID && !IPAD && !['touch','pen'].includes(event?.pointerType)) super.showEditor_(event,...how);
       }
       type() { askingFor(this,() => super.showEditor_()); }
     });
   }
+  if (B.Extensions.isRegistered('full_sentence')) B.Extensions.unregister('full_sentence');
+  B.Extensions.register('full_sentence',function() {
+    const tip = this.tooltip;
+    this.setTooltip(() => [say(this),tip].filter(Boolean).join('\n'));
+  });
+  Symbols.install();
   // Moving A4 moves the whole scale. Say how far.
   if (B.Extensions.isRegistered('note_shift')) B.Extensions.unregister('note_shift');
   B.Extensions.register('note_shift',function() {
@@ -100,10 +108,11 @@ function createEditor(commands, groups) {
     };
     this.setOnChange(show);
   });
-  // A move that holds its own stop condition always shows one, also when the student takes it out again.
-  const untils = ['drive_until','motor_until'];
+  // A step that ends on a condition always shows one, also when the student takes it out again.
+  const untils = ['drive_until','motor_until','wait_until'];
   const touched = {type:'ev_pressed', fields:{A1:'pressed'},
     inputs:{A0:{shadow:{type:'lit_port', fields:{VALUE:'1'}}}}};
+  const sentence = op => blocks[op].tip ? t(op) : pack().blocks[op];
   const literal = {
     number: {type:'field_lesson_number', value:1},
     string: {type:'field_input', text:'Hello'},
@@ -117,11 +126,12 @@ function createEditor(commands, groups) {
     args0:[{type:'field_dropdown', name:'VALUE', options:sensorPorts.map(port => [port,port])}]});
   definitions.push({type:'lit_note', message0:'%1', output:null, colour:groups.Sound, tooltip:t('noteTip'),
     args0:[{type:'field_note_pitch', name:'VALUE', value:60}]});
+  definitions.push(...Symbols.definitions(groups));
   const categories = Object.entries(groups).map(([name, colour]) => ({
     kind:'category', name, colour, contents:[]
   }));
   for (const [op, spec] of Object.entries(blocks)) {
-    const {group, args, kind} = spec, label = spec.tip ? t(op) : pack().blocks[op];
+    const {group, args, kind} = spec, label = pack().symbols[op] || sentence(op);
     if (OWN.includes(op)) continue;
     if (typeof args.port === 'number') portSockets.set('ev_'+op,'A'+Object.keys(args).indexOf('port'));
     const def = {type:'ev_'+op, message0:label.replace(/%(?!\d)/g,'%%'),
@@ -141,7 +151,7 @@ function createEditor(commands, groups) {
     }
     if (['when_angle','wait_angle','angle_is','angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
     if (['steer','start_steer','drive','start_drive'].includes(op)) def.tooltip = t('steeringTip');
-    if (untils.includes(op)) def.tooltip = t('untilTip')+(op === 'drive_until' ? '\n'+t('steeringTip') : '');
+    if (['drive_until','motor_until'].includes(op)) def.tooltip = t('untilTip')+(op === 'drive_until' ? '\n'+t('steeringTip') : '');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
     if (spec.tip) def.tooltip = t(spec.tip);
@@ -154,6 +164,10 @@ function createEditor(commands, groups) {
         {type:'field_dropdown', name:'MODE', options:['absolute','relative'].map(v => [choice(v),v])}
       );
       def.tooltip = t('motorTargetTip');
+    }
+    if (pack().symbols[op]) {
+      Symbols.place(def,op);
+      def.extensions = [...(def.extensions || []),'full_sentence'];
     }
     definitions.push(def);
     const argsDefault = Object.values(args).map(x => Array.isArray(x) ? x[0] : isName(x) ? x.slice(1) : x);
@@ -193,6 +207,28 @@ function createEditor(commands, groups) {
     const {x,y} = first?.getRelativeToSurfaceXY() ?? {x:CELL,y:0}, top = y*scale;
     workspace.scroll((CELL-x)*scale,top >= 0 && top < viewHeight/3 ? 0 : CELL*scale-top);
   };
+
+  // Name the blocks once after a change, not once for every event of it.
+  let naming;
+  workspace.addChangeListener(event => {
+    if (event.isUiEvent || naming) return;
+    naming = requestAnimationFrame(() => {
+      naming = null;
+      for (const b of workspace.getAllBlocks(false)) {
+        if (!pack().symbols[b.type.slice(3)]) continue;
+        const root = b.getSvgRoot(), words = say(b);
+        if (root.getAttribute('aria-label') === words) continue;
+        root.setAttribute('role','group');
+        root.setAttribute('aria-label',words);
+      }
+    });
+  });
+  // Touch screens have no pointer to hover with. A long press opens this menu.
+  const menu = B.ContextMenuRegistry.registry;
+  if (menu.getItem('fullSentence')) menu.unregister('fullSentence');
+  menu.register({id:'fullSentence', scopeType:B.ContextMenuRegistry.ScopeType.BLOCK, weight:0, callback() {},
+    displayText:({block}) => say(block),
+    preconditionFn:({block}) => pack().symbols[block.type.slice(3)] ? 'enabled' : 'hidden'});
 
   const own = installOwnBlocks(workspace,blocks);
   function stack(body) {
@@ -269,7 +305,7 @@ function createEditor(commands, groups) {
       // Python shows the name of a note. The older pitch and frequency blocks count with it.
       if (b.type === 'lit_note' && ['ev_note','ev_rhythm'].includes(b.getParent()?.type) &&
           Number.isInteger(Number(v)) && v >= 0 && v < 128) return noteName(Number(v)).replace('♯','#');
-      if (['lit_number','lit_port','lit_note'].includes(b.type)) return Number(v);
+      if (['lit_number','lit_port','lit_note'].includes(b.type) || Symbols.isNumber(b.type)) return Number(v);
       return b.type === 'lit_boolean' ? v === 'true' : v;
     }
     const op = b.type.slice(3), {kind,args} = blocks[op];
@@ -321,8 +357,27 @@ function createEditor(commands, groups) {
     }
     return b;
   }
+  // A block with symbols still has its full sentence: as a hint, in the menu of a long press and for screen readers.
+  function speak(b) {
+    const op = b.type.slice(3), value = name => {
+      const field = b.getField(name);
+      if (field) return field.getText();
+      const child = b.getInputTargetBlock(name);
+      if (!child) return '…';
+      if (!child.type.startsWith('lit_')) return '('+say(child)+')';
+      if (Symbols.isNumber(child.type)) return String(child.getFieldValue('VALUE')).replace(/^-/,'−');
+      const text = child.getField('VALUE').getText();
+      return op === 'motor_to' ? text.replace(/^-/,'−') : text;
+    };
+    return sentence(op).split(/(%\d+)/).reduce((line,part) => {
+      const slot = /^%(\d+)$/.exec(part)?.[1];
+      const text = slot ? value(op === 'motor_to' && slot > 3 ? ['UNIT','MODE'][slot-4] : 'A'+(slot-1)) : part;
+      return (text.startsWith('°') ? line.trimEnd() : line)+text;
+    },'')+(b.getFieldValue('SHIFT') ? ' '+b.getFieldValue('SHIFT') : '');
+  }
   // The program as a list of what each block says, for a reader without the picture.
   function say(b) {
+    if (pack().symbols[b.type.slice(3)]) return speak(b);
     // The other branch has its own row. Keep punctuation inside student text intact.
     const words = [];
     for (const input of b.inputList) {

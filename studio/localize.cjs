@@ -8,6 +8,7 @@ const python = ['../.venv/Scripts/python.exe','../.venv/bin/python'].find(s => f
   || (process.platform === 'win32' ? 'python' : 'python3');
 const command = "import json,sys; sys.path.insert(0,'..'); from studio.catalog import BLOCKS, GROUPS; print(json.dumps([BLOCKS,GROUPS]))";
 const [blocks,groups] = JSON.parse(execFileSync(python,['-I','-c',command], {encoding:'utf8'}));
+const Symbols = require('./web/symbols.js');
 const music = require('./web/music.js')().specs;
 const choices = new Set(['true','false','absolute','relative']);
 for (const spec of Object.values({...blocks,...music})) {
@@ -33,24 +34,29 @@ function validate(pack, id, base) {
     [id === 'ru' ? '°/с' : '°/s']:['gyro_rate']
   };
   for (const [unit,ops] of Object.entries(units)) {
-    for (const op of ops) {
-      const label = pack.blocks[op].replace(/%\d+/g,'');
-      assert.ok(label.includes(unit),id+'/'+op+' needs '+unit);
+    for (const op of ops) for (const label of [pack.blocks[op],pack.symbols[op]]) {
+      // A slot for speed shows its own unit.
+      if (!label || (unit === '%' && label === pack.symbols[op] && Symbols.slots[op])) continue;
+      assert.ok(label.replace(/%\d+/g,'').includes(unit),id+'/'+op+' needs '+unit);
     }
   }
   for (const op of ['tank','start_tank'])
     assert.equal(pack.blocks[op].match(/%(?!\d)/g)?.length,2,id+'/'+op+' needs two speeds in %');
-  const schema = {groups, blocks, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
+  for (const [op,label] of Object.entries(pack.symbols))
+    for (const [,name] of label.matchAll(/\{(\w+)\}/g)) assert.ok(Symbols.THINGS[name],id+'/symbols/'+op+' has no symbol '+name);
+  const schema = {groups, blocks, symbols:base.symbols, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
   assert.deepEqual(keys(pack),keys(schema),id);
   for (const group of keys(schema)) {
     assert.deepEqual(keys(pack[group]),keys(schema[group]),id+'/'+group);
     for (const [key,text] of Object.entries(pack[group])) {
       const path = id+'/'+group+'/'+key;
       assert.ok(typeof text === 'string' && text.trim(),path);
-      const required = group === 'blocks' ?
-        Array.from({length:keys(blocks[key].args).length+(editorFields[key] || 0)},(_,i) => '%'+(i+1)) :
+      const signature = blocks[key] || music[key];
+      const required = ['blocks','symbols'].includes(group) ?
+        Array.from({length:keys(signature.args).length+(editorFields[key] || 0)},(_,i) => '%'+(i+1)) :
         placeholders(base[group][key]);
-      assert.deepEqual(placeholders(text),required,path);
+      if (group === 'symbols') required.push(...placeholders(base.symbols[key]).filter(name => name.startsWith('{')));
+      assert.deepEqual(placeholders(text),required.sort(),path);
     }
   }
 }

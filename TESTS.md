@@ -12,6 +12,7 @@
 - [Brick Studio](tests) checks lessons, file exchange, indentation, text
   preservation, bytecode from blocks, diagnostics, Python, previews, practice
   and transport. Browser tests cover the editor, guide reader, custom blocks, the piano,
+  the panel for direction and speed,
   step reviews, AI feedback and the full offline website. Android runs unit and
   emulator tests. Windows opens the packaged app and compiles the chime.
 
