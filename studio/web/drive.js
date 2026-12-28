@@ -1,6 +1,6 @@
 // One panel for direction and speed. It draws the path the robot will take, and the path can be dragged.
 const DrivePanel = (() => {
-  const WIDTH = 340, HEIGHT = 190, X = WIDTH/2, Y = 106, HALF = 20;
+  const WIDTH = 340, HEIGHT = 190, X = WIDTH/2, Y = HEIGHT/2, HALF = 20;
   let block, workspace, turn, speed, side, backward, marked, dragging;
   const panel = () => $('drive');
   const make = (tag,className,text='') => Object.assign(document.createElement(tag),{className,textContent:text});
@@ -16,7 +16,7 @@ const DrivePanel = (() => {
   // The robot then circles around a point this far to its side.
   const radius = value => HALF*(100/Math.abs(value)-1);
   function track(value,offset=0) {
-    const bend = value ? Math.sign(value)/radius(value) : 0, end = Math.min(86,bend ? 5/Math.abs(bend) : 86), points = [];
+    const bend = value ? Math.sign(value)/radius(value) : 0, end = Math.min(80,bend ? 5/Math.abs(bend) : 80), points = [];
     for (let i=0; i<=40; i++) {
       const way = end*i/40*(backward ? -1 : 1), angle = bend*way;
       const x = bend ? (1-Math.cos(angle))/bend : 0, y = bend ? Math.sin(angle)/bend : way;
@@ -30,6 +30,7 @@ const DrivePanel = (() => {
     const wing = turned => (x-head*Math.sin(to+turned))+' '+(y+head*Math.cos(to+turned));
     return `M${wing(.7)}L${x} ${y}L${wing(-.7)}`;
   }
+  const direction = value => Symbols.words.turn(backward && Math.abs(value)===100 ? -value : value);
   function drawRoad() {
     const road = panel().querySelector('.road'), value = Math.max(-100,Math.min(100,amount(turn)));
     const wheel = x => shape('rect',{x:x-4,y:Y-9,width:8,height:18,rx:3,class:'wheel'});
@@ -44,7 +45,7 @@ const DrivePanel = (() => {
       road.replaceChildren(...[-HALF,HALF].map(offset => shape('path',{class:'rut',d:curve(track(value,offset))})),
         shape('path',{class:'path',d:curve(path)+arrow(path.at(-1))}),...robot,shape('circle',{class:'grip',cx:x,cy:y,r:12}));
     }
-    const label = Symbols.words.turn(amount(turn));
+    const label = direction(amount(turn));
     panel().querySelector('.turnNow').textContent = label;
     road.setAttribute('aria-valuenow',value);
     road.setAttribute('aria-valuetext',label);
@@ -61,6 +62,7 @@ const DrivePanel = (() => {
       for (const el of all('[data-turn]')) {
         const value=Number(el.dataset.turn);
         press(el,value===amount(turn));
+        el.title=el.ariaLabel=direction(value);
         el.querySelector('path').setAttribute('d',Symbols.draw.turn(value,backward));
       }
     }

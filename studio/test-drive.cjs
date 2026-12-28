@@ -110,14 +110,24 @@ async function check({name,language,viewport,touch}) {
   await pick('[data-way="1"]');
   assert.deepEqual(await body(),[drive([50,1,'seconds',80])]);
 
+  await pick('[data-turn="0"]');
+  await pick('[data-way="-1"]');
+  assert.ok(await page.evaluate(()=>{
+    const road=document.querySelector('#drive .road'), grip=road.querySelector('.grip').getBBox();
+    return grip.y>=0 && grip.y+grip.height<=road.viewBox.baseVal.height;
+  }));
   // At full steering the spin switches sides when the speed is reversed.
   for (const value of [-100,100]) {
     await pick('[data-turn="'+value+'"]');
     for (const way of [-1,1]) {
       await pick('[data-way="'+way+'"]');
-      assert.ok(await page.evaluate(([value,way])=>
-        document.querySelector('#drive [data-turn][aria-pressed=true] path').getAttribute('d')===
-          Symbols.draw.turn(value*way),[value,way]));
+      assert.ok(await page.evaluate(([value,way])=>{
+        const preset=document.querySelector('#drive [data-turn][aria-pressed=true]');
+        const label=Symbols.words.turn(value*way);
+        return preset.querySelector('path').getAttribute('d')===Symbols.draw.turn(value*way) &&
+          preset.ariaLabel===label && document.querySelector('#drive .turnNow').textContent===label &&
+          document.querySelector('#drive .road').getAttribute('aria-valuetext')===label;
+      },[value,way]));
     }
   }
   // Any other number can be typed.
