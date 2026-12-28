@@ -23,34 +23,43 @@ const Piano = (() => {
   };
   const lengthSlot = block => ({ev_rhythm:'A1',ev_rest:'A0'})[block?.type];
   const melodic = () => ['ev_rhythm','ev_note'].includes(template.type);
-  // Preview literal tunings preceding this note in its stack. Later
-  // assignments cannot affect it. Dynamic values need the full simulator.
-  function tuning() {
+  // Preview literal settings before the note. Expressions need the simulator.
+  function setting(type,name,fallback) {
     let block=active(), delta=0;
-    const own=template.type==='ev_frequency';
-    if (!own) {
-      while ((block=block?.getPreviousBlock())) {
-        if (block.type==='ev_tuning' ||
-            (block.type==='ev_set' && block.getFieldValue('A0')==='a4_hz')) break;
-        if (block.type==='ev_change' && block.getFieldValue('A0')==='a4_hz') {
-          const by=block.getInputTargetBlock('A1');
-          if (by?.type!=='lit_number') return 440;
-          delta+=Number(by.getFieldValue('VALUE'));
-        }
-      }
+    while ((block=block?.getPreviousBlock())) {
+      const variable=block.type==='ev_set' || block.type==='ev_change';
+      if (block.type!==type && !(variable && block.getFieldValue('A0')===name)) continue;
+      const input=block.getInputTargetBlock(variable?'A1':'A0');
+      if (input?.type!=='lit_number') return fallback;
+      delta+=Number(input.getFieldValue('VALUE'));
+      if (block.type!=='ev_change') return delta>0 && Number.isFinite(delta) ? delta : fallback;
     }
-    const value=block?.getInputTargetBlock(own || block.type==='ev_set' ? 'A1' : 'A0');
-    const hz=(value?.type==='lit_number' ? Number(value.getFieldValue('VALUE')) : 440)+delta;
-    return hz > 0 ? hz : 440;
+    return fallback+delta>0 ? fallback+delta : fallback;
+  }
+  function tuning() {
+    if (template.type!=='ev_frequency') return setting('ev_tuning','a4_hz',440);
+    const input=active()?.getInputTargetBlock('A1');
+    const hz=input?.type==='lit_number' && Number(input.getFieldValue('VALUE'));
+    return hz>0 ? hz : 440;
+  }
+  const lengths=musicBlocks().lengths;
+  function duration() {
+    if (template.type==='ev_rhythm') return lengths[length]/setting('ev_tempo','tempo_bpm',120);
+    if (template.type==='ev_note') {
+      const input=active()?.getInputTargetBlock(active().type==='ev_wait'?'A0':'A1');
+      if (input?.type==='lit_number') return Number(input.getFieldValue('VALUE'));
+    }
+    return .4;
   }
   const frequency = (midi,hz=tuning()) => Math.round(hz*2**((midi-69)/12));
   // The EV3 plays 250 to 10000 Hz.
   const playable = (midi,hz) => midi >= 0 && midi < 128 && frequency(midi,hz) >= 250 && frequency(midi,hz) <= 10000;
   async function sound(midi) {
     if (playing) return;
+    const hz=frequency(midi), seconds=duration();
     prepareAudio();
     try { if (audio.state !== 'running') await audio.resume(); } catch { return; }
-    tone(frequency(midi),.4,60);
+    if (!playing && !panel().hidden && Number.isFinite(seconds)) tone(hz,seconds,60);
   }
   function grouped(change) {
     const before = Blockly.Events.getGroup();
@@ -272,6 +281,7 @@ const Piano = (() => {
   }
   function close() {
     if (panel().hidden) return;
+    if (!playing) silence();
     panel().hidden = true;
     resized.disconnect();
     workspace.removeChangeListener(follow);

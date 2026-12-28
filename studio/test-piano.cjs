@@ -67,6 +67,12 @@ async function check({name,language,viewport,touch}) {
     await page.waitForSelector('#value',{state:'hidden'});
     await page.evaluate(() => new Promise(next => setTimeout(next,30)));
   };
+  await page.evaluate(()=>{
+    const play=tone;
+    window.previews=[];
+    tone=(hz,seconds,level)=>{ previews.push(seconds); play(hz,seconds,level); };
+  });
+  const previews=()=>page.evaluate(()=>window.previews.splice(0));
   const beats = count => ({op:'divide',args:[count*60,{op:'variable',args:['tempo_bpm']}]});
   const note = (pitch,count) => ({op:'note',args:[pitch,beats(count)]});
   const tempo = {op:'set',args:['tempo_bpm',120]}, last = {op:'wait',args:[1]};
@@ -91,6 +97,9 @@ async function check({name,language,viewport,touch}) {
   assert.deepEqual(await body(),[tempo,note('E4',6),last]);
   assert.equal(await key(64).getAttribute('aria-pressed'),'true');
   assert.equal(await page.evaluate(() => audio?.state),'running');
+  assert.deepEqual(await previews(),[.5,.5]);
+  await press(key(64));
+  assert.deepEqual(await previews(),[3]);
 
   // Then every key adds a block, once, in front of what followed.
   await press(page.locator('#piano .add'));
@@ -100,6 +109,7 @@ async function check({name,language,viewport,touch}) {
   await press(page.locator('#piano [data-length=fourWhole]'));
   await press(page.locator('#piano .octaves button').filter({hasText:/^5$/}));
   await press(key(81));
+  assert.deepEqual(await previews(),[.25,.25,.25,8]);
   const tune = [tempo,note('E4',6),note('D#4',.5),note('E4',.5),note('D#4',.5),{op:'wait',args:[beats(.5)]},note('A5',16),last];
   assert.deepEqual(await body(),tune);
   assert.deepEqual(await page.evaluate(async () => (await send('simulate',{program:editor.read(),seconds:30})).events.map(e => e[2])),
@@ -131,6 +141,15 @@ async function check({name,language,viewport,touch}) {
   await press(page.locator('#piano .done'));
   assert.ok(await page.locator('#piano').isHidden());
 
+  await load([{op:'set',args:['tempo_bpm',60]},note('C4',1),tempo]);
+  await press(await slot('ev_rhythm','A0'));
+  await previews();
+  await press(key(62));
+  await press(page.locator('#piano [data-length=halfNote]'));
+  await press(key(64));
+  assert.deepEqual(await previews(),[1,2]);
+  await press(page.locator('#piano .done'));
+
   // Notes in seconds have no lengths. Older pitch blocks open the piano too.
   await load([{op:'note',args:['C4',.5]},last,{op:'set',args:['note_pitch',60]}]);
   await press(await slot('ev_note','A0'));
@@ -138,6 +157,7 @@ async function check({name,language,viewport,touch}) {
   await press(page.locator('#piano .add'));
   await press(key(69));
   await press(page.locator('#piano .rest'));
+  assert.deepEqual(await previews(),[.5,.5]);
   assert.ok(await page.locator('#piano [data-length=whole]').isHidden());
   assert.deepEqual((await body()).slice(0,4),[{op:'note',args:['G4',.5]},{op:'note',args:['A4',.5]},{op:'wait',args:[.5]},last]);
   await press(await slot('ev_set_pitch','A0'));
