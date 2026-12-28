@@ -100,6 +100,7 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     // A slower window that selected an earlier pending bundle cannot
     // overwrite the newer active slot or delete a different pending one.
+    manifest=next;
     const stale=await page.evaluate(async()=>{
       const u=studioUpdates, current=await u.select();
       const old={...current,slot:'pending',manifest:{...current.manifest,revision:current.manifest.revision-1}};
