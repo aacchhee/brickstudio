@@ -305,6 +305,10 @@ def _offline_check(webview, view, report, reopen=False):
             until(f"document.documentElement.lang === '{language}'", f"Language did not switch to {language}")
             status("langChanged")
             require(evaluate("$('play').getAttribute('aria-label') === t('play')"), "Run label did not localize")
+            controls = Path(__file__).parent / "checks" / "controls.js"
+            evaluate(controls.read_text(encoding="utf-8"))
+            until("!!window.controlsResult", "Panel checks timed out", seconds=30)
+            require(evaluate("window.controlsResult") == "passed", str(evaluate("window.controlsResult")))
             click("guides")
             until("$('book')?.open && $('book').dataset.ready === 'true'", "Embedded reader did not start", seconds=20)
             require(evaluate("$('book').querySelector('iframe').title === t('guides')"), "Missing guide label")

@@ -2,6 +2,36 @@
 // document in the editor DOM or grant the reader access to native methods.
 'use strict';
 function installReader() {
+  // Size the main drawing inside this frame. Translated captions and the
+  // sticky step controls can occupy more room than the page's height estimate.
+  document.addEventListener('DOMContentLoaded',()=>{
+    const drawings=document.getElementById('drawings');
+    const bar=document.querySelector('#workshop .stepBar');
+    if (!drawings || !bar) return;
+    let frame;
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame=requestAnimationFrame(()=>{
+        const lead=drawings.querySelector('.lead');
+        const plate=lead?.querySelector(':scope > .plate,:scope > .panes');
+        if (!plate || !plate.offsetWidth || !bar.offsetHeight) return;
+        const box=lead.getBoundingClientRect(), picture=plate.getBoundingClientRect();
+        const scale=box.width/lead.offsetWidth;
+        const top=Math.max(0,box.top+scrollY);
+        const room=innerHeight-bar.getBoundingClientRect().height-top-8;
+        const height=Math.floor((room-(box.height-picture.height))/scale);
+        // On very short screens retain a readable drawing and allow scrolling.
+        const value=Math.max(150,height)+'px';
+        if (lead.style.getPropertyValue('--lead')!==value) lead.style.setProperty('--lead',value);
+      });
+    }
+    const observer=new ResizeObserver(schedule);
+    for (const control of [bar, document.querySelector('header'), document.getElementById('guideNav'),
+      document.getElementById('chapters'), document.getElementById('intro')]) if (control) observer.observe(control);
+    new MutationObserver(schedule).observe(drawings,{childList:true});
+    window.addEventListener('resize',schedule);
+    schedule();
+  });
   const drawings = () => document.querySelectorAll('img[data-missing]');
   const report = () => parent.postMessage({guide:'pictures',failed:!!drawings().length},'*');
   document.addEventListener('error',event=>{

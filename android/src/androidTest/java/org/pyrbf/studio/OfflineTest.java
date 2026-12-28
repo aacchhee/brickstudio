@@ -1,6 +1,9 @@
 package org.pyrbf.studio;
 
 import android.os.Build;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import org.json.JSONArray;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.WebView;
@@ -532,6 +535,56 @@ public final class OfflineTest {
             assertEquals(0, stopped.getCount());
             assertFalse(run.closed);
             assertEquals("true", eval(app, "connected?.battery === 37 && !$('stopRobot').disabled"));
+        }
+    }
+
+    @Test public void touchPanelsAndExamples() throws Exception {
+        String script;
+        try (InputStream file = InstrumentationRegistry.getInstrumentation().getContext()
+                .getAssets().open("controls.js")) {
+            script = new String(file.readAllBytes(), StandardCharsets.UTF_8);
+        }
+        try (var app = fresh()) {
+            app.onActivity(activity -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
+            until(app, "innerHeight > innerWidth");
+            eval(app, "$('larger').click(); window.testPointer=true");
+            for (int width : new int[]{800, 360}) {
+                app.onActivity(activity -> {
+                    WebView web = webView(activity);
+                    var layout = web.getLayoutParams();
+                    layout.width = Math.round(width * activity.getResources().getDisplayMetrics().density);
+                    web.setLayoutParams(layout);
+                });
+                until(app, "Math.abs(innerWidth-" + width + ")<=2");
+                for (String lang : new String[]{"nb", "ru", "de", "en"}) {
+                    eval(app, "$('language').value='" + lang + "'; $('language').dispatchEvent(new Event('change'))");
+                    until(app, "!busy && language==='" + lang + "'");
+                    eval(app, script);
+                    for (int i=0; i<300; i++) {
+                        String result = eval(app, "window.controlsResult");
+                        if (!"null".equals(result)) break;
+                        String point = eval(app, "window.testPoint || null");
+                        if (!"null".equals(point)) {
+                            JSONArray pos = new JSONArray(point);
+                            float x = (float) pos.getDouble(0), y = (float) pos.getDouble(1);
+                            app.onActivity(activity -> {
+                                WebView web = webView(activity);
+                                float ratio = web.getWidth() / (float) width;
+                                long start = SystemClock.uptimeMillis();
+                                for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                                    MotionEvent tap = MotionEvent.obtain(start, start + action * 40L,
+                                            action, x * ratio, y * ratio, 0);
+                                    web.dispatchTouchEvent(tap);
+                                    tap.recycle();
+                                }
+                            });
+                            eval(app, "window.testPoint=null");
+                        }
+                        Thread.sleep(100);
+                    }
+                    assertEquals(lang + " at " + width, JSONObject.quote("passed"), eval(app, "window.controlsResult"));
+                }
+            }
         }
     }
 

@@ -313,6 +313,22 @@ async function runCase(browser, profile, lang) {
     await locator('retryDrawings').click();
     await reader.locator('#detail img[data-missing]').first().waitFor({state:'detached'});
     assert.ok(drawings > 0);
+    if (profile.layout==='tablet') {
+      for (const size of [{width:1120,height:800},{width:1024,height:600},viewport]) {
+        await page.setViewportSize(size);
+        const drawing=reader.locator('#drawings .lead .plate').first();
+        await drawing.waitFor();
+        const fits=await drawing.evaluate(async element=>{
+          for (let attempt=0;attempt<40;attempt++) {
+            await new Promise(next=>setTimeout(next,50));
+            const r=element.getBoundingClientRect(), bar=document.querySelector('.stepBar').getBoundingClientRect();
+            if (r.top>=0 && r.height>130 && r.bottom<=bar.top && r.left>=0 && r.right<=innerWidth) return true;
+          }
+          return false;
+        });
+        assert.ok(fits,'Guide behind step controls at '+size.width+' in '+lang);
+      }
+    }
     await locator('guideEditor').click();
     assert.equal(await page.evaluate(()=>JSON.stringify(editor.read())),beforeGuide);
     await click('guides');

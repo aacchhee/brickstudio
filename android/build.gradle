@@ -19,6 +19,7 @@ android {
     if (System.getenv('STUDIO_TEST_STORE')) {
         signingConfigs.debug.storeFile = file(System.getenv('STUDIO_TEST_STORE'))
     }
+    sourceSets.androidTest.assets.srcDirs = ['../studio/checks']
     sourceSets.main.assets.srcDirs = ['../studio/dist/native-editor']
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
