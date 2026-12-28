@@ -191,6 +191,16 @@ async function check({name,language,viewport,touch}) {
     return [block.getField('A0'),block.getInputTargetBlock('A1').getField('VALUE')].map(field =>
       getComputedStyle(field.getSvgRoot().querySelector('.blocklyText')).fill);
   }));
+  if (!touch) {
+    await load([note('C4',1)]);
+    await press(await slot('ev_rhythm','A0'));
+    await press(page.locator('#piano .add'));
+    await key(64).click({delay:850});
+    assert.equal((await body()).length,2);
+    await key(64).press('Enter');
+    assert.equal((await body()).length,3);
+    await press(page.locator('#piano .done'));
+  }
   // A later tuning at 400 Hz must not disable a preceding C4.
   await load([{op:'note',args:['C4',0.5]},{op:'set',args:['a4_hz',400]}]);
   await press(await slot('ev_note','A0'));

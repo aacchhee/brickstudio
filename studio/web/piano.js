@@ -12,7 +12,7 @@ function noteNumber(text) {
 // With "Add notes" each key also adds the next block, so a tune is one tap per note.
 const Piano = (() => {
   const WHITE = [0,2,4,5,7,9,11];
-  let workspace, trail = [], template, adding = false, length, base, shown, marked, touched = -Infinity;
+  let workspace, trail = [], template, adding = false, length, base, shown, marked;
   const panel = () => $('piano');
   const make = (tag,className,text='') => Object.assign(document.createElement(tag),{className,textContent:text});
   // Undo can take the newest blocks away and redo can bring them back.
@@ -187,10 +187,9 @@ const Piano = (() => {
       // A keyboard or a screen reader makes a click alone.
       el.onpointerdown = event => {
         if (event.button) return;
-        touched = event.timeStamp;
         press(midi);
       };
-      el.onclick = event => { if (event.timeStamp-touched > 700) press(midi); };
+      el.onclick = event => { if (event.detail===0) press(midi); };
       box.append(el);
     }
   }
