@@ -456,7 +456,8 @@ public final class StudioActivity extends Activity {
     private void probe(int id, PairedBrick device) {
         // Only an explicit, read-only Connect can replace a stale socket.
         // Never reconnect and replay a lesson, an upload or a Stop.
-        boolean reuse = selected != null && selected.device().address().equals(device.address());
+        boolean sameTarget = selected != null && selected.device().address().equals(device.address());
+        boolean reuse = sameTarget;
         while (!closed) {
             String failure = "portOpenFailed";
             try {
@@ -481,6 +482,7 @@ public final class StudioActivity extends Activity {
                 var ports = request("{\"method\":\"ports\"}", link);
                 result.put("ports", ports.getJSONObject("ports"));
                 result.put("device", device.name());
+                result.put("sameTarget", sameTarget);
                 selected = new Session(device, link);
                 reply(id, result.toString());
                 return;

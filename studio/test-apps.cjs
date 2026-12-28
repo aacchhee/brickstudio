@@ -177,13 +177,13 @@ async function runCase(browser, profile, lang) {
         });
     });
   };
-  const connect = async ({cancel = false, fromRun = false} = {}) => {
+  const connect = async ({cancel = false, fromRun = false, address = 'AABBCCDDEEFF'} = {}) => {
     await locator(fromRun ? 'play' : 'connect').click();
     if (!android) {
       await locator('pair').waitFor();
       if (cancel) await page.locator('#pair [value=cancel]').click();
       else {
-        await locator('address').fill('AABBCCDDEEFF');
+        await locator('address').fill(address);
         await page.locator('#pair [value=ok]').click();
       }
     }
@@ -671,6 +671,15 @@ async function runCase(browser, profile, lang) {
     bridge.scenario = 'connected';
     await connect();
     await footer(ui('battery'));
+    stillRunning=true;
+    await click('play');
+    await footer(ui('onRobot'));
+    stillRunning=false;
+    // Different addresses may share an Android name or the Windows suffix.
+    const oldLabel=await page.evaluate(()=>connected.device);
+    await connect({address:'11223344EEFF'});
+    assert.equal(await page.evaluate(()=>connected.device),oldLabel);
+    await footer(ui('previousBrick')+' '+ui('battery'));
     stillRunning=true;
     await click('play');
     await footer(ui('onRobot'));

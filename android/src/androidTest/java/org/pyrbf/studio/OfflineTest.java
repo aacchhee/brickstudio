@@ -458,10 +458,19 @@ public final class OfflineTest {
                     new StudioActivity.PairedBrick("Next", "00:00:00:00:00:02", () -> badPorts));
             choose(app, "First");
             footer(app, "battery");
+            var namesake = new BrickLink();
+            setBluetooth(app, true, true,
+                    new StudioActivity.PairedBrick("First", "00:00:00:00:01:01", () -> namesake),
+                    new StudioActivity.PairedBrick("Next", "00:00:00:00:00:02", () -> badPorts));
+            choose(app, "First");
+            until(app, "!busy && connected?.sameTarget === false && " +
+                    "document.querySelector('footer').textContent === t('previousBrick') + ' ' + t('battery')");
+            assertTrue(original.closed);
+            assertFalse(namesake.closed);
             choose(app, "Next");
             until(app, "!busy && document.querySelector('footer').textContent === " +
                     "t('previousBrick') + ' ' + t('portScanFailed')");
-            assertTrue(original.closed);
+            assertTrue(namesake.closed);
             assertTrue(badPorts.closed);
             assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled"));
         }

@@ -715,7 +715,7 @@ async function start() {
       throw error;
     }
     renderConnection();
-    status((previous?.device===connected.device ? '' : reminder)+t('battery'));
+    status((connected.sameTarget===true ? '' : reminder)+t('battery'));
   });
   for (const [method,done] of Object.entries({play:'played',upload:'uploaded',direct:'streamed'})) $(method).onclick = action(async () => {
     const start=stopCount, device=connected;

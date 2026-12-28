@@ -156,6 +156,7 @@ class Bridge:
         if method not in ("connect", "play", "stop", "upload", "direct", "ports", "runs", "csv"):
             return respond(req)
         if method == "connect":
+            previous = self._device
             self._device = None
             mac = address(req["address"])
             req = {"method": "battery", "scan": True}
@@ -187,6 +188,7 @@ class Bridge:
         if method == "connect":
             self._device = mac
             result["device"] = "EV3 " + mac[-5:]
+            result["sameTarget"] = previous == mac
         return result
 
 
