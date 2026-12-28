@@ -72,6 +72,16 @@ def respond(request, brick=None, *, should_stop=None):
     lang = request.get("lang", "en")
     if method == "init":
         return dict(program=CHIME, blocks=BLOCKS, groups=GROUPS)
+    if method == "validatePlans":
+        # Exercise the installed parser only. No connection, transfer or execution.
+        from .execution import Prepared, PLAN_VERSION
+        sound = Prepared(request["sound"], None)
+        drive = Prepared(request["drive"], None)
+        if (not sound.tones or not drive.threaded or drive.motor_mask != 6 or
+                drive.required.devices != {"1": [16, 1], "B": [7, 8], "C": [7, 8]} or
+                drive.required.pairs != {("B", "C")}):
+            raise ValueError("problem")
+        return {"execution": PLAN_VERSION}
     if method == "problems":
         return {"problems": find(request)}
     if method == "check":

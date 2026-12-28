@@ -23,6 +23,22 @@ def plan(source):
 
 @patch("runner.time.sleep", lambda _: None)
 class Handoff(unittest.TestCase):
+    def test_update_probes_do_not_touch_the_brick(self):
+        sound, drive = plan("robot.beep(523, 0.15)"), plan(LESSONS[0])
+        request = dict(method="validatePlans", sound=sound, drive=drive)
+        channel = MemoryChannel()
+        bridge = Bridge()
+        bridge._device = "00:11:22:33:44:55"
+        with patch("studio.windows.open_bluetooth") as device:
+            for call in (bridge.request, lambda raw: request_json(raw, channel)):
+                self.assertEqual(json.loads(call(json.dumps(request))), {"execution": 1})
+                for change in ({"version": True}, {"version": 2}, {"digest": ""}, {"mask": 1},
+                               {"devices": {}}, {"pairs": []}):
+                    result = call(json.dumps(dict(request, drive=drive | change)))
+                    self.assertIn("error", json.loads(result))
+            device.assert_not_called()
+        self.assertFalse(channel.commands)
+
     def test_conditions_and_wire(self):
         for source in LESSONS:
             compiled = plan(source)

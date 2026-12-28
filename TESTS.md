@@ -37,7 +37,11 @@
 
 Run `node studio/test-values.cjs` for number, name and text entry and pointer drops.
 Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
-compiler changes and rollback. The installed WebView checks also exercise the
+updates and rollback on both host adapters. It changes the simulator inside the
+compiler archive, checks its output offline and rejects a mismatched archive,
+a broken compiler and a drive plan with the wrong motor mask. Both packaged
+WebViews check sound and drive plans through the installed runner without
+connecting to a brick. The installed WebView checks also exercise the
 piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in

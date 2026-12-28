@@ -56,6 +56,8 @@
     (id==='piano'?Piano:DrivePanel).close();
   }
   async function run() {
+    // The same dry run gates activation of a downloaded compiler.
+    await studioCore.verifyRunner();
     // Exercise the installed engine's saved-workspace migration depth.
     const stack={type:'ev_start'};
     let tail=stack, count=0;

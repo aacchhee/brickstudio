@@ -6,7 +6,7 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 
 - Choose notes on the piano, set A4 once for the tune, and adjust steering and speed in the new panel.
 - **Drive until** and **Run motor until** stop when their condition becomes true. If that never happens the robot can keep moving. Include a time limit and keep **Back** on the EV3 within reach.
-- Both apps run the classroom editor and WebAssembly compiler locally, including on first launch offline. Bluetooth and file dialogs stay native. At launch the app checks for a compatible newer bundle. It downloads changed files in the background and tries the complete bundle when you reopen the app. Editing stays available if the website is offline.
+- Both apps run the classroom editor and WebAssembly compiler locally, including on first launch offline. Bluetooth and file dialogs stay native. At launch the app checks for a compatible update to the editor, compiler and EV3 library together. It downloads changed files in the background and tries the complete bundle when you reopen the app. If the update fails to start, the app returns to a working copy. Editing stays available offline.
 - Open **Build guides** inside either app. Tap **← Editor** to return to the same lesson. Pictures load online as needed and can be evicted. Use **Retry pictures** after reconnecting. External source links still open a browser.
 
 ## Before you update

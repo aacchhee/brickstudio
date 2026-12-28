@@ -16,7 +16,9 @@ window.studioUpdates = (() => {
     return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
   }
   function validate(manifest) {
-    if (manifest.bridge!==installed.bridge || manifest.library!==installed.library ||
+    if (manifest.bridge!==installed.bridge || manifest.execution!==installed.execution ||
+        typeof manifest.library!=='string' || !/^(?:[a-f0-9]{40}|v\d+\.\d+\.\d+)$/.test(manifest.library) ||
+        (manifest.library!==installed.library && manifest.files['compiler.zip'][0]===installed.files['compiler.zip'][0]) ||
         !Number.isSafeInteger(manifest.revision) || manifest.revision<installed.revision ||
         Object.keys(manifest.files).length!==names.length)
       throw Error('Incompatible update');
@@ -26,7 +28,7 @@ window.studioUpdates = (() => {
       if (typeof digest!=='string' || !/^[a-f0-9]{64}$/.test(digest) ||
           !Number.isSafeInteger(size) || size<0 || (total+=size)>40_000_000) throw Error('Invalid app file');
     }
-    return names.map(name=>manifest.files[name][0]).join('');
+    return manifest.library+':'+names.map(name=>manifest.files[name][0]).join('');
   }
   const seedId=validate(installed);
   const database = new Promise((resolve,reject)=>{

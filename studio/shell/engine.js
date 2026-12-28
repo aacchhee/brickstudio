@@ -3,7 +3,7 @@
 // distribution and compiler archive from the selected, complete local bundle.
 function compilerWorker() {
   let request;
-  self.onmessage = async ({data:{id,files,raw}}) => {
+  self.onmessage = async ({data:{id,files,raw,contract}}) => {
     try {
       if (files) {
         self.fetch = async url => {
@@ -18,10 +18,14 @@ function compilerWorker() {
         }
         const py = await loadPyodide({indexURL:'https://studio.invalid/runtime/'});
         py.unpackArchive(files['compiler.zip'],'zip');
+        const embedded=JSON.parse(py.FS.readFile('studio-runtime.json',{encoding:'utf8'}));
+        for (const key of ['bridge','execution','library']) {
+          if (embedded[key]!==contract[key]) throw Error('Mismatched compiler');
+        }
         request = py.runPython('from studio.api import request_json\nrequest_json');
         const example = JSON.parse(request('{"method":"init"}'));
         const check = JSON.parse(request(JSON.stringify({method:'compile',program:example.program,prepare:true})));
-        if (!check.size || check.compiled?.version!==1) throw Error('Compiler mismatch');
+        if (!check.size || check.compiled?.version!==contract.execution) throw Error('Compiler mismatch');
         postMessage({id,result:'{}'});
       } else postMessage({id,result:request(raw)});
     } catch { postMessage({id,error:true}); }
@@ -76,7 +80,25 @@ function compilerWorker() {
       for (const call of pending.values()) call.reject(Error('noPython'));
       pending.clear();
     };
-    const ready=invoke({files},Object.values(files).map(a=>a.buffer));
+    const contract=current.manifest;
+    // Exercise both plan formats in the installed runner before activation.
+    // Neither plan enters the cache used by Run or touches Bluetooth.
+    async function verifyRunner() {
+      const plan=async source=>{
+        const raw=JSON.stringify({method:'compile',source,prepare:true});
+        return JSON.parse(await invoke({raw})).compiled;
+      };
+      const sound=await plan('robot.beep(523, 0.15)');
+      const drive=await plan('robot.drive_until(robot.pressed(1), 0, 20)');
+      if (!window.mobile && !window.pywebview?.api)
+        await new Promise(resolve=>window.addEventListener('pywebviewready',resolve,{once:true}));
+      const result=JSON.parse(await window.studioHost(JSON.stringify({method:'validatePlans',sound,drive})));
+      if (result.execution!==contract.execution) throw Error('Incompatible execution plan');
+    }
+    const ready=invoke({files,contract},Object.values(files).map(a=>a.buffer)).then(()=>{
+      if (current.slot==='pending' && contract.files['compiler.zip'][0]!==updates.local.manifest.files['compiler.zip'][0])
+        return verifyRunner();
+    });
     const portable=new Set(['init','check','problems','convert','wrap','unwrap','simulate','compile','practice']);
     let checked;
     function key({source,program,capture}) { return JSON.stringify({source,program,capture}); }
@@ -106,7 +128,9 @@ function compilerWorker() {
       asset(name) {
         return URL.createObjectURL(new Blob([read(name)],{type:name.endsWith('.css')?'text/css':'text/javascript'}));
       },
-      ready() {
+      verifyRunner,
+      async ready() {
+        try { await ready; } catch { return recover(); }
         if (recovering || started) return;
         started=true;
         clearTimeout(timeout);

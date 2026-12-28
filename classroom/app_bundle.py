@@ -8,10 +8,18 @@ import subprocess
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 from ev3libs.build_resources import stage_web_backend
+from studio.execution import PLAN_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 FEED = ROOT / 'build/app-v1'
 RUNTIME = ('pyodide.js', 'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip')
+
+
+def contract():
+    # The source revision identifies what was compiled. Only the two interfaces
+    # determine whether an installed shell can use this release.
+    library = (ROOT / 'requirements.txt').read_text().splitlines()[0].rsplit('@', 1)[1]
+    return dict(bridge=1, execution=PLAN_VERSION, library=library)
 
 
 def compiler_archive(path):
@@ -27,6 +35,7 @@ def compiler_archive(path):
     with Archive(path, 'w') as archive:
         for source in sorted(generated.rglob('*.py')):
             archive.writestr(source.relative_to(generated).as_posix(), source.read_text(encoding='utf8'))
+        archive.writestr('studio-runtime.json', json.dumps(contract()))
         return stage_web_backend(archive)
 
 
@@ -59,8 +68,7 @@ def stage():
             ['git', 'log', '-1', '--format=%ct'], cwd=ROOT, stderr=subprocess.DEVNULL))
     except (OSError, ValueError, subprocess.CalledProcessError):
         revision = 0
-    library = (ROOT / 'requirements.txt').read_text().splitlines()[0].rsplit('@', 1)[1]
-    manifest = dict(bridge=1, library=library, revision=revision, files=files)
+    manifest = dict(**contract(), revision=revision, files=files)
     (FEED / 'manifest.json').write_text(json.dumps(manifest), encoding='utf8')
     # Classic scripts can read the installed seed from a locked-down file WebView.
     # A file:// fetch or a service worker would require privileges we don't need.

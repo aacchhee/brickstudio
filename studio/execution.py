@@ -4,10 +4,15 @@ from base64 import b64decode, b64encode
 from hashlib import sha256
 
 
+# Bump for incompatible changes to the compiler/runner handoff, including
+# device requirements, execution limits, recording and Stop semantics.
+PLAN_VERSION = 1
+
+
 def prepare(robot, image, required, tones, capture):
     # Keep native Bluetooth synchronous and interruptible. The worker supplies the
     # same operands as Robot.run_live and NativeLesson.run_live in ev3-libs 1.2.0.
-    plan = dict(version=1, image=b64encode(image).decode("ascii"), digest=sha256(image).hexdigest(),
+    plan = dict(version=PLAN_VERSION, image=b64encode(image).decode("ascii"), digest=sha256(image).hexdigest(),
                 devices=required.devices, pairs=sorted(required.pairs), mask=robot.motor_mask,
                 tones=tones)
     if getattr(robot, "native", False):
@@ -36,7 +41,8 @@ class Prepared:
         self.required = PortRequirements()
         self.required.devices = plan["devices"]
         self.required.pairs = {tuple(pair) for pair in plan["pairs"]}
-        if (plan["version"] != 1 or not 28 <= len(self.image) <= 1_000_000
+        if (type(plan["version"]) is not int or plan["version"] != PLAN_VERSION
+                or not 28 <= len(self.image) <= 1_000_000
                 or self.image[:4] != b"LEGO" or int.from_bytes(self.image[4:8], "little") != len(self.image)
                 or sha256(self.image).hexdigest() != plan["digest"]
                 or type(self.count) is not int or not 0 <= self.count <= 100000

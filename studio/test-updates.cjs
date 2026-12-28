@@ -1,12 +1,36 @@
 // Exercise the installed shell. Serve only content-addressed files, never a live editor.
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
+const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'), path=require('node:path');
 const {createHash}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const origin='https://aacchhee.github.io/brickstudio/app-v1/';
 const file=pathToFileURL(path.join(__dirname,'dist/native-editor/index.html')).href;
 const hash=b=>createHash('sha256').update(b).digest('hex');
+const python=process.env.STUDIO_PYTHON || process.env.PYTHON ||
+  ['Scripts/python.exe','bin/python'].map(bin=>path.join(__dirname,'../.venv',bin)).find(fs.existsSync) ||
+  (process.platform==='win32'?'python':'python3');
+// Make a distinct, working library in memory. Its simulator exposes a marker
+// so the test proves which Python code is running even with no network.
+function libraryArchive(compiler,revision,invalid=false) {
+  return execFileSync(python,['-c',String.raw`
+import io,json,sys,zipfile
+result=io.BytesIO()
+with zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())) as src, zipfile.ZipFile(result,'w') as dst:
+    for entry in src.infolist():
+        data=src.read(entry)
+        if entry.filename=='studio-runtime.json':
+            data=json.dumps(dict(json.loads(data),library=sys.argv[1]))
+        if entry.filename=='ev3libs/machine.py':
+            data+=b"\n_original = Machine.run\nMachine.run = lambda *a, **k: dict(_original(*a, **k), updated=True)\n"
+        if entry.filename=='studio/execution.py' and sys.argv[2]=='bad':
+            data=data.replace(b'return plan',b'if plan["mask"]: plan["mask"]=1\n    return plan')
+        dst.writestr(entry,data)
+sys.stdout.buffer.write(result.getvalue())
+`,revision,invalid?'bad':'ok'],{input:compiler,maxBuffer:4000000});
+}
+
 // Let the first window finish last, with both windows starting from an
 // empty cache. The slower one must not replace the newer offline reader.
 async function guideRace(browser) {
@@ -44,9 +68,29 @@ async function guideRace(browser) {
   const browser=await chromium.launch({channel:'chromium'});
   try {
     await guideRace(browser);
+    for (const platform of ['windows','android']) await checkUpdates(browser,platform);
+  } finally { await browser.close(); }
+})().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function checkUpdates(browser,platform) {
     const context=await browser.newContext();
     const page=await context.newPage();
-    await page.addInitScript(()=>{ window.pywebview={api:{}}; });
+    const probes=[];
+    await page.exposeFunction('parsePlans',raw=>{
+      assert.equal(JSON.parse(raw).method,'validatePlans');
+      const answer=execFileSync(python,['-c',`
+import sys
+from studio.windows import Bridge
+from studio.api import request_json
+print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.read()))
+`,platform],{cwd:path.join(__dirname,'..'),input:raw,encoding:'utf8'});
+      probes.push(JSON.parse(answer));
+      return answer;
+    });
+    await page.addInitScript(platform=>{
+      if (platform==='windows') window.pywebview={api:{request:window.parsePlans}};
+      else window.mobile={request(id,raw){window.parsePlans(raw).then(answer=>window.complete(id,answer));}};
+    },platform);
     let manifest=null, requests=[];
     const parts=new Map();
     await page.route(/^https?:/,route=>{
@@ -74,7 +118,11 @@ async function guideRace(browser) {
         (await send('compile',{source:"robot.motor_until('A', robot.pressed(1), 20)"})).mask
       ]);
     }
+    async function updated() {
+      return page.evaluate(async()=>!!(await send('simulate',{source:'robot.wait(1)'})).updated);
+    }
     assert.deepEqual(await launch(),[0,6,1]);
+    assert.equal(await updated(),false);
     assert.deepEqual(requests,['manifest.json']);
     const seed=await page.evaluate(()=>studioSeed.manifest);
     const editor=Buffer.from(await page.evaluate(()=>studioSeed.data['editor.js']),'base64');
@@ -94,7 +142,8 @@ async function guideRace(browser) {
       });
       assert.equal(result,expected);
     }
-    for (const bad of [{revision:seed.revision-1},{revision:seed.revision},{bridge:0},{library:'old'},{files:{}}]) {
+    for (const bad of [{revision:seed.revision-1},{revision:seed.revision},{bridge:0},
+      {execution:2},{execution:undefined},{library:'old'},{library:'f'.repeat(40)},{files:{}}]) {
       await offer({...next,...bad},seed.revision);
       assert.deepEqual(requests,['manifest.json']);
     }
@@ -105,11 +154,9 @@ async function guideRace(browser) {
     const missing=structuredClone(next);
     missing.files['compiler.zip']=[hash('missing'),7];
     await offer(missing,seed.revision);
-    // Use a real, still valid compiler ZIP with a different archive comment.
     const compiler=Buffer.from(await page.evaluate(()=>studioSeed.data['compiler.zip']),'base64');
-    assert.equal(compiler.readUInt16LE(compiler.length-2),0);
-    compiler.writeUInt16LE(1,compiler.length-2);
-    const archive=Buffer.concat([compiler,Buffer.from('1')]);
+    next.library='a'.repeat(40);
+    const archive=libraryArchive(compiler,next.library);
     next.files['compiler.zip']=[hash(archive),archive.length];
     parts.set(hash(archive)+'.bin',archive);
     await offer(next,next.revision);
@@ -118,6 +165,8 @@ async function guideRace(browser) {
     manifest='offline';
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
+    assert.equal(await updated(),true);
+    assert.deepEqual(probes,[{execution:1}]);
     manifest={...seed,revision:seed.revision+1};
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.revision),next.revision);
@@ -187,6 +236,26 @@ async function guideRace(browser) {
     manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
+    // Reject a mismatched library label and an otherwise working compiler
+    // which claims compatibility but sends the wrong drive motor mask.
+    for (const wrongPlan of [false,true]) {
+      const candidate=structuredClone(next);
+      candidate.revision+=2;
+      candidate.library='b'.repeat(40);
+      if (wrongPlan) {
+        const bad=libraryArchive(compiler,candidate.library,true);
+        candidate.files['compiler.zip']=[hash(bad),bad.length];
+        parts.set(hash(bad)+'.bin',bad);
+      }
+      await offer(candidate,candidate.revision);
+      manifest='offline';
+      assert.deepEqual(await launch(),[2,6,1]);
+      assert.equal(await updated(),true);
+      assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.library),next.library);
+      await offer(candidate,next.revision);
+      assert.deepEqual(requests,['manifest.json']);
+    }
+    assert.ok(probes.at(-1).error);
     // A stale editor must not pair its code with another window's filename.
     await page.evaluate(()=>{
       switchTo(true);
@@ -213,6 +282,6 @@ async function guideRace(browser) {
     await other.close();
     await launch();
     assert.deepEqual(await page.evaluate(()=>[files.name,$('code').value]),['drive.py','robot.wait(2)']);
-    console.log('Offline startup, older site, incomplete, corrupted, incompatible and valid updates, rollback passed.');
-  } finally { await browser.close(); }
-})().catch(error=>{console.error(error);process.exitCode=1;});
+    await context.close();
+    console.log(platform,'offline startup, compatible library update, native validation, rollback and repair passed.');
+}
