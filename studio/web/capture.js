@@ -40,13 +40,14 @@ function setupRecording() {
     // A successful listing means the slot is idle. Replace stale busy feedback
     // for complete, interrupted and missing files alike, preserving a later Stop.
     let outcome='';
+    const busyShown=document.querySelector('footer').textContent===t('captureBusy');
     if (latest?.device===connected) {
       const {name,start}=latest;
       const complete=runs.some(run=>run.name===name && run.complete);
       outcome=t(complete?'captureDone':'captureUnconfirmed',{name});
-      if (start===stopCount) status(outcome);
+      if (start===stopCount || busyShown) status(outcome);
       latest=null;
-    } else if (document.querySelector('footer').textContent===t('captureBusy')) {
+    } else if (busyShown) {
       status(t('captureFree',{free}));
     }
     note.textContent=(outcome?outcome+' ':'')+t('captureFree',{free});

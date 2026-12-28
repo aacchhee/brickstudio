@@ -674,6 +674,12 @@ async function runCase(browser, profile, lang) {
       captureName=name;
       stillRunning=true;
       await click('sampleData');
+      if (name===recording) {
+        bridge.scenario='refused';
+        await click('stopRecording');
+        await footer(ui('stopFailed'));
+        bridge.scenario='connected';
+      }
       let releaseBusy;
       heldReply={method:'runs',wait:new Promise(resolve=>{releaseBusy=resolve;})};
       try {
