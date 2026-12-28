@@ -9,7 +9,7 @@ from studio import Lesson
 from studio.api import respond
 from studio.catalog import BLOCKS
 from studio.language import from_python, node
-from studio.problems import find
+from studio.problems import OPEN_ENDED, find
 
 LOCALES = Path(__file__).parents[1] / "studio" / "locales"
 TEXTS = {p.stem: set(re.findall(r"^  p([A-Z]\w*?)(?:Try)?:", p.read_text("utf-8"), re.M))
@@ -192,6 +192,34 @@ class ProblemTest(unittest.TestCase):
     def test_an_empty_lesson_is_no_mistake_until_it_is_sent(self):
         self.assertEqual(respond({"method": "check", "source": "pass"})["problems"], [])
         self.assertEqual(find({"source": "pass"})[0]["code"], "Empty")
+
+    def test_check_explains_a_start_block_that_ends_the_program(self):
+        def advice(source):
+            return respond({"method": "compile", "source": source}).get("advice")
+        self.assertEqual(set(OPEN_ENDED), {op for op, spec in BLOCKS.items() if spec["group"] in ("Motors", "Movement")
+                                           and re.match("start_|motor_start|motor_power", op)})
+        for op in OPEN_ENDED:
+            args = [v[0] if isinstance(v, list) else v for v in BLOCKS[op]["args"].values()]
+            program = [node("start", body=[node("wait", 1), node(op, *args)])]
+            with self.subTest(op):
+                found = respond({"method": "compile", "program": program})["advice"]
+                self.assertEqual((found["code"], found["stage"], found["path"]), ("EndsMoving", "advice", [0, "body", 1]))
+                self.assertEqual(found["params"], {"op": op, "until": OPEN_ENDED[op]})
+                # Advice never keeps a program off the robot.
+                self.assertEqual(find({"program": program}), [])
+        self.assertEqual(advice("robot.wait(1)\n\nrobot.start_drive(0, 30)")["line"], 3)
+        for source in ("robot.start_drive(0, 30)\nrobot.wait(2)",
+                       "robot.start_drive(0, 30)\nwhile True:\n    robot.wait(1)",
+                       "robot.drive_until(robot.pressed(1), 0, 25)",
+                       "if robot.pressed(1):\n    robot.start_drive(0, 30)"):
+            with self.subTest(source):
+                self.assertIsNone(advice(source))
+        # Another stack or an event keeps the program running.
+        moving = node("start", body=[node("start_drive", 0, 30)])
+        for other in (node("start", body=[node("wait", 5)]), node("when_button", "center", "pressed", body=[node("stop_moving")])):
+            self.assertNotIn("advice", respond({"method": "compile", "program": [moving, other]}))
+        for texts in TEXTS.values():
+            self.assertIn("EndsMoving", texts)
 
     def test_plain_python_spellings_become_blocks(self):
         for source, same in [("x = 5\nx -= 2", "x = 5\nx += -2"), ("x = 5\nx *= 2", "x = 5\nx = x * 2"),
