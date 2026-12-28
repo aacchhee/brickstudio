@@ -8,11 +8,20 @@
     element.scrollIntoView({block:'nearest',inline:'nearest'});
     await pause(60);
     const r=element.getBoundingClientRect();
-    check(r.height>=32 && r.width>=25 && r.left>=-1 && r.right<=innerWidth+1 &&
-      r.top>=-1 && r.bottom<=innerHeight+1,'unreachable '+element.outerHTML.slice(0,70));
+    const zoom=parseFloat(getComputedStyle(element.closest('#piano,#drive')).zoom)||1;
+    // Older WebViews report client rectangles before CSS zoom. Android
+    // instrumentation needs a point on the visible, scaled control.
+    const inside=(x,y)=>element.contains(document.elementFromPoint(x,y));
+    const point=[1,zoom].map(scale=>({
+      x:(r.left+r.width/2)*scale,
+      y:(r.top+r.height*(element.matches('.white') ? .8 : .5))*scale,
+      scale
+    })).find(({x,y})=>inside(x,y));
+    check(point,'covered '+[element.title,r.left,r.top,r.width,r.height,zoom,innerWidth,innerHeight]);
+    const {x,y,scale}=point;
+    check(r.height*scale>=32 && r.width*scale>=25 && r.left*scale>=-1 && r.right*scale<=innerWidth+1 &&
+      r.top*scale>=-1 && r.bottom*scale<=innerHeight+1,'unreachable '+element.outerHTML.slice(0,70));
     if (!window.testPointer) return element.click();
-    const x=r.left+r.width/2, y=r.top+r.height*(element.matches('.white') ? .8 : .5);
-    check(element.contains(document.elementFromPoint(x,y)),'covered target '+element.outerHTML.slice(0,60));
     let hit;
     const track=e=>{hit=[e.pointerType,Math.round(e.clientX),Math.round(e.clientY),
       e.target.closest('button')?.dataset.midi || e.target.tagName];};
