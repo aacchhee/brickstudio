@@ -70,24 +70,44 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
     const missing=structuredClone(next);
     missing.files['compiler.zip']=[hash('missing'),7];
     await offer(missing,seed.revision);
+    // Use a real, still valid compiler ZIP with a different archive comment.
+    const compiler=Buffer.from(await page.evaluate(()=>studioSeed.data['compiler.zip']),'base64');
+    assert.equal(compiler.readUInt16LE(compiler.length-2),0);
+    compiler.writeUInt16LE(1,compiler.length-2);
+    const archive=Buffer.concat([compiler,Buffer.from('1')]);
+    next.files['compiler.zip']=[hash(archive),archive.length];
+    parts.set(hash(archive)+'.bin',archive);
     await offer(next,next.revision);
-    assert.deepEqual(requests,['manifest.json',name]);
+    assert.deepEqual(requests,['manifest.json',hash(archive)+'.bin',name]);
     assert.equal(await page.evaluate(()=>window.revisionTest),undefined);
     manifest='offline';
     assert.deepEqual(await launch(),[1,6,1]);
+    assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     manifest={...seed,revision:seed.revision+1};
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.revision),next.revision);
+    // Promote a second working version, reusing the stored compiler.
+    const second=Buffer.concat([script,Buffer.from('\nwindow.revisionTest=2;')]);
+    parts.set(hash(second)+'.bin',second);
+    next.files['editor.js']=[hash(second),second.length];
+    next.revision++;
+    requests=[];
+    manifest=next;
+    assert.deepEqual(await launch(),[1,6,1]);
+    assert.deepEqual(requests,['manifest.json',hash(second)+'.bin']);
+    manifest='offline';
+    assert.deepEqual(await launch(),[2,6,1]);
+    assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     // Correct checksum but not a working compiler. Discard it after startup fails.
     const broken=Buffer.from('invalid archive');
     manifest=structuredClone(next);
     manifest.revision++;
     manifest.files['compiler.zip']=[hash(broken),broken.length];
     parts.set(hash(broken)+'.bin',broken);
-    assert.deepEqual(await launch(),[1,6,1]);
+    assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'pending');
     manifest='offline';
-    assert.deepEqual(await launch(),[1,6,1]);
+    assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     console.log('Offline startup, older site, incomplete, corrupted, incompatible and valid updates, rollback passed.');
   } finally { await browser.close(); }

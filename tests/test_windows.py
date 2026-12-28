@@ -16,6 +16,19 @@ from studio.windows import Bridge, main, webview2_installed
 
 
 class WindowsStartup(unittest.TestCase):
+    @patch.dict(sys.modules, {"webview": MagicMock()})
+    def test_failed_replacement_keeps_saved_file(self):
+        bridge = Bridge()
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "Øvelse.py"
+            path.write_bytes(b"old")
+            bridge._window = SimpleNamespace(create_file_dialog=lambda *a, **kw: str(path))
+            with patch("studio.windows.os.replace", side_effect=OSError("unavailable")):
+                reply = json.loads(bridge.request(json.dumps(dict(method="export", source="new"))))
+            self.assertEqual(reply, {"error": "saveError"})
+            self.assertEqual(path.read_bytes(), b"old")
+            self.assertEqual(list(Path(folder).iterdir()), [path])
+
     def test_stop_while_a_document_provider_is_waiting(self):
         from concurrent.futures import ThreadPoolExecutor
         from threading import Event

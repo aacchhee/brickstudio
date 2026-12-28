@@ -414,9 +414,15 @@ public final class StudioActivity extends Activity {
         }
         files.execute(() -> {
             try {
+                // ACTION_CREATE_DOCUMENT normally returns a new, empty document.
+                // Some providers can return an existing one. Never truncate it.
+                byte[] bytes = request.source().getBytes(StandardCharsets.UTF_8);
+                try (var previous = getContentResolver().openInputStream(uri)) {
+                    if (previous == null || previous.read() != -1) throw new IOException();
+                }
                 try (var stream = getContentResolver().openOutputStream(uri, "wt")) {
                     if (stream == null) throw new IOException();
-                    stream.write(request.source().getBytes(StandardCharsets.UTF_8));
+                    stream.write(bytes);
                 }
                 reply(id, "{\"name\":" + JSONObject.quote(displayName(uri)) + "}");
             } catch (IOException | SecurityException e) { fail(id, "saveError"); }

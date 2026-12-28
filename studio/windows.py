@@ -136,7 +136,22 @@ class Bridge:
             path = Path(path if isinstance(path, str) else path[0])
             if path.suffix.lower() != suffix:
                 raise ValueError("file")
-            path.write_text(req["source"], encoding="utf-8", newline="\n")
+            # Keep the previous file intact on a partial write or failed replace.
+            from tempfile import NamedTemporaryFile
+            pending = None
+            try:
+                with NamedTemporaryFile(dir=path.parent, delete=False) as output:
+                    pending = Path(output.name)
+                    output.write(req["source"].encode("utf-8"))
+                    output.flush()
+                    os.fsync(output.fileno())
+                os.replace(pending, path)
+                pending = None
+            except OSError:
+                raise ValueError("saveError") from None
+            finally:
+                if pending is not None:
+                    pending.unlink(missing_ok=True)
             return {"name": path.name}
         if method not in ("connect", "play", "stop", "upload", "direct", "ports", "runs", "csv"):
             return respond(req)

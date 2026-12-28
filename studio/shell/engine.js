@@ -46,7 +46,8 @@ function compilerWorker() {
   const timeout=setTimeout(recover,45000);
   window.addEventListener('error', event=>{ if (event.error && !started) recover(); });
   async function boot() {
-    current=await Promise.race([updates.select(),new Promise(resolve=>setTimeout(()=>resolve(updates.local),2000))]);
+    current=await updates.select();
+    if (recovering) return;
     const read=name=>updates.bytes(current,name);
     const text=name=>new TextDecoder().decode(read(name));
     const files={};

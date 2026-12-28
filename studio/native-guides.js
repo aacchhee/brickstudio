@@ -13,6 +13,9 @@
     const cache = await storage;
     let saved;
     try { saved = await cache?.match(url); } catch {}
+    const installed=(window.studioSeed?.manifest.revision || 0)*1000;
+    const date=response=>Date.parse(response?.headers.get('last-modified')) || 0;
+    if (saved && date(saved)<installed) saved=null;
     const controller = new AbortController();
     const timeout = setTimeout(()=>controller.abort(),8000);
     const options = {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
@@ -21,9 +24,10 @@
       const stamp = saved?.headers.get('last-modified');
       if (stamp) {
         const check = await fetch(url,{...options,method:'HEAD'});
-        if (check.ok && check.headers.get('last-modified') === stamp) return await saved.text();
+        if (check.ok && date(check)<=date(saved)) return await saved.text();
       }
       const response = await fetch(url,options);
+      if (date(response)<installed || (saved && date(response)<=date(saved))) return saved ? await saved.text() : null;
       if (response.ok && Number(response.headers.get('content-length')) <= 16000000) {
         const html = await response.text();
         if (html.length < 16000000 && /<head(\s[^>]*)?>/i.test(html) &&

@@ -160,6 +160,11 @@ public final class OfflineTest {
                 picker(app, Intent.ACTION_OPEN_DOCUMENT, null, open);
                 footer(app, "cancelled");
 
+                Files.write(file, source.getBytes(StandardCharsets.UTF_8));
+                picker(app, Intent.ACTION_CREATE_DOCUMENT, file, "$('save').click()");
+                footer(app, "saveError");
+                assertEquals(source, new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
+                Files.write(file, new byte[0]);
                 Intent python = picker(app, Intent.ACTION_CREATE_DOCUMENT, file, "$('save').click()");
                 String type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension("py");
                 assertEquals(type != null ? type : "application/octet-stream", python.getType());
@@ -172,7 +177,7 @@ public final class OfflineTest {
                 assertFalse(saved.contains("\r"));
 
                 String rows = "seconds,touch\n0.0,0\n0.1,1\n";
-                Files.write(csv, new byte[256]);
+                Files.write(csv, new byte[0]);
                 Intent export = picker(app, Intent.ACTION_CREATE_DOCUMENT, csv,
                         "send('exportCsv',{name:'recording.csv',source:" + JSONObject.quote(rows)
                         + "}).then(() => window.csvSaved = true)");

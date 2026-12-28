@@ -178,6 +178,7 @@ jobs:
           gradle -p android --no-daemon connectedDebugAndroidTest || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
       - run: node studio/test-updates.cjs
+      - run: node studio/test-values.cjs
       - run: python -m unittest tests.test_studio_execution
       - run: node studio/test-apps.cjs
       - name: Require the release version before signing a tag

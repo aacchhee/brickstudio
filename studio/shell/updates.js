@@ -33,6 +33,7 @@ window.studioUpdates = (() => {
     const request=indexedDB.open('brick-studio-runtime',1);
     request.onupgradeneeded=()=>request.result.createObjectStore('bundles');
     request.onsuccess=()=>resolve(request.result);
+    request.onblocked=()=>resolve(null);
     request.onerror=()=>reject(request.error);
   }).catch(()=>null);
   async function store(action) {
@@ -59,7 +60,9 @@ window.studioUpdates = (() => {
   const local={manifest:installed,changes:{},id:seedId};
   function bytes(record,name) {
     if (record.manifest.files[name][0]===installed.files[name][0]) return decode(name);
-    return record.changes[name];
+    // The compiler worker takes ownership of its buffers. Keep the verified
+    // copy intact for promotion to active and for later incremental updates.
+    return record.changes[name].slice();
   }
   async function read(slot) {
     try { return await verify(await store(s=>s.get(slot))); }

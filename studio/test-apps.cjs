@@ -104,8 +104,7 @@ async function runCase(browser, profile, lang) {
       refreshes.push(route.request().method());
       if (!revision) return route.abort();
       const headers = {'Access-Control-Allow-Origin':'*',
-        'Last-Modified':revision===1?'Sun, 27 Dec 2026 21:31:49 GMT':'Mon, 28 Dec 2026 12:00:00 GMT'};
-      if (revision === 3) headers['Last-Modified'] = 'Mon, 28 Dec 2026 13:00:00 GMT';
+        'Last-Modified':new Date(Date.UTC(2090,0,revision)).toUTCString()};
       if (route.request().method() === 'HEAD') return route.fulfill({headers,status:200});
       if (revision === 3) return route.fulfill({headers,contentType:'text/html',
         body:'<head></head><div id="library"></div><div id="guideNav"></div>'});
@@ -281,6 +280,20 @@ async function runCase(browser, profile, lang) {
     await simulate();
     assert.equal(requests('compile').at(-1).request.source, initial);
     assert.equal(requests('simulate').at(-1).request.source, initial);
+    const moves = "robot.note('E4', 0.25)\nrobot.drive_until(robot.pressed(1), 0, 25)\nrobot.motor_until('A', robot.pressed(1), 25)\n";
+    await typePython(page,moves);
+    await click('blocks');
+    await click('compile');
+    assert.equal(requests('compile').at(-1).result.mask,7);
+    await click('save');
+    const newLesson=requests('export').at(-1).file;
+    for (const method of ['note','drive_until','motor_until']) assert.ok(newLesson.includes('robot.'+method+'('));
+    await click('open');
+    await footer(ui('opened'));
+    assert.equal(await locator('code').inputValue(),moves);
+    await click('blocks');
+    await click('python');
+    assert.equal(await locator('code').inputValue(),moves);
     const annotated = '# Føler · Датчик · Gerät\n' + initial;
     await typePython(page, annotated);
     await click('save');
@@ -679,17 +692,17 @@ async function runCase(browser, profile, lang) {
     assert.deepEqual(refreshes,['GET',live?'HEAD':'GET']);
     if (live && (profile.layout === 'tablet' || profile.layout === '100% DPI')) {
       // A working update survives a broken revision and an offline restart.
-      for (revision of [2,3,0]) {
+      for (revision of [2,1,3,0]) {
         await page.reload();
         await page.waitForSelector('html[data-engine=wasm] #play:enabled',{timeout:45000});
         await click('guides');
         await page.waitForFunction(() => $('book')?.dataset.ready === 'true', null, {timeout:15000});
         assert.equal(await reader.locator('head').getAttribute('data-revision'),'2');
         if (revision === 2) await page.waitForFunction(async url=>
-          (await caches.match(url))?.headers.get('last-modified') === 'Mon, 28 Dec 2026 12:00:00 GMT',
+          (await caches.match(url))?.headers.get('last-modified') === new Date(Date.UTC(2090,0,2)).toUTCString(),
           site+'build.html');
       }
-      assert.deepEqual(refreshes,['GET','HEAD','HEAD','GET','HEAD','GET','HEAD']);
+      assert.deepEqual(refreshes,['GET','HEAD','HEAD','GET','HEAD','HEAD','GET','HEAD']);
     }
     assert.deepEqual(browserErrors, []);
     assert.deepEqual(network, []);
