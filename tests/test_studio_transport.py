@@ -82,6 +82,24 @@ class StudioLink(unittest.TestCase):
         self.assertEqual(result, {"stopped": True})
         self.assertEqual([f[5] for f in link.commands if f[4] == 0], [1, 1, 1, 8, 8, 0, 6])
 
+    def test_failed_idle_confirmation_is_not_a_rejected_run(self):
+        for refused in (False, True):
+            link = MemoryChannel(IDLE, IDLE, RUNNING, ACTIVE, ACTIVE, b"", b"")
+            link.stopRequested = lambda: sum(f[4] == 0 for f in link.commands) >= 4
+            exchange = link.exchange
+
+            def refuse_idle(frame):
+                if refused and frame[4:6] == bytes([0, 6]):
+                    return b"\x03\x00" + frame[2:4] + b"\x04"
+                return exchange(frame)
+
+            link.exchange = refuse_idle
+            result = json.loads(request_json(json.dumps(dict(method="play", program=CHIME)), link))
+            if refused:
+                self.assertEqual(result, {"error": "stopFailed"})
+            else:
+                self.assertTrue(result["transportError"])
+
     def test_stop_before_launch_never_writes_or_starts(self):
         for state in (STOPPED, RUNNING + bytes(7)):
             link = MemoryChannel(state)

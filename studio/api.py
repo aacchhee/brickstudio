@@ -182,7 +182,18 @@ def respond(request, brick=None, *, should_stop=None):
                     running = _run(robot, controlled, lang)
                 except _StopRequested:
                     # Use the same connection and the normal identity and idle checks.
-                    return respond({"method": "stop"}, brick)
+                    from ev3_dc.exceptions import DirCmdError, SysCmdError
+                    try:
+                        return respond({"method": "stop"}, brick)
+                    except OSError as error:
+                        # Preserve the normal lost-link handling for transport errors.
+                        if "refused a direct command" not in str(error):
+                            raise
+                    except (DirCmdError, SysCmdError, RuntimeError, ValueError):
+                        pass
+                    # A refusal or failed idle check is already a Stop attempt.
+                    # A new slot check cannot confirm that the motors stopped.
+                    return {"error": "stopFailed"}
             else:
                 from runner import _check_timeout, wait_idle
                 _check_timeout(brick)

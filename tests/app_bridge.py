@@ -118,11 +118,13 @@ class Host:
             return Channel(PORTS)
         if self.call.scenario == "wiring":
             return Channel(PORTS)
-        if self.call.scenario in ("stop", "drop"):
+        if self.call.scenario in ("stop", "drop", "idleRefused"):
             channel = Channel(IDLE, IDLE, RUNNING, ACTIVE, ACTIVE, b"", IDLE + bytes(5))
             exchange = channel.exchange
 
             def during_monitor(frame):
+                if self.call.scenario == "idleRefused" and frame[4:6] == bytes([0, 6]):
+                    return b"\x03\x00" + frame[2:4] + b"\x04"
                 if sum(command[4] == 0 for command in channel.commands) == 3:
                     self.monitoring.set()
                     if not self.release.wait(10):

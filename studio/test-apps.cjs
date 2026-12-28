@@ -444,6 +444,17 @@ async function runCase(browser, profile, lang) {
     assert.deepEqual(running.result, {stopped:true});
     await layout();
 
+    // The EV3 accepted Stop but refused the motor-idle check. A second Stop
+    // would only see the now-empty slot and hide the failed confirmation.
+    bridge.scenario = 'idleRefused';
+    const guardedStops = requests('stop').length;
+    await locator('play').click();
+    await bridge.call({method:'waitMonitor'}, bridge.scenario);
+    await click('stopRobot');
+    await footer(ui('stopFailed'));
+    assert.equal(requests('play').at(-1).result.error, 'stopFailed');
+    assert.equal(requests('stop').length, guardedStops);
+
     bridge.scenario = 'drop';
     await locator('play').click();
     await bridge.call({method:'waitMonitor'}, bridge.scenario);

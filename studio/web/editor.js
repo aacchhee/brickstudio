@@ -156,7 +156,10 @@ async function stopRobot() {
       await send('interrupt',{runId:run.id});
       // A rejected Run may have left an earlier Studio program running.
       // Fall through to guarded Stop only if this same connection survived.
-      result=await run.response.catch(()=>null);
+      result=await run.response.catch(error=>{
+        if (error.key==='stopFailed') throw error;
+        return null;
+      });
     }
     if (device!==connected) return;
     if (run?.method==='direct') {
@@ -687,7 +690,7 @@ async function start() {
     if (start!==stopCount || device!==connected) return;
     if (method === 'direct' && !result.tones) throw Error(t('onlySound'));
     status(t(method === 'play' && result.mask ? 'moving' : method+'Hint'));
-    const interruptible = method==='play' || (method==='direct' && !window.browserStudio);
+    const interruptible = method==='play' || method==='direct';
     const {running} = await (interruptible ? playOnRobot(lesson,method) : send(method,lesson));
     if (start!==stopCount || device!==connected) return;
     status(t(running === 'stopped' ? 'stoppedOnRobot' : running ? 'onRobot' : done));

@@ -24,7 +24,16 @@ function fakeBluetooth() {
       }
       else if (size===0 && frame[7]===0x94 && frame[8]===1) {
         if (state.refuseTone) body=[4];
-        else {state.tones++;body=[2];}
+        else {
+          state.tones++;
+          state.holdingReply=state.holdTone;
+          state.holdTone=false;
+          body=[2];
+        }
+      }
+      else if (size===0 && frame[7]===0x94 && frame[8]===0) {
+        state.silenced=true;
+        body=[2];
       }
       else if (size===0 && frame[7]===0x02) {
         const stop=[0x02,1,0xa3,0,15,0,0x94,0]; // Stop user slot, four motors and sound.
@@ -534,6 +543,14 @@ async function checkTabletGuide(page,root) {
     await app.evaluate(()=>{link.refuseTone=false;});
     await click('direct');
     assert.equal(await app.evaluate(()=>link.tones),2,await status());
+    // Hold the first tone reply so Stop signals the worker before the second tone.
+    await app.evaluate(()=>{link.holdTone=true; $('direct').click();});
+    await app.waitForFunction(()=>Boolean(link.releasePoll));
+    await editor.locator('#stopRobot').click();
+    await app.evaluate(()=>link.releasePoll());
+    await app.waitForFunction(()=>!busy && !stopping);
+    assert.deepEqual(await app.evaluate(()=>[link.tones,link.silenced,link.stops]),[3,true,0]);
+    assert.equal(await status(),'Direct playback stopped.');
     assert.deepEqual(await app.evaluate(()=>link.file),[]);
     await click('upload');
     assert.equal(await app.evaluate(()=>link.file.length),84);
