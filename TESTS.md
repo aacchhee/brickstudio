@@ -43,7 +43,7 @@ set through the packaged reader. It checks reuse of viewed pictures, offline
 restart, reconnect, a changed image at the same URL, cancellation, corrupt
 downloads and removal without losing a lesson. The fixture serves local files.
 
-Run `node studio/test-values.cjs` for number, name and text entry, pointer drops and Android keyboard composition in Python.
+Run `node studio/test-values.cjs` for number, name and text entry, pointer drops near either edge of true and false, the connected and offline symbol key, and Android keyboard composition in Python.
 Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
 updates and rollback on both host adapters. It changes the simulator inside the
 compiler archive, checks its output offline and rejects a mismatched archive,

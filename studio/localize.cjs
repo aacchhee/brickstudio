@@ -44,7 +44,7 @@ function validate(pack, id, base) {
     assert.equal(pack.blocks[op].match(/%(?!\d)/g)?.length,2,id+'/'+op+' needs two speeds in %');
   for (const [op,label] of Object.entries(pack.symbols))
     for (const [,name] of label.matchAll(/\{(\w+)\}/g)) assert.ok(Symbols.THINGS[name],id+'/symbols/'+op+' has no symbol '+name);
-  const schema = {groups, blocks, symbols:base.symbols, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
+  const schema = {groups, blocks, legend:{...Symbols.THINGS,...Symbols.draw}, symbols:base.symbols, choices:Object.fromEntries([...choices].map(k => [k,true])), ui:base.ui};
   assert.deepEqual(keys(pack),keys(schema),id);
   for (const group of keys(schema)) {
     assert.deepEqual(keys(pack[group]),keys(schema[group]),id+'/'+group);

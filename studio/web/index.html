@@ -97,6 +97,7 @@
       <section id="viewGroup">
         <h2>View</h2>
         <button id="palette">Hide block list</button>
+        <button id="symbols" type="button" aria-haspopup="dialog">Block symbols</button>
         <button id="inspect" aria-expanded="false">Virtual brick</button>
         <div class="scale" role="group" aria-label="App zoom">
           <b aria-hidden="true">Aa</b>
@@ -134,6 +135,7 @@
         <div><strong id="portsLabel"></strong><button id="readPorts" type="button"></button></div>
         <div id="portGrid"></div>
         <div id="deviceName" aria-live="polite"></div>
+        <button id="portSymbols" type="button" aria-haspopup="dialog">Block symbols</button>
         <div id="physicalActions">
           <button id="mapPhysicalPorts" type="button" aria-haspopup="dialog">Map ports</button>
           <button id="recordData" type="button"></button>
@@ -152,6 +154,10 @@
   </main>
   <section id="problems" hidden></section>
   <footer role="status">Starting the offline editor…</footer>
+  <dialog id="legend" aria-labelledby="legendTitle">
+    <form method="dialog"><h2 id="legendTitle"></h2><button autofocus></button></form>
+    <ul></ul>
+  </dialog>
   <dialog id="wiringDialog" aria-labelledby="wireTitle">
     <div class="dataHeading"><h2 id="wireTitle"></h2><button id="closeWiring" type="button">×</button></div>
     <label class="wireChoice"><span id="wireModelLabel"></span><select id="wireModel"></select></label>

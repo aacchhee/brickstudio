@@ -42,6 +42,82 @@ async function drag(page,cdp,slot,variable) {
   assert.deepEqual(actual,variable?{op:'variable',args:['score']}:{op:'plus',args:[20,30]},JSON.stringify([slot,x,y,actual]));
 }
 
+// A child often grabs the comparison by its sign, then aims at the middle
+// of True or False. The left edge of the comparison can be far outside it.
+async function dropCondition(page,cdp,index,op) {
+  const [x,y,tx,ty]=await page.evaluate(async ([index,op])=>{
+    const ws=editor.workspace;
+    const expr={op,args:[1,2]}, condition={op:'or',args:[true,false]};
+    editor.load([{op:'start',args:[],body:[{op:'drive_until',args:[condition,0,15]},
+      {op:'set',args:['test',expr]}]}]);
+    await Blockly.renderManagement.finishQueuedRenders();
+    const source=ws.getBlocksByType('ev_'+op)[0], target=ws.getBlocksByType('ev_or')[0].getInputTargetBlock('A'+index);
+    source.unplug();
+    ws.centerOnBlock(target.id,true);
+    const at=target.getRelativeToSurfaceXY(), from=source.getRelativeToSurfaceXY();
+    source.moveBy(at.x-from.x,at.y+120/ws.scale-from.y);
+    await new Promise(resolve=>setTimeout(resolve,100));
+    const box=b=>b.getSvgRoot().querySelector('.blocklyPath').getBoundingClientRect();
+    // Scroll a long translated stack into reach before starting the drag.
+    const edge=Math.max(box(source).right,box(target).right);
+    if (edge>innerWidth-12) {
+      ws.scroll(ws.scrollX+innerWidth-12-edge,ws.scrollY);
+      await new Promise(resolve=>requestAnimationFrame(resolve));
+    }
+    const a=box(source), b=box(target);
+    return [a.left+a.width/2,a.top+a.height/2,index ? b.right-14 : b.left+16,b.top+b.height/2+6];
+  },[index,op]);
+  if (cdp) {
+    const point=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});
+    await point('touchStart',x,y);
+    for(let i=1;i<=10;i++) await point('touchMove',x+(tx-x)*i/10,y+(ty-y)*i/10);
+    await point('touchEnd');
+  } else {
+    await page.mouse.move(x,y);
+    await page.mouse.down();
+    await page.mouse.move(tx,ty,{steps:10});
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(160);
+  const result=await page.evaluate(()=>editor.workspace.getBlocksByType('ev_or')[0].inputList
+    .filter(i=>i.connection).map(i=>i.connection.targetBlock()?.type));
+  const expected=['lit_boolean','lit_boolean'];
+  expected[index]='ev_'+op;
+  assert.deepEqual(result,expected,JSON.stringify({x,y,tx,ty,index,op,result}));
+}
+
+async function symbolKey(page) {
+  const result=await page.evaluate(()=>{
+    const inspect=()=>{
+      const box=$('legend');
+      if (!box.open) throw Error("Missing symbol key");
+      const overflow=box.scrollWidth>box.clientWidth+1;
+      const labels=box.querySelectorAll('li');
+      const count=labels.length;
+      box.close();
+      return {overflow,count};
+    };
+    $('symbols').click();
+    const offline=inspect();
+    connected={device:'EV3',battery:90,ports:{A:8,B:7,C:7,D:126,1:16,2:29,3:32,4:33}};
+    renderConnection();
+    $('portSymbols').click();
+    const match=[...document.querySelectorAll('#portGrid button[data-symbol]')].every(btn=>{
+      const row=$('legend').querySelector('[data-symbol="'+btn.dataset.symbol+'"]');
+      return row?.querySelector('svg').innerHTML===btn.querySelector('svg').innerHTML &&
+        row.textContent.includes(btn.title);
+    });
+    const ir=$('portGrid').querySelector('[data-socket="4"]').dataset.symbol;
+    const count=$('legend').querySelectorAll('small').length;
+    const online=inspect();
+    connected=null;
+    renderConnection();
+    return {offline,online,match,ir,count};
+  });
+  assert.deepEqual(result,{offline:{overflow:false,count:31},online:{overflow:false,count:31},
+    match:true,ir:'infrared',count:7});
+}
+
 async function typing(page,touch) {
   for (const [op,input,value] of [['set','A1','12'],['write','A0','Hi'],['set','A0','total']]) {
     await page.evaluate(async ([op,input])=>{
@@ -108,6 +184,9 @@ async function test(browser,touch) {
         $('language').dispatchEvent(new Event('change'));
       },lang);
       await page.waitForFunction(lang=>language===lang && !busy,lang);
+      await dropCondition(page,cdp,0,'less');
+      await dropCondition(page,cdp,1,'greater');
+      await symbolKey(page);
       await typing(page,touch);
       for(const slot of slots) for(const variable of [true,false]) await drag(page,cdp,slot,variable);
       console.log(width,lang,'variable and calculation drops passed');

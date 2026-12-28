@@ -48,18 +48,38 @@ async function send(method, args={}) {
 }
 const deviceKey=id=>({1:'devTouch',7:'devLarge',8:'devMedium',16:'devTouch',29:'devColor',
   30:'devSonar',32:'devGyro',33:'devIR',125:'devWait',126:'devEmpty',127:'devError'})[id]||'devOther';
-// All icons use a 24-unit square. The accompanying text works without colour.
+// Device symbols come from the same drawings as the blocks.
+const portSymbol={devLarge:'motor',devMedium:'motor',devIR:'infrared',devSonar:'distance',
+  devGyro:'gyro',devColor:'color',devTouch:'touch'};
 const portIcons={
-  devLarge:'M2 5H17V19H2Z M17 9H22V15H17 M6 9V15 M10 9V15',
-  devMedium:'M4 7H15L18 10V14L15 17H4Z M18 12H22 M8 10V14',
-  devTouch:'M3 12H21V20H3Z M7 12V6H17V12 M10 2H14',
-  devColor:'M12 3a4 4 0 1 0 .01 0 M6 13a4 4 0 1 0 .01 0 M18 13a4 4 0 1 0 .01 0',
-  devSonar:'M1 6H23V18H1Z M7 9a3 3 0 1 0 .01 0 M17 9a3 3 0 1 0 .01 0',
-  devGyro:'M20 10A8 8 0 1 0 20 15 M15 10H21V4 M12 8V16 M8 12H16',
-  devIR:'M9 10H15V19H9Z M5 7Q12 0 19 7 M8 9Q12 5 16 9',
   devEmpty:'M7 12H17',devError:'M12 4V13 M12 18V20',
   devWait:'M4 12H5 M12 12H13 M20 12H21',devOther:'M7 8C7 1 19 2 17 9Q17 11 12 13V15 M12 19V20'
 };
+function showLegend() {
+  if (busy || stopping) return;
+  const dialog=$('legend'), list=dialog.querySelector('ul');
+  list.replaceChildren();
+  const ports=Object.entries(connected?.ports || {});
+  for (const [key,label] of Object.entries(pack().legend)) {
+    const row=document.createElement('li');
+    row.dataset.symbol=key;
+    const icon=Symbols.inline(Symbols.THINGS[key] || `<path d="${Symbols.draw[key](key==='turn'?0:50)}"/>`);
+    icon.setAttribute('aria-hidden','true');
+    const text=document.createElement('span');
+    text.textContent=label;
+    for (const [port,id] of ports) {
+      const device=deviceKey(id);
+      if (portSymbol[device]!==key) continue;
+      const note=document.createElement('small');
+      note.textContent=port+' · '+t(device);
+      text.append(note);
+    }
+    row.append(icon,text);
+    list.append(row);
+  }
+  dialog.showModal();
+  dialog.scrollTop=0;
+}
 function showPorts(ports) {
   const box=$('physical'), grid=$('portGrid'), note=$('deviceName');
   grid.replaceChildren();
@@ -79,13 +99,14 @@ function showPorts(ports) {
       'uncertain':'ABCD'.includes(port)?'motor':'sensor';
     btn.title=label;
     btn.setAttribute('aria-label',label);
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24');
-    svg.setAttribute('aria-hidden','true');
-    const line=document.createElementNS(svg.namespaceURI,'path');
-    line.setAttribute('d',portIcons[key]);
-    svg.append(line);
-    btn.append(port,svg);
+    const symbol=portSymbol[key];
+    if (symbol) {
+      btn.dataset.symbol=symbol;
+      btn.append(port,Symbols.inline(Symbols.THINGS[symbol]));
+    } else {
+      btn.append(port,Symbols.inline('<path transform="scale(.8333)" d="'+portIcons[key]+'"/>'));
+    }
+    btn.lastChild.setAttribute('aria-hidden','true');
     btn.onfocus=btn.onclick=()=>{note.textContent=label;};
     grid.append(btn);
   }
@@ -676,6 +697,7 @@ async function start() {
   $('stopRobot').onclick=$('stopRecording').onclick=stopRobot;
   setupRecording();
   setupWiring();
+  $('symbols').onclick=$('portSymbols').onclick=showLegend;
   $('readPorts').onclick=action(async()=>{
     showPorts(null);
     await send('ports');
