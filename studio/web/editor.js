@@ -124,10 +124,10 @@ function lostConnection() {
   renderConnection();
   robotStatus('interrupted',true);
 }
-async function playOnRobot(lesson) {
+async function playOnRobot(lesson,method='play') {
   const id=++runId, start=stopCount;
-  const response=send('play',{...lesson,runId:id});
-  activeRun={id,response};
+  const response=send(method,{...lesson,runId:id});
+  activeRun={id,method,response};
   try { return await response; }
   catch (error) {
     if (start===stopCount) throw error;
@@ -153,6 +153,12 @@ async function stopRobot() {
       result=await run.response.catch(()=>null);
     }
     if (device!==connected) return;
+    if (run?.method==='direct') {
+      if (result?.stopped) robotStatus('directStopped');
+      else if (result?.tones) robotStatus('streamed');
+      else robotStatus('stopFailed',true);
+      return;
+    }
     if (typeof result?.stopped!=='boolean') result=await send('stop');
     if (device===connected) robotStatus(result.stopped?'robotStopped':'noLesson');
   } catch {
@@ -666,7 +672,8 @@ async function start() {
     if (start!==stopCount || device!==connected) return;
     if (method === 'direct' && !result.tones) throw Error(t('onlySound'));
     status(t(method === 'play' && result.mask ? 'moving' : method+'Hint'));
-    const {running} = await (method==='play'?playOnRobot(lesson):send(method,lesson));
+    const interruptible = method==='play' || (method==='direct' && !window.browserStudio);
+    const {running} = await (interruptible ? playOnRobot(lesson,method) : send(method,lesson));
     if (start!==stopCount || device!==connected) return;
     status(t(running === 'stopped' ? 'stoppedOnRobot' : running ? 'onRobot' : done));
   });

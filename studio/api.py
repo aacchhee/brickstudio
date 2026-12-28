@@ -191,7 +191,18 @@ def respond(request, brick=None, *, should_stop=None):
                     from transfer import transfer
                     transfer(brick, "Lesson", image)
                 else:
-                    _stream_sound(brick, image)
+                    try:
+                        _stream_sound(brick, image, should_stop)
+                    except _StopRequested:
+                        # Silence only direct playback. Never stop another user program.
+                        import ev3_dc as ev
+                        from rbf import Program
+                        from runner import _send
+                        wait_idle(brick, ())
+                        silence = Program()
+                        silence.emit(ev.opSound, ev.BREAK)
+                        _send(brick, silence, 0)
+                        return {"stopped": True}
         return dict(size=len(image), digest=sha256(image).hexdigest(), steps=robot.steps(lang=lang),
                     mask=robot.motor_mask, tones=tones, running=running,
                     **({"recording": capture.name, "maxRows": capture.rows,
@@ -240,20 +251,34 @@ def _run(robot, brick, lang):
         raise RunFault(found[2], step) from error
 
 
-def _stream_sound(brick, image):
+def _stream_sound(brick, image, should_stop=None):
     """Send only finite tones from a checked sound program. Never send raw student bytes."""
     import time
     from ev3libs.transport import send_tone
     from .practice import SimulatedBrick
 
+    def pause(seconds):
+        if should_stop is None:
+            time.sleep(max(0, seconds))
+            return
+        deadline = time.monotonic() + seconds
+        while not should_stop():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(.05, remaining))
+        raise _StopRequested
+
+    if should_stop is not None:
+        brick = _RunControl(brick, should_stop)
     plan = SimulatedBrick().rehearse(image)
     elapsed = 0
     for at, _, hz, length, volume in plan["events"]:
-        time.sleep(max(0, at - elapsed))
+        pause(at - elapsed)
         # The user may have started a different program during the wait.
         send_tone(brick, volume, hz, round(length * 1000))
         elapsed = at
-    time.sleep(max(0, plan["seconds"] - elapsed))
+    pause(plan["seconds"] - elapsed)
 
 
 def request_json(text, channel=None):

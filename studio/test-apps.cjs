@@ -310,6 +310,12 @@ async function runCase(browser, profile, lang) {
       assert.equal(await locator('scale').innerText(), zoom);
       await layout();
     }
+    await (await visible('direct')).click();
+    await bridge.call({method:'waitMonitor'}, bridge.scenario);
+    await click('stopRobot');
+    await footer(ui('directStopped'));
+    assert.equal(requests('direct').at(-1).result.stopped, true);
+    assert.equal(requests('stop').length, 0);
     await click('play');
     await footer(ui('played'));
     assert.ok(requests('play').at(-1).request.program);

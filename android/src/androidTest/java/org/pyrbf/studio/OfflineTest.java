@@ -4,7 +4,10 @@ import android.os.Build;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.WebView;
-import android.view.accessibility.AccessibilityNodeInfo;
+import android.view.View;
+import android.view.inspector.WindowInspector;
+import android.widget.ListView;
+import java.util.ArrayList;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
@@ -232,16 +235,24 @@ public final class OfflineTest {
 
     private void choose(ActivityScenario<StudioActivity> app, String name) throws Exception {
         eval(app, "$('connect').click()");
-        var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        for (int attempt = 0; attempt < 40; attempt++) {
-            var root = automation.getRootInActiveWindow();
-            if (root != null) {
-                for (var match : root.findAccessibilityNodeInfosByText(name)) {
-                    if (match.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
-                    var row = match.getParent();
-                    if (row != null && row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+        // Use the actual Android dialog's list. Accessibility action dispatch
+        // can report success before the window has received a click.
+        for (int attempt = 0; attempt < 80; attempt++) {
+            var chosen = new AtomicReference<>(false);
+            app.onActivity(activity -> {
+                for (var root : WindowInspector.getGlobalWindowViews()) {
+                    var matches = new ArrayList<View>();
+                    root.findViewsWithText(matches, name, View.FIND_VIEWS_WITH_TEXT);
+                    for (var item : matches) {
+                        if (!(item.getParent() instanceof ListView list) || !item.isShown()) continue;
+                        int row = list.getPositionForView(item);
+                        if (row < 0 || !list.getItemAtPosition(row).toString().startsWith(name + "   ·   ")) continue;
+                        chosen.set(list.performItemClick(item, row, list.getItemIdAtPosition(row)));
+                        return;
+                    }
                 }
-            }
+            });
+            if (chosen.get()) return;
             Thread.sleep(100);
         }
         fail("Paired device was not selectable");

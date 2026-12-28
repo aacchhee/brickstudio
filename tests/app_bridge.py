@@ -92,6 +92,20 @@ class Host:
             if self.call.scenario == "stopDuringScan":
                 return Channel(ACTIVE, b"", IDLE + bytes(5))
             return Channel(STOPPED)
+        if self.call.method == "direct":
+            channel = Channel(IDLE, IDLE, b"", IDLE, b"")
+            exchange = channel.exchange
+
+            def first_tone(frame):
+                reply = exchange(frame)
+                if len(channel.commands) == 3:
+                    self.monitoring.set()
+                    if not self.release.wait(10):
+                        raise AssertionError("Stop did not interrupt direct playback")
+                return reply
+
+            channel.exchange = first_tone
+            return channel
         assert self.call.method == "play", self.call.method
         if self.call.scenario == "stopDuringScan":
             self.monitoring.set()
@@ -147,9 +161,9 @@ class Host:
                 return {"error": {"noBluetooth": "pairFirst", "denied": "allow"}[self.call.scenario]}
             request = {"method": "battery", "scan": True}
             channel = self.channel()
-        if method in ("play", "stop", "ports", "runs", "csv"):
+        if method in ("play", "direct", "stop", "ports", "runs", "csv"):
             channel = self.channel()
-            channel.stopRequested = lambda: self.interrupted == request.get("runId") and method == "play"
+            channel.stopRequested = lambda: self.interrupted == request.get("runId") and method in ("play", "direct")
         result = json.loads(request_json(json.dumps(request), channel))
         if "battery" in result:
             result["device"] = "Fixture EV3"
@@ -164,7 +178,7 @@ class Host:
             self.release.set()
             return {"result": {}}
         self.call.method, self.call.scenario = method, scenario
-        if method == "play":
+        if method in ("play", "direct"):
             self.release.clear()
         if platform == "android":
             result = self.android(request)
@@ -172,7 +186,7 @@ class Host:
             result = json.loads(self.bridge.request(json.dumps(request)))
         if method == "interrupt":
             self.release.set()
-        if method == "play":
+        if method in ("play", "direct"):
             self.monitoring.clear()
         if method == "export" and "name" in result:
             self.last_lesson = self.path / result["name"]

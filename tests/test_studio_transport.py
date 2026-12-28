@@ -132,6 +132,21 @@ class StudioLink(unittest.TestCase):
                          [ev.opSound + ev.TONE + ev.LCX(20) + ev.LCX(hz) + ev.LCX(ms)
                           for hz, ms in [(523, 150), (784, 250)]])
 
+    def test_direct_stop_silences_the_first_tone_and_skips_the_next(self):
+        from ev3libs.testing import ev
+        for slot in (IDLE, RUNNING):
+            link = MemoryChannel(IDLE, IDLE, b"", slot, b"")
+            link.stopRequested = lambda: len(link.commands) >= 3
+            result = json.loads(request_json(json.dumps(dict(method="direct", program=CHIME)), link))
+            sounds = [f[7:] for f in link.commands if f[5:7] == b"\0\0"]
+            self.assertTrue(sounds[0].startswith(ev.opSound + ev.TONE))
+            if slot == IDLE:
+                self.assertEqual(sounds[1:], [ev.opSound + ev.BREAK])
+                self.assertEqual(result, {"stopped": True})
+            else:
+                self.assertEqual(len(sounds), 1)
+                self.assertIn("error", result)
+
     def test_active_user_slot_prevents_transmission(self):
         for method, replies in (("upload", [RUNNING]), ("play", [RUNNING, RUNNING + bytes(7)]),
                                 ("direct", [RUNNING])):

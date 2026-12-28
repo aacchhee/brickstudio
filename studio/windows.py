@@ -131,7 +131,7 @@ class Bridge:
         try:
             with open_bluetooth(mac) as brick:
                 run_id = req.get("runId")
-                if method == "play" and run_id:
+                if method in ("play", "direct") and run_id:
                     result = respond(req, brick, should_stop=lambda: self._interrupt == run_id)
                 else:
                     result = respond(req, brick)

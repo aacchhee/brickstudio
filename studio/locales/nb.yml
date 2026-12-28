@@ -451,6 +451,7 @@ ui:
   uploadHint: "Send programmet til EV3 uten å starte det."
   directHint: "Send én tone om gangen via Bluetooth. Behold tilkoblingen. Ingen fil kopieres."
   uploaded: "Sendt og kontrollert. Start PyRBF → Lesson på EV3 når du er klar."
+  directStopped: "Direkte avspilling stoppet."
   streamed: "Avspillingen er ferdig. Ingen fil ble kopiert."
   prepareSerial: "Hold fanen åpen og bli på nett. Når Studio er klart, vises en knapp for å laste siden på nytt."
   reloadSerial: "Last Brick Studio på nytt og velg «Koble til EV3» igjen. Studio lagrer programmet i nettleseren først."
