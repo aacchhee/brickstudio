@@ -97,11 +97,14 @@ async function check({name,language,viewport,touch}) {
     [330,311,330,311,880]);
 
   // Undo, redo and the eraser follow the tune. The first note is not the piano's to remove.
+  // Blockly records a change with the next picture. Undo before that would take the step before it.
+  const drawn = () => page.evaluate(() => new Promise(next => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(next,30)))));
+  await drawn();
   await page.evaluate(() => editor.workspace.undo(false));
-  await page.evaluate(() => new Promise(next => setTimeout(next,60)));
+  await drawn();
   assert.deepEqual(await body(),[...tune.slice(0,6),last]);
   await page.evaluate(() => editor.workspace.undo(true));
-  await page.evaluate(() => new Promise(next => setTimeout(next,60)));
+  await drawn();
   assert.deepEqual(await body(),tune);
   for (let i=0; i<5; i++) await press(page.locator('#piano .back'));
   assert.ok(await page.locator('#piano .back').isDisabled());
