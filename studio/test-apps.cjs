@@ -128,7 +128,7 @@ async function runCase(browser, profile, lang) {
     const request = JSON.parse(raw);
     assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
     if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
-    if (request.method==='runs' && stillRunning)
+    if (stillRunning && (request.method==='runs' || (request.method==='play' && request.capture && captureName===null)))
       return JSON.stringify({error:'user program already active'});
     if (request.method==='play' && request.capture?.only) {
       assert.equal(request.compiled.mask,0);
@@ -656,6 +656,11 @@ async function runCase(browser, profile, lang) {
       const b=button.getBoundingClientRect(), dialog=button.closest('dialog').getBoundingClientRect();
       return b.top>=dialog.top-1 && b.bottom<=dialog.bottom+1;
     }));
+    captureName=null;
+    await click('sampleData');
+    await footer(ui('captureBusy'));
+    assert.equal(await locator('dataMessage').innerText(),ui('captureBusy'));
+    captureName=recording;
     await click('refreshData');
     assert.equal(await locator('dataMessage').innerText(),ui('captureBusy'));
     stillRunning=false;

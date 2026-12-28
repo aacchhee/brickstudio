@@ -100,12 +100,21 @@ function setupRecording() {
       const {mask}=await send('compile',lesson);
       // Closing the dialog cancels preflight. After dispatch only Stop or EV3 Back stops a run.
       if (!dialog.open || start!==stopCount || device!==connected) return;
-      latest=null;
       note.textContent=withProgram?t('captureStart')+(mask?' '+t('moving'):''):t('captureSignals');
       $('stopRecording').scrollIntoView({block:'center'});
       status(note.textContent);
-      const result=await playOnRobot(lesson);
+      let result;
+      try { result=await playOnRobot(lesson); }
+      catch (error) {
+        // A rejected second request must not discard the first file's confirmation.
+        if (start===stopCount && device===connected) {
+          status(error.message,true);
+          if (latest?.device===device && latest.start===start) latest.message=error.message;
+        }
+        throw error;
+      }
       if (start!==stopCount || device!==connected) return;
+      latest=null;
       const name=result.recording;
       let message=t('stoppedOnRobot');
       if (result.running!=='stopped') {
