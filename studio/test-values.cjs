@@ -63,6 +63,30 @@ async function typing(page,touch) {
   }
 }
 
+async function composePython(page,cdp) {
+  // Android soft keyboards compose a word before committing it. Ordinary
+  // paste tests cannot see a stale first/last character under the keyboard.
+  const prefix="robot.motor_until('D', robot.";
+  await page.setViewportSize({width:390,height:440});
+  await page.evaluate(()=>{ $('code').value=''; switchTo(true); });
+  await page.waitForSelector('#pythonEditor .view-line');
+  await require('./type-python.cjs')(page,prefix);
+  for (const word of ['t','ti','tim','time','timer','timer()']) {
+    await cdp.send('Input.imeSetComposition',{text:word,selectionStart:word.length,selectionEnd:word.length});
+    await page.waitForFunction(expected=>$('code').value===expected,prefix+word,{timeout:3000});
+    await page.waitForFunction(()=>{
+      const input=document.querySelector('#pythonEditor textarea.ime-input');
+      return input && input.scrollLeft===0 && input.scrollWidth<=input.clientWidth+1;
+    },null,{timeout:3000});
+  }
+  await cdp.send('Input.insertText',{text:'timer()'});
+  await cdp.send('Input.insertText',{text:' > 1, 15)'});
+  assert.equal(await page.inputValue('#code'),prefix+'timer() > 1, 15)');
+  await page.waitForFunction(()=>[...document.querySelectorAll('#pythonEditor .view-line')]
+    .some(line=>line.textContent.includes('timer()')),null,{timeout:3000});
+  console.log('Android composing keyboard kept timer() visible and saved the complete line');
+}
+
 async function test(browser,touch) {
   const page=await browser.newPage({viewport:{width:touch?390:1200,height:800},offline:true,
     ...(touch?{isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 14; Tablet) AppleWebKit/537.36 Chrome/130.0 Safari/537.36'}:{})});
@@ -89,6 +113,7 @@ async function test(browser,touch) {
       console.log(width,lang,'variable and calculation drops passed');
     }
   }
+  if (touch) await composePython(page,cdp);
   assert.deepEqual(failures,[]);
   await page.close();
 }
