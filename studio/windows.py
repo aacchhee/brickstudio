@@ -1,5 +1,6 @@
 """Windows shell for the same local editor, with explicit native dialogs."""
 
+from contextlib import nullcontext
 import json
 import os
 from pathlib import Path
@@ -27,6 +28,14 @@ _WEBVIEW2_MESSAGES = {
 }
 
 
+_STARTUP_MESSAGES = {
+    0x09: "Brick Studio could not load a Windows component. Extract the latest ZIP into a new local folder and open BrickStudio.exe there. If this continues, ask IT to check .NET Framework 4.8 and application permissions.",
+    0x14: "Brick Studio kunne ikke laste inn en Windows-komponent. Pakk ut den nyeste ZIP-filen i en ny lokal mappe og åpne BrickStudio.exe der. Hvis problemet fortsetter, be IT om å sjekke .NET Framework 4.8 og apptillatelsene.",
+    0x07: "Brick Studio konnte eine Windows-Komponente nicht laden. Entpacke die neueste ZIP-Datei in einen neuen lokalen Ordner und öffne dort BrickStudio.exe. Falls das Problem bleibt, bitte die IT, .NET Framework 4.8 und die App-Berechtigungen zu prüfen.",
+    0x19: "Brick Studio не удалось загрузить компонент Windows. Распакуйте последнюю версию ZIP-архива в новую локальную папку и откройте в ней BrickStudio.exe. Если ошибка повторится, попросите администратора проверить .NET Framework 4.8 и разрешения приложения.",
+}
+
+
 def webview2_installed(registry):
     # The Evergreen installer can register for the current user or all users.
     for root in (registry.HKEY_CURRENT_USER, registry.HKEY_LOCAL_MACHINE):
@@ -46,10 +55,15 @@ def webview2_message(language_id):
     return _WEBVIEW2_MESSAGES.get(language_id & 0x3ff, _WEBVIEW2_MESSAGES[0x09]) + "\n\n" + _WEBVIEW2_HELP
 
 
-def show_webview2_message():
+def show_startup_message(error=None):
     import ctypes
     language_id = ctypes.windll.kernel32.GetUserDefaultUILanguage()
-    ctypes.windll.user32.MessageBoxW(None, webview2_message(language_id), "Brick Studio", 0x10)
+    if error is None:
+        message = webview2_message(language_id)
+    else:
+        message = _STARTUP_MESSAGES.get(language_id & 0x3ff, _STARTUP_MESSAGES[0x09])
+        message += f"\n\n{type(error).__name__} · {str(error)[:400]}"
+    ctypes.windll.user32.MessageBoxW(None, message, "Brick Studio", 0x10)
 
 
 def address(value):
@@ -155,7 +169,7 @@ class Bridge:
         return result
 
 
-def main(*, verify=False, report=None):
+def main(*, verify=False, report=None, check_profile=None, reopen=False):
     if report is None:
         def report(message):
             if verify and sys.stderr is not None:
@@ -166,14 +180,27 @@ def main(*, verify=False, report=None):
         if not webview2_installed(winreg):
             report("Microsoft Edge WebView2 Runtime is missing.")
             if not verify:
-                show_webview2_message()
+                show_startup_message()
             raise SystemExit(1)
 
+    try:
+        _start_editor(verify, report, check_profile, reopen)
+    except Exception as error:
+        if os.name != "nt":
+            raise
+        if verify:
+            report(f"Windows startup failed: {error}")
+        else:
+            show_startup_message(error)
+        raise SystemExit(1) from error
+
+
+def _start_editor(verify, report, check_profile, reopen):
     import webview
     socket.setdefaulttimeout(8)
     editor = Path(__file__).resolve().parent / "dist" / "editor" / "index.html"
     if not editor.exists():
-        raise SystemExit("Build the local editor with npm --prefix studio run build first")
+        raise FileNotFoundError("Missing local editor index.html")
     api = Bridge()
     api._window = webview.create_window(
         "Brick Studio", editor.as_uri(), js_api=api, width=1250, height=800, min_size=(700, 480))
@@ -186,7 +213,7 @@ def main(*, verify=False, report=None):
     def smoke():
         nonlocal passed
         try:
-            _offline_check(webview, api._window, report)
+            _offline_check(webview, api._window, report, reopen)
             passed = True
         except Exception as error:
             report(f"Windows offline check failed: {error}")
@@ -194,13 +221,15 @@ def main(*, verify=False, report=None):
             api._window.destroy()
 
     from tempfile import TemporaryDirectory
-    with TemporaryDirectory(prefix="Brick Studio ", ignore_cleanup_errors=True) as profile:
-        webview.start(smoke, gui="edgechromium", private_mode=False, storage_path=profile)
+    profile = (nullcontext(str(check_profile)) if check_profile is not None else
+               TemporaryDirectory(prefix="Brick Studio ", ignore_cleanup_errors=True))
+    with profile as path:
+        webview.start(smoke, gui="edgechromium", private_mode=False, storage_path=path)
     if not passed:
         raise SystemExit(1)
 
 
-def _offline_check(webview, view, report):
+def _offline_check(webview, view, report, reopen=False):
     """Exercise the packaged editor with no physical brick or external application."""
     from tempfile import TemporaryDirectory
     from time import monotonic, sleep
@@ -242,6 +271,12 @@ def _offline_check(webview, view, report):
     require(view.events.loaded.wait(30), "WebView2 did not load")
     require(webview.renderer == "edgechromium", "The editor did not use WebView2")
     until("document.querySelector('#simulate:enabled') !== null", "Local editor did not initialize")
+    source = "# Første motorøvelse\nrobot.motor_at('A', 1, 'seconds', 20)\n"
+    if reopen:
+        until(f"$('code').value === {json.dumps(source)} && $('python').getAttribute('aria-pressed') === 'true'",
+              "Saved lesson did not survive restarting the executable")
+        report("Restored the Python lesson after a full restart.")
+        return
     click("compile")
     status("compiled", size=84)
     click("simulate")
@@ -275,7 +310,6 @@ def _offline_check(webview, view, report):
         lesson = Path(folder) / "Min første lyd.py"
         saved = Path(folder) / "Lyd på nytt.py"
         csv = Path(folder) / "Måling.csv"
-        source = "# Første motorøvelse\nrobot.motor_at('A', 1, 'seconds', 20)\n"
         recording = "elapsed_ms,A_deg\n0,0\n100,20\n"
         lesson.write_text(source, encoding="utf-8-sig", newline="\r\n")
         with patch.object(view, "create_file_dialog", side_effect=[(str(lesson),), str(saved), (str(csv),)]):

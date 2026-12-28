@@ -7,7 +7,7 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 **Android users upgrading from v0.2.1 or a test build should save every tab as a Python file outside the app first.** Use **Save code**, then check the files in Documents. Android rejects an update signed with a different key. If that happens, uninstall the old app only after checking your files, install this APK and use **Open code**. Uninstalling clears the workspace and settings.
 
 - **Android** — Download `BrickStudio-Android.apk`. Use Android 7 or later with a current Android System WebView. Allow installation from the download source if prompted. Pair your brick in Settings and allow Nearby devices when you connect.
-- **Windows** — Extract **all** of `BrickStudio-Windows.zip` first. Leave the folder together and open `BrickStudio.exe`. Windows may warn about an unknown publisher. If prompted, install Microsoft's [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **Windows** — Extract `BrickStudio-Windows.zip` into a new local folder and open the single `BrickStudio.exe` inside. The runtime is bundled, so no separate `_internal` folder is needed. Windows may warn about an unknown publisher. If prompted, install Microsoft's [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 - **Browser** — Open [Brick Studio](https://aacchhee.github.io/brickstudio/). Both apps also open **Build guides** online. Editing, **Check** and **Simulate** work offline.
 
 ## Changes since v0.2.1

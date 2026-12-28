@@ -54,6 +54,31 @@ class WindowsStartup(unittest.TestCase):
                 self.assertIn("https://developer.microsoft.com/microsoft-edge/webview2/", message)
                 webview.create_window.assert_not_called()
 
+    def test_pythonnet_loader_failure_has_localized_recovery_and_no_ci_dialog(self):
+        failure = RuntimeError("Failed to resolve Python.Runtime.Loader.Initialize from Python.Runtime.dll")
+        for locale, hint in ((0x0409, "Extract"), (0x0414, "Pakk ut"), (0x0407, "Entpacke"), (0x0419, "Распакуйте")):
+            with self.subTest(locale=locale):
+                win32 = MagicMock()
+                win32.kernel32.GetUserDefaultUILanguage.return_value = locale
+                report = Mock()
+                with (patch("studio.windows.os.name", "nt"),
+                      patch.object(ctypes, "windll", win32, create=True),
+                      patch.dict(sys.modules, {"winreg": self.registry("131.0.2903.51")}),
+                      patch("studio.windows._start_editor", side_effect=failure)):
+                    with self.assertRaises(SystemExit) as error:
+                        main()
+                    self.assertEqual(error.exception.code, 1)
+                    with self.assertRaises(SystemExit) as error:
+                        main(verify=True, report=report)
+                    self.assertEqual(error.exception.code, 1)
+                win32.user32.MessageBoxW.assert_called_once()
+                message = win32.user32.MessageBoxW.call_args.args[1]
+                self.assertIn(hint, message)
+                self.assertIn("BrickStudio.exe", message)
+                self.assertIn("Python.Runtime.Loader.Initialize", message)
+                report.assert_called_once()
+                self.assertIn("Python.Runtime.Loader.Initialize", report.call_args.args[0])
+
 
 class WindowsBridge(unittest.TestCase):
     def setUp(self):

@@ -16,8 +16,9 @@
   exercises embedded Python, WebView, file intents, pairing failures and Stop
   in an isolated API 35 emulator. The upgrade check verifies rejection of
   the v0.2.1 certificate and saves a lesson across a same-signer update.
-  Windows runs the extracted ZIP as a fresh standard user in a path with spaces
-  and Norwegian letters. The packaged WebView2 check exercises local files,
+  Windows marks the ZIP and its single executable as Internet downloads and runs
+  the extracted app as a fresh standard user in a path with spaces and Norwegian
+  letters. A second launch checks that the saved Python lesson reopens. The packaged WebView2 check exercises local files,
   simulation, guides, port mismatch and Stop. Missing WebView2 is simulated.
 - After staging, install Playwright Chromium as in [README](README.md) and run
   `node studio/test-apps.cjs`. This tests the native editor in four languages at

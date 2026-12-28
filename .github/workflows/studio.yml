@@ -56,9 +56,9 @@ jobs:
           version: "1.9.35"
       - run: npm --prefix studio run build
       - run: python -m unittest discover -s tests -p test_windows.py
-      - run: python -m PyInstaller --version-file tools/windows-version.txt --noconfirm --windowed --onedir --name BrickStudio --copy-metadata ev3_dc --add-data "studio/dist/native-editor:studio/dist/editor" windows_launcher.py
-      - run: Compress-Archive -Path dist/BrickStudio -DestinationPath BrickStudio-Windows.zip
-      - name: Test the ZIP as a standard user in a Norwegian folder
+      - run: python -m PyInstaller --version-file tools/windows-version.txt --noconfirm --windowed --onefile --name BrickStudio --copy-metadata ev3_dc --add-data "studio/dist/native-editor:studio/dist/editor" windows_launcher.py
+      - run: Compress-Archive -Path dist/BrickStudio.exe -DestinationPath BrickStudio-Windows.zip
+      - name: Test a downloaded ZIP as a standard user in a Norwegian folder
         timeout-minutes: 5
         run: ./tools/check-windows.ps1
       - run: npm --prefix studio test
