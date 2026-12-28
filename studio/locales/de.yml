@@ -775,6 +775,7 @@ ui:
   beaconTip: "Die Richtung reicht von −25 bis 25, der Abstand von 0 bis 100. Bei −1 fehlt das Signal."
   tuningTip: "Verschiebt die ganze Tonleiter nach oben oder unten. Die Noten nach diesem Block folgen. A4 hat meist 440 Hz. Bei 880 Hz klingt jede Note eine Oktave höher."
   tuningShift: "· Halbtöne: {count}"
+  pianoRange: "Kein Ton liegt im Tonbereich des EV3. Stelle A4 auf 440 Hz ein."
   piano: "Klavier"
   noteLength: "Notenlänge"
   octave: "Oktave"

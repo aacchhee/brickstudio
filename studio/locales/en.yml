@@ -799,6 +799,7 @@ ui:
   beaconTip: "Direction runs from −25 to 25. Distance runs from 0 to 100. A distance of −1 means no signal."
   tuningTip: "Moves the whole scale up or down. Notes after this block follow. A4 is usually 440 Hz. At 880 Hz every note sounds one octave higher."
   tuningShift: "· semitones: {count}"
+  pianoRange: "No notes are in the EV3 sound range. Try setting A4 to 440 Hz."
   piano: "Piano"
   noteLength: "Note length"
   octave: "Octave"

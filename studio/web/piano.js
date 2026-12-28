@@ -138,7 +138,15 @@ const Piano = (() => {
   }
   function drawKeys() {
     const range = [...Array(128).keys()].filter(playable);
+    if (!range.length) {
+      const octaves = panel().querySelector('.octaves');
+      octaves.replaceChildren(octaves.firstChild);
+      panel().querySelector('.keys').textContent = t('pianoRange');
+      shown = null;
+      return;
+    }
     const lowest = Math.floor(range[0]/12)-1, highest = Math.floor(range.at(-1)/12)-1;
+    if (!Number.isFinite(base)) base = lowest;
     base = Math.min(highest,Math.max(lowest,base));
     const box = panel().querySelector('.keys');
     const wide = Math.max(1,Math.min(3,Math.floor(box.clientWidth/330)));
@@ -156,7 +164,8 @@ const Piano = (() => {
     const count = wide*7+1;
     box.style.setProperty('--count',count);
     box.replaceChildren();
-    for (let midi=(base+1)*12, white=0; white<count; midi++) {
+    for (let offset=0, white=0; offset<=wide*12; offset++) {
+      const midi = (base+1)*12+offset;
       const place = midi%12, black = !WHITE.includes(place);
       const el = button(black ? 'black' : 'white',place ? noteNames[place] : noteName(midi),noteName(midi));
       el.dataset.midi = midi;
