@@ -26,14 +26,13 @@ fi
 # Install the original signed preview, not the re-signed instrumentation copy.
 echo "c701abb3d682808617f3ca664d340b04aca7cabca48fd7531b316d01b31c7fa4  $previous" | sha256sum -c -
 "$sdk/apksigner" verify "$previous"
-export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
-export ANDROID_AVD_HOME="$RUNNER_TEMP/avds"
-emulator -avd studio -wipe-data -no-window -no-snapshot -no-audio -gpu swiftshader_indirect \
-    -no-boot-anim -no-metrics > "$RUNNER_TEMP/update-emulator.log" 2>&1 &
-trap 'adb -e emu kill || true' EXIT
-timeout 180 bash -c 'until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done'
+# Use the same disposable API 35 emulator that passed instrumentation.
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
 test "$(adb -e shell getprop ro.kernel.qemu | tr -d '\r')" = 1
 app=org.pyrbf.studio
+if adb -e shell pm path "$app" | grep -q '^package:'; then
+    adb -e uninstall "$app"
+fi
 adb -e install "$previous"
 adb -e shell pm grant "$app" android.permission.BLUETOOTH_CONNECT
 adb -e install -r "$apk"
