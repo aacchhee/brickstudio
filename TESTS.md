@@ -35,6 +35,11 @@
   missing and retried pictures, explicit source links, language changes, step
   retention and Stop from inside the reader. No physical robot, live AI provider or real user files are needed.
 
+Run `node studio/test-guide-download.cjs` to exercise the complete staged illustration
+set through the packaged reader. It checks reuse of viewed pictures, offline
+restart, reconnect, a changed image at the same URL, cancellation, corrupt
+downloads and removal without losing a lesson. The fixture serves local files.
+
 Run `node studio/test-values.cjs` for number, name and text entry and pointer drops.
 Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
 updates and rollback on both host adapters. It changes the simulator inside the

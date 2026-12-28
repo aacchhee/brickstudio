@@ -3,7 +3,7 @@
   const url = 'https://aacchhee.github.io/brickstudio/editor/build.html';
   // A reader can exceed the WebView HTTP cache's per-entry size. Keep just
   // one copy, and check Pages' Last-Modified before downloading it again.
-  // Drawings use the ordinary HTTP image cache, never this storage.
+  // The picture store is independent of this on-demand reader cache.
   const storage = (async () => {
     try { return await caches.open('studio-guide-v1'); }
     catch { return null; }
@@ -24,7 +24,10 @@
       });
     } catch { /* Storage unavailable. Keep the reader in memory. */ }
   }
+  let offline;
   async function update() {
+    offline=await window.guideStore?.saved().catch(()=>null);
+    if (offline) return offline.html;
     const cache = await storage;
     let saved;
     try { saved = await cache?.match(url); } catch {}
@@ -64,8 +67,10 @@
     try { return await saved?.text(); } catch { /* Use the bundled reader. */ }
   }
   let latest = update();
+  let pictureIndex,manage,reset=false;
   let book, frame, back, stop, retry, loading, timeout;
   function labels() {
+    manage();
     book.ariaLabel = t('guides');
     if (frame) frame.title = t('guides');
     loading.textContent = t('guides')+'…';
@@ -78,7 +83,10 @@
   function post(message) {
     frame.contentWindow.postMessage(message,'*');
   }
-  function load(html) {
+  async function load(html) {
+    const local=await guideStore.local();
+    pictureIndex=offline || (!html ? local : {stamp:displayedDate});
+    latest=null;
     clearTimeout(timeout);
     book.dataset.ready = 'false';
     retry.hidden = true;
@@ -90,11 +98,10 @@
     if (frame) frame.replaceWith(next);
     else book.append(next);
     frame = next;
-    latest = null;
     function start(event) {
       if (event.source !== next.contentWindow || event.data?.guide !== 'load') return;
       window.removeEventListener('message',start);
-      if (next === frame) post({html});
+      if (next === frame) post({html:html || local.html});
     }
     window.addEventListener('message',start);
     // A changed or incomplete hosted page must not strand the user.
@@ -106,6 +113,7 @@
         const previous = await saved?.text().catch(()=>null);
         if (next === frame && book.dataset.ready !== 'true') load(previous);
       } else {
+        offline=null;
         load(null);
         await changeCache(displayedDate);
       }
@@ -124,6 +132,7 @@
     loading = document.createElement('p');
     loading.setAttribute('role','status');
     book.append(bar,loading);
+    manage=manageOfflineGuides(book,bar,()=>{reset=true;});
     document.body.append(book);
     retry.hidden = true;
     back.onclick = ()=>book.close();
@@ -133,6 +142,12 @@
     window.addEventListener('message',event=>{
       if (!frame || event.source !== frame.contentWindow) return;
       const {guide,studioLanguage:id,failed,href} = event.data || {};
+      if (guide==='picture' && typeof event.data.path==='string') {
+        const {path}=event.data, from=frame;
+        guideStore.picture(path,pictureIndex).catch(()=>null).then(blob=>{
+          if (from===frame) post({guide,path,blob});
+        });
+      }
       if (guide === 'ready') {
         clearTimeout(timeout);
         replacement?.save();
@@ -163,9 +178,16 @@
     // Never cover the physical Stop result while it is pending, including
     // when returning to an already loaded guide.
     if (busy || stopping || book?.open) return;
-    if (!book) {
-      create();
-      latest.then(load);
+    if (!book) create();
+    if (reset) {
+      reset=false;
+      replacement=null;
+      latest=update();
+    }
+    if (latest) {
+      const pending=latest;
+      latest=null;
+      pending.then(load);
     }
     labels();
     book.showModal();

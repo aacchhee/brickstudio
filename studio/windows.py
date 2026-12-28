@@ -328,6 +328,10 @@ def _offline_check(webview, view, report, reopen=False):
             require(evaluate("window.controlsResult") == "passed", str(evaluate("window.controlsResult")))
             click("guides")
             until("$('book')?.open && $('book').dataset.ready === 'true'", "Embedded reader did not start", seconds=20)
+            click("manageGuides")
+            until("!$('getGuides').hidden && $('getGuides').textContent === t('guideSave')",
+                  "Offline guide size and download action missing")
+            click("closeDownloads")
             require(evaluate("$('book').querySelector('iframe').title === t('guides')"), "Missing guide label")
             click("guideEditor")
             until("!$('book').open", "Could not return to the editor")

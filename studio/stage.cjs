@@ -54,10 +54,13 @@ const webOnly = new Set(['build.html','proprietary.html','illustrations','source
 fs.cpSync(dist, native, {recursive:true,
   filter:file=>!webOnly.has(path.relative(dist,file).split(path.sep)[0])});
 fs.copyFileSync('native-guides.js',native+'/guides.js');
+fs.copyFileSync('offline-guides.js',native+'/offline-guides.js');
+const page = fs.readFileSync(native+'/index.html','utf8');
+fs.writeFileSync(native+'/index.html',page.replace('<script defer src="guides.js">',
+  '<script defer src="offline-guides.js"></script><script defer src="guides.js">'));
 fs.appendFileSync(native+'/style.css','\n'+fs.readFileSync('native-guides.css','utf8'));
-const fallback = JSON.stringify(fs.readFileSync(dist+'/build.html','utf8')).replaceAll('<','\\u003c');
-fs.writeFileSync(native+'/reader.html','<!doctype html><meta charset="utf-8"><script>const bundledReader='+
-  fallback+';\n'+fs.readFileSync('reader-frame.js','utf8')+'</script>');
+fs.writeFileSync(native+'/reader.html','<!doctype html><meta charset="utf-8"><script>'+
+  fs.readFileSync('reader-frame.js','utf8')+'</script>');
 execFileSync(require('./localize.cjs').python, ['-I', '-m', 'ev3libs.build_resources', modules, '1.2.0'], {stdio:'inherit'});
 fs.mkdirSync(modules+'/studio');
 for (const name of fs.readdirSync('.').filter(s => s.endsWith('.py') && s !== 'windows.py')) {

@@ -39,6 +39,27 @@ def compiler_archive(path):
         return stage_web_backend(archive)
 
 
+def guide_index(editor, revision):
+    # The app ships the reader and a small inventory, never the pictures.
+    # Pages serves exactly the same inventory, with a tiny change indicator.
+    folder = editor.parent / 'editor'
+    reader = (folder / 'build.html').read_text(encoding='utf8')
+    pictures = {}
+    for path in sorted((folder / 'illustrations').rglob('*')):
+        if path.is_file() and path.suffix in ('.webp', '.png'):
+            data = path.read_bytes()
+            pictures[path.relative_to(folder).as_posix()] = [sha256(data).hexdigest(), len(data)]
+    index = dict(reader=sha256(reader.encode()).hexdigest(), readerBytes=len(reader.encode()), pictures=pictures)
+    data = json.dumps(index, separators=(',', ':')).encode()
+    info = dict(id=sha256(data).hexdigest(), revision=revision, size=len(data))
+    (FEED / (info['id'] + '.json')).write_bytes(data)
+    (FEED / 'guides.json').write_text(json.dumps(info), encoding='ascii')
+    # Load this local script only on first use of Build guides.
+    book = dict(**info, **index, html=reader)
+    (editor / 'book.js').write_text('window.studioBook=' + json.dumps(book, ensure_ascii=False) + ';',
+                                    encoding='utf8', newline='\n')
+
+
 def stage():
     editor = ROOT / 'studio/dist/native-editor'
     if FEED.exists():
@@ -68,6 +89,7 @@ def stage():
             ['git', 'log', '-1', '--format=%ct'], cwd=ROOT, stderr=subprocess.DEVNULL))
     except (OSError, ValueError, subprocess.CalledProcessError):
         revision = 0
+    guide_index(editor, revision)
     manifest = dict(**contract(), revision=revision, files=files)
     (FEED / 'manifest.json').write_text(json.dumps(manifest), encoding='utf8')
     # Classic scripts can read the installed seed from a locked-down file WebView.

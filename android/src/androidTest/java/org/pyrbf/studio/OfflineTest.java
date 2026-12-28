@@ -709,6 +709,9 @@ public final class OfflineTest {
             until(app, "$('book')?.open && $('book').dataset.ready==='true'");
             assertFalse(launched.isDone());
             assertEquals("true", eval(app, "$('book').querySelector('iframe').sandbox.value==='allow-scripts'"));
+            eval(app, "$('manageGuides').click()");
+            until(app, "!$('getGuides').hidden && $('getGuides').textContent===t('guideSave')");
+            eval(app, "$('closeDownloads').click()");
             app.onActivity(StudioActivity::onBackPressed);
             until(app, "!$('book').open && " + READY);
             eval(app, "$('guides').click()");

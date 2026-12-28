@@ -2,6 +2,64 @@
 // document in the editor DOM or grant the reader access to native methods.
 'use strict';
 function installReader() {
+  // The opaque reader cannot open the editor's storage. Request only the
+  // pictures it actually displays. A clone may be inserted before its source
+  // image has loaded, so the path travels with the node.
+  const base='https://aacchhee.github.io/brickstudio/editor/';
+  const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
+  const waiting=new Map();
+  const lazy=new IntersectionObserver(entries=>{
+    for (const {target,isIntersecting} of entries) if (isIntersecting) {
+      lazy.unobserve(target);
+      request(target,true);
+    }
+  },{rootMargin:'120px'});
+  function request(img,visible=false) {
+    const path=img.dataset.guidePicture;
+    if (!path || !img.isConnected || img.hasAttribute('src')) return;
+    if (img.loading==='lazy' && !visible) return lazy.observe(img);
+    if (!waiting.has(path)) {
+      waiting.set(path,new Set());
+      parent.postMessage({guide:'picture',path},'*');
+    }
+    waiting.get(path).add(img);
+  }
+  Object.defineProperty(HTMLImageElement.prototype,'src',{
+    configurable:true,
+    get() { return this.dataset.guidePicture ? base+this.dataset.guidePicture : src.get.call(this); },
+    set(value) {
+      const url=new URL(value,base).href;
+      if (!url.startsWith(base+'illustrations/')) {
+        delete this.dataset.guidePicture;
+        return src.set.call(this,value);
+      }
+      this.removeAttribute('src');
+      this.dataset.guidePicture=url.slice(base.length);
+      request(this);
+    }
+  });
+  new MutationObserver(records=>{
+    for (const record of records) for (const node of record.addedNodes) {
+      if (node.nodeType!==1) continue;
+      if (node instanceof HTMLImageElement) request(node);
+      node.querySelectorAll('img[data-guide-picture]').forEach(img=>request(img));
+    }
+  }).observe(document,{subtree:true,childList:true});
+  window.addEventListener('message',event=>{
+    if (event.source!==parent || event.data?.guide!=='picture') return;
+    const {path,blob}=event.data;
+    const targets=waiting.get(path);
+    if (!targets) return;
+    waiting.delete(path);
+    function show(value) {
+      for (const img of targets) if (img.dataset.guidePicture===path) src.set.call(img,value);
+    }
+    if (!blob) return show(base+path);
+    const reader=new FileReader();
+    reader.onload=()=>show(reader.result);
+    reader.onerror=()=>show(base+path);
+    reader.readAsDataURL(blob);
+  });
   // Size the main drawing inside this frame. Translated captions and the
   // sticky step controls can occupy more room than the page's height estimate.
   document.addEventListener('DOMContentLoaded',()=>{
@@ -55,7 +113,10 @@ function installReader() {
   },true);
   window.addEventListener('message',event=>{
     if (event.source !== parent || !event.data?.retryPictures) return;
-    for (const img of drawings()) img.src = img.src;
+    for (const img of drawings()) {
+      img.loading='eager';
+      img.src=img.src;
+    }
     report();
   });
   document.addEventListener('click',event=>{
@@ -68,7 +129,7 @@ function installReader() {
 window.addEventListener('message',function receive(event) {
   if (event.source !== parent || !Object.hasOwn(event.data || {},'html')) return;
   window.removeEventListener('message',receive);
-  const html = event.data.html || bundledReader;
+  const html = event.data.html;
   const base = 'https://aacchhee.github.io/brickstudio/editor/';
   const head = '<meta name="referrer" content="no-referrer">'+
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob: '+base+
