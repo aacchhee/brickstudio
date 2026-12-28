@@ -59,7 +59,7 @@ blocks:
   when: "når %1"
   receive: "når jeg mottar %1"
   broadcast: "send meldingen %1"
-  broadcast_wait: "send meldingen %1 og vent til blokkene dens er ferdige"
+  broadcast_wait: "send meldingen %1 og vent på blokkene dens"
   when_timer: "når tidtakeren passerer %1 s"
   wait: "vent %1 s"
   wait_until: "vent til %1"
