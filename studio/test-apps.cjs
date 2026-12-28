@@ -128,8 +128,10 @@ async function runCase(browser, profile, lang) {
     const request = JSON.parse(raw);
     assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
     if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
-    if (stillRunning && (request.method==='runs' || (request.method==='play' && request.capture && captureName===null)))
+    if (stillRunning && (request.method==='runs' || (request.method==='play' && request.capture && captureName===null))) {
+      if (request.method===heldReply?.method) await heldReply.wait;
       return JSON.stringify({error:'user program already active'});
+    }
     if (request.method==='play' && request.capture?.only) {
       assert.equal(request.compiled.mask,0);
       assert.ok(request.compiled.recording);
@@ -667,6 +669,25 @@ async function runCase(browser, profile, lang) {
     await click('refreshData');
     assert.ok((await locator('dataMessage').innerText()).startsWith(ui('captureDone',{name:recording})));
     await footer(ui('captureDone',{name:recording}));
+    // Closing during a busy reply must not leave the old error behind after reopening.
+    stillRunning=true;
+    await click('sampleData');
+    let releaseBusy;
+    heldReply={method:'runs',wait:new Promise(resolve=>{releaseBusy=resolve;})};
+    try {
+      await locator('refreshData').click();
+      await page.waitForFunction(()=>busy && $('dataMessage').textContent===t('captureRead'));
+      await locator('closeData').click();
+    } finally {
+      releaseBusy();
+      heldReply=null;
+    }
+    await settled();
+    await footer(ui('captureBusy'));
+    stillRunning=false;
+    await click('recordings');
+    await footer(ui('captureDone',{name:recording}));
+    await page.locator('#channels select[name="B"]').selectOption('degrees');
     await click('sampleData');
     assert.equal(await locator('dataMessage').innerText(),ui('captureDone',{name:recording}));
     captureName='R261228090000.csv'; // This file has no EV3 completion marker.

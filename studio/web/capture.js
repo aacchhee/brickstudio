@@ -41,9 +41,9 @@ function setupRecording() {
     const confirmation=saved?t('captureDone',{name:latest.name}):'';
     note.textContent=(confirmation?confirmation+' ':'')+t('captureFree',{free});
     if (saved) {
-      // Replace our own Refresh prompt once, without hiding a later Stop.
-      if (latest.start===stopCount && document.querySelector('footer').textContent===latest.message)
-        status(confirmation);
+      // The dialog can close before an earlier busy reply reaches the footer.
+      // Confirm this recording once, without overwriting a later Stop.
+      if (latest.start===stopCount) status(confirmation);
       latest=null;
     }
     if (!runs.length) files.textContent=t('captureEmpty');
@@ -107,10 +107,7 @@ function setupRecording() {
       try { result=await playOnRobot(lesson); }
       catch (error) {
         // A rejected second request must not discard the first file's confirmation.
-        if (start===stopCount && device===connected) {
-          status(error.message,true);
-          if (latest?.device===device && latest.start===start) latest.message=error.message;
-        }
+        if (start===stopCount && device===connected) status(error.message,true);
         throw error;
       }
       if (start!==stopCount || device!==connected) return;
@@ -118,13 +115,12 @@ function setupRecording() {
       const name=result.recording;
       let message=t('stoppedOnRobot');
       if (result.running!=='stopped') {
+        latest={device,name,start};
         if (result.running) {
           message=withProgram?t('captureActive',{name}):t('captureSignals')+' '+t('captureRefresh')+' · '+name;
-          latest={device,name,start,message};
         } else {
           // Program completion alone cannot confirm that the CSV is readable.
           message=t('captureEnded',{name});
-          latest={device,name,start,message};
           status(message);
           if (dialog.open && await refresh()) message=t('captureDone',{name});
         }
