@@ -378,6 +378,7 @@ ui:
   measure_gyro_rate: "Гироскоп (°/с)"
   measure_proximity: "ИК (отн.)"
   simulated: "Симуляция"
+  artCredit: "Значок приложения, логотип в заголовке и авторские значки блоков"
   blockSymbols: "Значки на блоках"
   physical: "Подключённый EV3"
   scan: "Обновить"

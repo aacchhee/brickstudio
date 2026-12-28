@@ -378,6 +378,7 @@ ui:
   measure_gyro_rate: "Gyro (°/s)"
   measure_proximity: "IR (relativ)"
   simulated: "Simulering"
+  artCredit: "Appikon, logo i toppfeltet og egne blokksymboler"
   blockSymbols: "Symboler i blokkene"
   physical: "Tilkoblet EV3"
   scan: "Oppdater"

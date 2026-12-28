@@ -361,6 +361,10 @@ def _start_editor(verify, report, check_profile, reopen):
     editor = Path(__file__).resolve().parent / "dist" / "native-editor" / "index.html"
     if not editor.exists():
         raise FileNotFoundError("Missing local editor index.html")
+    if getattr(sys, "frozen", False):
+        # Group the running window under the installed app's own taskbar identity.
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("org.pyrbf.studio")
     api = Bridge()
     api._window = webview.create_window(
         "Brick Studio", editor.as_uri(), js_api=api, width=1250, height=800, min_size=(700, 480))
@@ -439,6 +443,17 @@ def _offline_check(webview, view, report, reopen=False):
     require(webview.renderer == "edgechromium", "The editor did not use WebView2")
     until("document.querySelector('#simulate:enabled') !== null && document.documentElement.dataset.engine === 'wasm'",
           "Local WebAssembly editor did not initialize", seconds=45)
+    # WinForms takes its window icon from the embedded executable resource.
+    if getattr(sys, "frozen", False):
+        bitmap = view.native.Icon.ToBitmap()
+        try:
+            for y, rgb in ((18, (85, 228, 187)), (34, (165, 152, 255))):
+                color = bitmap.GetPixel(bitmap.Width // 2, bitmap.Height * y // 48)
+                require(all(abs(a - b) <= 15 for a, b in zip((color.R, color.G, color.B), rgb)),
+                        "Unexpected Windows app icon")
+        finally:
+            bitmap.Dispose()
+        report("Window icon matches both bricks in the app logo.")
     source = "# Første motorøvelse\nrobot.motor_at('A', 1, 'seconds', 20)\n"
     if reopen:
         until(f"$('code').value === {json.dumps(source)} && $('python').getAttribute('aria-pressed') === 'true'",

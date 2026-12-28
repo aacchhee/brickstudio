@@ -378,6 +378,7 @@ ui:
   measure_gyro_rate: "Gyro (°/s)"
   measure_proximity: "IR (relative)"
   simulated: "Simulation"
+  artCredit: "App icon, header logo and original block pictograms"
   blockSymbols: "Block symbols"
   physical: "Connected EV3"
   scan: "Refresh"
