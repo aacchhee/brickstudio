@@ -98,6 +98,16 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
     manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
+    // A slower window that selected an earlier pending bundle cannot
+    // overwrite the newer active slot or delete a different pending one.
+    const stale=await page.evaluate(async()=>{
+      const u=studioUpdates, current=await u.select();
+      const old={...current,slot:'pending',manifest:{...current.manifest,revision:current.manifest.revision-1}};
+      await u.accept(old);
+      await u.reject({...old,slot:'active'});
+      return (await u.select()).manifest.revision;
+    });
+    assert.equal(stale,next.revision);
     // Correct checksum but not a working compiler. Discard it after startup fails.
     const broken=Buffer.from('invalid archive');
     manifest=structuredClone(next);

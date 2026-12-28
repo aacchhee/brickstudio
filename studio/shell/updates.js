@@ -46,6 +46,22 @@ window.studioUpdates = (() => {
       tx.onabort=()=>reject(tx.error);
     });
   }
+  // Several desktop windows may start at once. Check both slots in the
+  // same write transaction as the change, after any downloads or boot tests.
+  function change(action) {
+    return store(s=>{
+      const pending=s.get('pending'), active=s.get('active'), rejected=s.get('rejected');
+      rejected.onsuccess=()=>action(s,pending.result,active.result,rejected.result);
+    });
+  }
+  function version(record) {
+    return record?.seed===seedId && Number.isSafeInteger(record.manifest?.revision)
+      ? record.manifest.revision : installed.revision;
+  }
+  function same(stored,record) {
+    return stored?.seed===seedId && version(stored)===record.manifest.revision &&
+      validate(stored.manifest)===record.id;
+  }
   async function verify(record) {
     if (!record || record.seed!==seedId || record.manifest.revision<=installed.revision) return null;
     const id=validate(record.manifest);
@@ -99,7 +115,10 @@ window.studioUpdates = (() => {
       }
       const pending={seed:seedId,manifest,changes};
       await verify(pending);
-      await store(s=>s.put(pending,'pending'));
+      await change((s,queued,active,rejected)=>{
+        if (manifest.revision>Math.max(version(queued),version(active)) && rejected!==id)
+          s.put(pending,'pending');
+      });
     } finally { clearTimeout(timer); }
   }
   async function select() {
@@ -110,7 +129,8 @@ window.studioUpdates = (() => {
     return active ? {...active,slot:'active'} : local;
   }
   async function accept(record) {
-    if (record.slot==='pending') await store(s=>{
+    if (record.slot==='pending') await change((s,queued,active)=>{
+      if (!same(queued,record) || version(active)>=record.manifest.revision) return;
       s.put({manifest:record.manifest,changes:record.changes,seed:seedId},'active');
       s.delete('rejected');
       s.delete('pending');
@@ -118,7 +138,11 @@ window.studioUpdates = (() => {
     await refresh(record);
   }
   async function reject(record) {
-    await store(s=>{s.delete(record.slot);s.put(record.id,'rejected');});
+    await change((s,queued,active)=>{
+      if (!same(record.slot==='pending'?queued:active,record)) return;
+      s.delete(record.slot);
+      s.put(record.id,'rejected');
+    });
   }
   return {select,bytes,accept,reject,local};
 })();
