@@ -15,6 +15,7 @@ from studio.api import respond
 from studio.catalog import BLOCKS
 from studio.compiler import build, record
 from studio.language import node
+from studio.problems import find
 from studio.native import NativeLesson, slot
 from studio.notes import numbered
 from studio.wording import ascii_text, number_text
@@ -94,6 +95,24 @@ class Images(unittest.TestCase):
                 build(from_python(source))
             self.assertIn(message, str(caught.exception))
             self.assertEqual(caught.exception.block["op"], op)
+
+    def test_moves_that_hold_their_own_stop_condition(self):
+        source = ("robot.drive_until(robot.color_is(3, 'black'), 0, 25)\n"
+                  "robot.motor_until('A', robot.pressed(1) or robot.timer() > 4, 25)\n")
+        lesson = Lesson(from_python(source))
+        self.assertEqual(from_python(lesson.python()), lesson.program)
+        self.assertEqual(respond({"method": "convert", "program": lesson.program, "previous": source})["source"], source)
+        self.assertEqual(find({"source": source}), [])
+        self.assertEqual(len(respond({"method": "compile", "source": source})["steps"]), 2)
+        result = lesson.simulate({"color3": [[0, 6], [2, 1]]}, 10)
+        self.assertEqual([[t, what] for t, what, *_ in result["events"]],
+                         [[0, "move"], [2, "stop"], [2, "stop"], [2, "move"], [4.02, "stop"]])
+        for wrong, code in (("robot.drive_until(robot.pressed(1), 0, 200)", "Speed"),
+                            ("robot.drive_until(robot.pressed(1), 150, 20)", "SteeringRange"),
+                            ("robot.drive_until(robot.pressed(1))", "Inputs"),
+                            ("robot.move_until(robot.pressed(1), 0, 20)", "Typo")):
+            with self.subTest(wrong):
+                self.assertEqual([p["code"] for p in find({"source": wrong})], [code])
 
     def test_calls_that_double_stop_growing(self):
         source = "def a0():\n    robot.wait(1)\n" + "".join(

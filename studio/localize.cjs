@@ -24,10 +24,11 @@ function validate(pack, id, base) {
     assert.ok(pack.ui[name] && pack.ui[spec.tip],id+'/ui/'+name);
     assert.deepEqual(placeholders(pack.ui[name]),keys(spec.args).map((_,i) => '%'+(i+1)),id+'/ui/'+name);
   }
+  for (const {heading} of Object.values(blocks)) if (heading) assert.ok(pack.ui[heading],id+'/ui/'+heading);
   // A missing unit can make two different readings look like the same number.
   const units = {
     '%':['motor_at','motor_to','motor_speed','motor_start_at','motor_power','speed','move_speed',
-      'drive','start_drive','volume','light_is','reflection','ambient_is','ambient'],
+      'drive','start_drive','drive_until','motor_until','volume','light_is','reflection','ambient_is','ambient'],
     '°':['degrees','when_angle','wait_angle','angle_is','angle'],
     [id === 'ru' ? '°/с' : '°/s']:['gyro_rate']
   };

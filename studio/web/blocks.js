@@ -100,6 +100,10 @@ function createEditor(commands, groups) {
     };
     this.setOnChange(show);
   });
+  // A move that holds its own stop condition always shows one, also when the student takes it out again.
+  const untils = ['drive_until','motor_until'];
+  const touched = {type:'ev_pressed', fields:{A1:'pressed'},
+    inputs:{A0:{shadow:{type:'lit_port', fields:{VALUE:'1'}}}}};
   const literal = {
     number: {type:'field_lesson_number', value:1},
     string: {type:'field_input', text:'Hello'},
@@ -137,6 +141,7 @@ function createEditor(commands, groups) {
     }
     if (['when_angle','wait_angle','angle_is','angle','reset_angle','gyro_rate'].includes(op)) def.tooltip = t('gyroTip');
     if (['steer','start_steer','drive','start_drive'].includes(op)) def.tooltip = t('steeringTip');
+    if (untils.includes(op)) def.tooltip = t('untilTip')+(op === 'drive_until' ? '\n'+t('steeringTip') : '');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
     if (spec.tip) def.tooltip = t(spec.tip);
@@ -153,8 +158,10 @@ function createEditor(commands, groups) {
     definitions.push(def);
     const argsDefault = Object.values(args).map(x => Array.isArray(x) ? x[0] : isName(x) ? x.slice(1) : x);
     if (op === 'rhythm' || op === 'rest') argsDefault[argsDefault.length-1] = 'quarter';
-    const initial = encode({op, args:argsDefault});
-    if (!spec.hidden) categories.find(c => c.name === group).contents.push({kind:'block', ...initial});
+    if (untils.includes(op)) argsDefault[Object.keys(args).indexOf('condition')] = undefined;
+    const initial = encode({op, args:argsDefault}), {contents} = categories.find(c => c.name === group);
+    if (spec.heading) contents.push({kind:'label', text:t(spec.heading)});
+    if (!spec.hidden) contents.push({kind:'block', ...initial});
   }
   for (const key of Object.keys(literal)) {
     categories.find(c => c.name === 'Operators').contents.push({kind:'block', type:'lit_'+key});
@@ -236,7 +243,9 @@ function createEditor(commands, groups) {
       if (Array.isArray(d) || isName(d)) fields[name] = v;
       else {
         const value = typeof v === 'object' ? d : v;
-        inputs[name] = {shadow:{type:'lit_'+typeof value, fields:{VALUE:String(value)}}};
+        const stops = untils.includes(b.op) && d === true && value !== v;
+        inputs[name] = {shadow:stops || v === undefined ? touched :
+          {type:'lit_'+typeof value, fields:{VALUE:String(value)}}};
         if (typeof v === 'object') inputs[name].block = encode(v);
       }
     });

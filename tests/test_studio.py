@@ -53,7 +53,7 @@ class Lessons(unittest.TestCase):
     def test_palette_round_trip_and_simulation(self):
         self.assertEqual(set(GROUPS), {"Motors", "Movement", "Events", "Control", "Sensors",
                                        "Display", "Sound", "Operators", "Variables", "My Blocks"})
-        self.assertGreaterEqual(len(BLOCKS), 118)
+        self.assertGreaterEqual(len(BLOCKS), 120)
         for op in BLOCKS:
             with self.subTest(op=op):
                 before = Lesson(demo(op))

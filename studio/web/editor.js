@@ -650,7 +650,10 @@ async function start() {
   $('compile').onclick = action(async () => {
     if (await blocked()) return;
     const result = await send('compile',active());
-    status(t('compiled',{size:result.size}),false,true);
+    status(t(result.advice ? 'compiledTip' : 'compiled',{size:result.size}),false,true);
+    if (!result.advice) return;
+    if (python) { clearTimeout(pendingCheck); await checkSource(); }
+    problems.advise(result.advice);
   });
   $('stopRobot').onclick=$('stopRecording').onclick=stopRobot;
   setupRecording();

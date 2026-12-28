@@ -58,7 +58,7 @@ fs.appendFileSync(native+'/style.css','\n'+fs.readFileSync('native-guides.css','
 const fallback = JSON.stringify(fs.readFileSync(dist+'/build.html','utf8')).replaceAll('<','\\u003c');
 fs.writeFileSync(native+'/reader.html','<!doctype html><meta charset="utf-8"><script>const bundledReader='+
   fallback+';\n'+fs.readFileSync('reader-frame.js','utf8')+'</script>');
-execFileSync(require('./localize.cjs').python, ['-I', '-m', 'ev3libs.build_resources', modules, '1.1.1'], {stdio:'inherit'});
+execFileSync(require('./localize.cjs').python, ['-I', '-m', 'ev3libs.build_resources', modules, '1.2.0'], {stdio:'inherit'});
 fs.mkdirSync(modules+'/studio');
 for (const name of fs.readdirSync('.').filter(s => s.endsWith('.py') && s !== 'windows.py')) {
   fs.copyFileSync(name, modules+'/studio/'+name);

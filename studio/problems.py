@@ -26,12 +26,15 @@ HEADERS = ("if", "elif", "else", "while", "for", "def", "with")
 OTHER_NAMES = {"forward": "move", "move_forward": "move", "backward": "move", "back": "move", "go": "move",
                "run": "start_drive", "turn": "drive", "turn_left": "steer", "turn_right": "steer", "left": "steer",
                "right": "steer", "brake": "stop_moving", "stop_all": "stop_moving", "stop_motors": "stop_moving",
-               "stop_motor": "motor_stop", "run_motor": "motor_at", "start_motor": "motor_start_at",
+               "stop_motor": "motor_stop", "run_until": "motor_until", "move_until": "drive_until", "run_motor": "motor_at", "start_motor": "motor_start_at",
                "sleep": "wait", "delay": "wait", "pause": "wait", "touch": "pressed", "is_pressed": "pressed",
                "light": "reflection", "gyro": "angle", "ultrasonic": "distance", "reset_gyro": "reset_angle",
                "show": "write", "print": "write", "log": "write", "display": "write", "text": "write",
                "speak": "sound", "say": "sound", "play_tone": "beep", "tone": "beep", "play_sound": "sound",
                "set_speed": "move_speed", "clear_display": "clear", "time": "timer"}
+# Moves that go on until something stops them, and the step that holds its own condition.
+OPEN_ENDED = {"motor_start": "motor_until", "motor_start_at": "motor_until", "motor_power": "motor_until",
+              "start_drive": "drive_until", "start_steer": "drive_until", "start_tank": "drive_until"}
 CONSTANTS = {"true": "True", "false": "False", "none": "None"}
 
 # First match wins. Python words these the same way from version 3.10 on.
@@ -255,6 +258,21 @@ def locate(program):
                 out[field] = [copy(b, [*path, field, i]) for i, b in enumerate(block[field])]
         return out
     return [copy(stack, [i]) for i, stack in enumerate(program)]
+
+
+def ends_moving(program):
+    """Advice for a program that starts a move as its last step.
+
+    The brick stops the motors when the program ends, so the student sees nothing.
+    Another stack can keep the program running, so say nothing then.
+    """
+    stacks = [stack for stack in locate(program) if stack["op"] != "define"]
+    if len(stacks) != 1 or stacks[0]["op"] != "start" or not stacks[0]["body"]:
+        return None
+    last = stacks[0]["body"][-1]
+    if last["op"] not in OPEN_ENDED:
+        return None
+    return entry(("EndsMoving", {"op": last["op"], "until": OPEN_ENDED[last["op"]]}), "", block=last, stage="advice")
 
 
 def remove(blocks, target):
