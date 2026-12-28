@@ -95,10 +95,11 @@ async function runCase(browser, profile, lang) {
   const refreshes = [];
   let drawings = 0;
   page.on('pageerror', error => browserErrors.push(error.message));
-  // The editor revalidates just the reader. Simulate a new website revision,
+  // The editor checks its runtime manifest and revalidates the reader. Simulate a new website revision,
   // an offline launch, failed images and subsequent recovery without live traffic.
   await context.route(/^https?:/, route => {
     const url = route.request().url();
+    if (url === 'https://aacchhee.github.io/brickstudio/app-v1/manifest.json') return route.abort();
     if (url === site+'build.html') {
       refreshes.push(route.request().method());
       if (!revision) return route.abort();
@@ -120,8 +121,14 @@ async function runCase(browser, profile, lang) {
     return route.abort();
   });
   let holdPairing, heldReply, delayedLink;
+  await page.exposeFunction('workerResult',async (request,result)=>{
+    bridge.requests.push({request,result,worker:true});
+    if (request.method === heldReply?.method) await heldReply.wait;
+  });
   await page.exposeFunction('nativeCall', async raw => {
     const request = JSON.parse(raw);
+    assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
+    if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
     if (request.method === 'connect' && holdPairing) await holdPairing;
     const result = await bridge.call(request, bridge.scenario);
     if (request.method === 'guideLink' && delayedLink) {
@@ -227,7 +234,16 @@ async function runCase(browser, profile, lang) {
 
   try {
     await page.goto(editorUrl);
-    await page.waitForSelector('#play:enabled');
+    await page.waitForSelector('html[data-engine=wasm] #play:enabled',{timeout:45000});
+    await page.evaluate(()=>{
+      const request=studioCore.request;
+      studioCore.request=async raw=>{
+        const result=await request(raw);
+        const req=JSON.parse(raw);
+        if (['compile','simulate'].includes(req.method)) await window.workerResult(req,JSON.parse(result));
+        return result;
+      };
+    });
     await click('palette');
     assert.equal(await page.locator('.blocklyToolbox').isVisible(), false);
     const language = await visible('language');
@@ -634,7 +650,7 @@ async function runCase(browser, profile, lang) {
     assert.equal(requests('play').length, lastPlay, 'Failed reconnect must clear the former robot');
 
     await page.reload();
-    await page.waitForSelector('#play:enabled');
+    await page.waitForSelector('html[data-engine=wasm] #play:enabled',{timeout:45000});
     assert.equal(await page.locator('html').getAttribute('lang'), lang);
     assert.equal(await locator('code').inputValue(), initial);
     assert.ok(bridge.requests.filter(entry => entry.request.method !== 'init' &&
@@ -649,7 +665,7 @@ async function runCase(browser, profile, lang) {
       // A working update survives a broken revision and an offline restart.
       for (revision of [2,3,0]) {
         await page.reload();
-        await page.waitForSelector('#play:enabled');
+        await page.waitForSelector('html[data-engine=wasm] #play:enabled',{timeout:45000});
         await click('guides');
         await page.waitForFunction(() => $('book')?.dataset.ready === 'true', null, {timeout:15000});
         assert.equal(await reader.locator('head').getAttribute('data-revision'),'2');

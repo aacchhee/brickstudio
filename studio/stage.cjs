@@ -63,3 +63,4 @@ fs.mkdirSync(modules+'/studio');
 for (const name of fs.readdirSync('.').filter(s => s.endsWith('.py') && s !== 'windows.py')) {
   fs.copyFileSync(name, modules+'/studio/'+name);
 }
+execFileSync(require('./localize.cjs').python, ['-I', '../classroom/app_bundle.py'], {stdio:'inherit'});

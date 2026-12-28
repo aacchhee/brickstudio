@@ -1,0 +1,69 @@
+"""Build the installed fallback and the Pages update feed from the same web sources."""
+import base64
+from hashlib import sha256
+import json
+from pathlib import Path
+import shutil
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+from ev3libs.build_resources import stage_web_backend
+
+ROOT = Path(__file__).resolve().parents[1]
+FEED = ROOT / 'build/app-v1'
+RUNTIME = ('pyodide.js', 'pyodide.asm.js', 'pyodide.asm.wasm', 'pyodide-lock.json', 'python_stdlib.zip')
+
+
+def compiler_archive(path):
+    """Reproducible bytes keep an unchanged compiler out of incremental updates."""
+    generated = ROOT / 'android/generated'
+    if not (generated / 'studio/api.py').is_file():
+        raise RuntimeError('Stage the local Python sources first')
+
+    class Archive(ZipFile):
+        def writestr(self, name, data):
+
+            super().writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED)
+
+    with Archive(path, 'w') as archive:
+        for source in sorted(generated.rglob('*.py')):
+            archive.writestr(source.relative_to(generated).as_posix(), source.read_text(encoding='utf8'))
+        return stage_web_backend(archive)
+
+
+def stage():
+    editor = ROOT / 'studio/dist/native-editor'
+    if FEED.exists():
+        shutil.rmtree(FEED)
+    FEED.mkdir(parents=True)
+    runtime = ROOT / 'classroom/node_modules/pyodide'
+    if not (runtime / 'pyodide.js').is_file():
+        raise RuntimeError('Run npm --prefix classroom ci before building the apps')
+    compiler_archive(FEED / 'compiler.zip')
+    assets = {'compiler.zip': (FEED / 'compiler.zip').read_bytes()}
+    (FEED / 'compiler.zip').unlink()
+    for name in RUNTIME:
+        assets[name] = (runtime / name).read_bytes()
+    for path in sorted(editor.rglob('*')):
+        if path.is_file() and (path.name == 'index.html' or path.suffix in ('.js', '.css')):
+            assets[path.relative_to(editor).as_posix()] = path.read_bytes().replace(b'\r\n', b'\n')
+            path.unlink()
+    files = {}
+    for name, data in assets.items():
+        digest = sha256(data).hexdigest()
+        files[name] = [digest, len(data)]
+        (FEED / (digest + '.bin')).write_bytes(data)
+    manifest = dict(bridge=1, files=files)
+    (FEED / 'manifest.json').write_text(json.dumps(manifest), encoding='utf8')
+    # Classic scripts can read the installed seed from a locked-down file WebView.
+    # A file:// fetch or a service worker would require privileges we don't need.
+    with (editor / 'seed.js').open('w', encoding='ascii') as script:
+        script.write('window.studioSeed=')
+        json.dump(dict(manifest=manifest, data={key: base64.b64encode(value).decode('ascii')
+                                              for key, value in assets.items()}), script)
+        script.write(';\n')
+    for name in ('index.html', 'shell.js', 'engine.js', 'updates.js'):
+        shutil.copyfile(ROOT / 'studio/shell' / name, editor / name)
+
+
+if __name__ == '__main__':
+    stage()

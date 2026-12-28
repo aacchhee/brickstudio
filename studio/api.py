@@ -119,7 +119,8 @@ def respond(request, brick=None, *, should_stop=None):
         return result
     if method in ("wrap", "unwrap"):
         return {"source": (wrap if method == "wrap" else unwrap)(request["source"])}
-    project = lesson(request)
+    plan = request.get("compiled") if method in ("play", "upload", "direct") else None
+    project = None if plan is not None else lesson(request)
     if method == "convert":
         previous = request.get("previous")
         missing = python_only(project.program)
@@ -149,6 +150,11 @@ def respond(request, brick=None, *, should_stop=None):
             from ev3libs.capture import Capture
             options = request["capture"]
             capture = Capture(options["channels"], options["period"], options["seconds"])
+        if plan is not None:
+            from .execution import Prepared
+            robot = Prepared(plan, capture)
+            image, required = robot.image, robot.required
+        elif capture:
             robot = project.robot(capture=capture)
             image, required = robot.compile_with_ports()
         else:
@@ -165,7 +171,7 @@ def respond(request, brick=None, *, should_stop=None):
             if problem:
                 return dict(error="wiringMismatch", mismatch=problem, ports=actual)
         running = False
-        tones = (not robot.motor_mask and not getattr(robot, "native", False) and
+        tones = robot.tones if plan is not None else (not robot.motor_mask and not getattr(robot, "native", False) and
                  all(b["op"] in ("volume", "beep", "wait", "note", "sound")
                      for b in project.program[0]["body"]))
         if method in ("practice", "play", "upload", "direct"):
@@ -214,7 +220,12 @@ def respond(request, brick=None, *, should_stop=None):
                         silence.emit(ev.opSound, ev.BREAK)
                         _send(brick, silence, 0)
                         return {"stopped": True}
-        return dict(size=len(image), digest=sha256(image).hexdigest(), steps=robot.steps(lang=lang),
+        extra = {}
+        if method == "compile" and request.get("prepare"):
+            from .execution import prepare
+            extra["compiled"] = prepare(robot, image, required, tones, capture)
+        return dict(size=len(image), digest=sha256(image).hexdigest(),
+                    steps=robot.steps(lang=lang) if plan is None else [], **extra,
                     mask=robot.motor_mask, tones=tones, running=running,
                     **({"recording": capture.name, "maxRows": capture.rows,
                         "requiredKiB": capture.required_kib} if capture else {}),
@@ -294,7 +305,7 @@ def _stream_sound(brick, image, should_stop=None):
 
 def request_json(text, channel=None):
     try:
-        if len(text) > 120000:
+        if len(text) > (2_000_000 if channel is not None else 120000):
             raise ValueError("tooLarge")
         brick = None
         if channel is not None:

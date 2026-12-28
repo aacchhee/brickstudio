@@ -61,7 +61,7 @@ public final class OfflineTest {
         fail(condition + " failed. Footer " + eval(app, "document.querySelector('footer')?.textContent"));
     }
 
-    private static final String READY = "document.querySelector('#simulate:enabled') !== null";
+    private static final String READY = "document.querySelector('#simulate:enabled') !== null && document.documentElement.dataset.engine==='wasm'";
 
     private ActivityScenario<StudioActivity> fresh() throws Exception {
         var app = ActivityScenario.launch(StudioActivity.class);

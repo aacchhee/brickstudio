@@ -15,7 +15,7 @@ window.complete = (id, result) => {
 };
 async function send(method, args={}) {
   const raw = JSON.stringify({method, lang:language, ...args});
-  const response = window.mobile ?
+  const response = window.studioCore ? await window.studioCore.request(raw) : window.mobile ?
     await new Promise(resolve => { requests.set(++ticket, resolve); window.mobile.request(ticket,raw); }) :
     await window.pywebview.api.request(raw);
   const data = JSON.parse(response);
@@ -722,9 +722,11 @@ async function start() {
   }
   welcome();
   status(t(saved ? 'restored' : 'welcome'));
+  window.studioCore?.ready();
 }
 function begin() {
   start().catch(e => {
+    window.studioCore?.failed();
     setRuntime(['noPython','noTools'].includes(e.key) ? e.key : 'noStart',e.message);
     status(e.message,true);
   });

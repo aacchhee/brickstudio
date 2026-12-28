@@ -1,21 +1,4 @@
-// Only the packaged editor loads this file. The website owns its own guide tab.
 'use strict';
-if (location.search === '?android') {
-  // Android transfers one private port to the top-level editor. A JavaScript
-  // interface would also give online content access to files and Bluetooth.
-  const channel = new Promise(resolve => {
-    function receive(event) {
-      if (event.source || event.data !== 'studio-port' || !event.ports.length) return;
-      window.removeEventListener('message',receive);
-      resolve(event.ports[0]);
-    }
-    window.addEventListener('message',receive);
-  });
-  window.mobile = {request(id,raw) {
-    channel.then(port => port.postMessage(id+'\n'+raw));
-  }};
-}
-
 (() => {
   const url = 'https://aacchhee.github.io/brickstudio/editor/build.html';
   // A reader can exceed the WebView HTTP cache's per-entry size. Keep just

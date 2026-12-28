@@ -6,7 +6,7 @@ const AI = (() => {
   function script(src) {
     return new Promise((resolve,reject) => {
       const el = document.createElement('script');
-      el.src = src;
+      el.src = window.studioCore?.asset(src) || src;
       el.onload = resolve;
       el.onerror = () => { el.remove(); reject(Error(t('aiFailed'))); };
       document.head.append(el);
@@ -18,7 +18,7 @@ const AI = (() => {
       window.__aiFeedbackConfig = {mode:'api',storage:window.browserStudio ? 'session' : 'local',storageKey:'brick-studio'};
       const style = document.createElement('link');
       style.rel = 'stylesheet';
-      style.href = 'feedback/ai-feedback.css';
+      style.href = window.studioCore?.asset('feedback/ai-feedback.css') || 'feedback/ai-feedback.css';
       document.head.prepend(style);
       for (const name of ['feedback/feedback-core.js','feedback/feedback-dom.js','feedback/ai-feedback.js','feedback-ru.js'])
         await script(name);

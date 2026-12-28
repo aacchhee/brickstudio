@@ -84,7 +84,8 @@ class Bridge:
             if len(raw) > 8_000_000:
                 raise ValueError("tooLarge")
             req = json.loads(raw)
-            if len(raw) > 120000 and req.get("method") != "exportCsv":
+            if len(raw) > 120000 and req.get("method") != "exportCsv" and not (
+                    len(raw) <= 2_000_000 and req.get("method") in ("play", "direct", "upload") and "compiled" in req):
                 raise ValueError("tooLarge")
             # A Play may already hold the device lock. Only signal this run.
             if req.get("method") == "interrupt":
@@ -276,7 +277,8 @@ def _offline_check(webview, view, report, reopen=False):
 
     require(view.events.loaded.wait(30), "WebView2 did not load")
     require(webview.renderer == "edgechromium", "The editor did not use WebView2")
-    until("document.querySelector('#simulate:enabled') !== null", "Local editor did not initialize")
+    until("document.querySelector('#simulate:enabled') !== null && document.documentElement.dataset.engine === 'wasm'",
+          "Local WebAssembly editor did not initialize", seconds=45)
     source = "# Første motorøvelse\nrobot.motor_at('A', 1, 'seconds', 20)\n"
     if reopen:
         until(f"$('code').value === {json.dumps(source)} && $('python').getAttribute('aria-pressed') === 'true'",

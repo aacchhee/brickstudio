@@ -51,6 +51,7 @@ jobs:
               subprocess.check_call([sys.executable, "-I", "-m", "studio", path, "--save", "demo.rbf"], cwd=folder)
               assert (Path(folder) / "demo.rbf").read_bytes() == Lesson(CHIME).compile()
       - run: npm --prefix studio ci --ignore-scripts --no-audit
+      - run: npm --prefix classroom ci --ignore-scripts --no-audit
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b
         with:
           version: "1.9.35"
@@ -99,6 +100,7 @@ jobs:
           gradle-version: "8.11.1"
           cache-disabled: true
       - run: npm --prefix studio ci --ignore-scripts --no-audit
+      - run: npm --prefix classroom ci --ignore-scripts --no-audit
       - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b
         with:
           version: "1.9.35"
@@ -121,7 +123,7 @@ jobs:
           with ZipFile(apk) as archive:
               files = archive.namelist()
               assert "assets/index.html" in files
-              assert "assets/reader.html" in files
+              assert "assets/reader.html" in files and "assets/seed.js" in files
               assert "assets/build.html" not in files
               assert not any(name.startswith("assets/illustrations/") for name in files)
           print(f"Android APK: {apk.stat().st_size / 1_000_000:.1f} MB")
