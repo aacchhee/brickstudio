@@ -18,6 +18,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
 import android.webkit.JavascriptInterface;
+import android.webkit.MimeTypeMap;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -236,7 +237,7 @@ public final class StudioActivity extends Activity {
                         case "export":
                             pickFile(id, EXPORT, req.getString("source"), new Intent(Intent.ACTION_CREATE_DOCUMENT)
                                 .addCategory(Intent.CATEGORY_OPENABLE).setType(
-                                    "exportCsv".equals(req.getString("method")) ? "text/csv" : "text/plain")
+                                    "exportCsv".equals(req.getString("method")) ? "text/csv" : pythonMimeType())
                                 .putExtra(Intent.EXTRA_TITLE, req.optString("name", "my_lesson.py")));
                             break;
                         default: submit(id, raw, null, false);
@@ -295,6 +296,12 @@ public final class StudioActivity extends Activity {
         permissionRequest = null;
         if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) choose(id);
         else pairingFailed(id, "allow");
+    }
+
+    private static String pythonMimeType() {
+        // Document providers may append .txt when given text/plain for a .py file.
+        String type = MimeTypeMap.getSingleton().getMimeTypeFromExtension("py");
+        return type != null ? type : "application/octet-stream";
     }
 
     private void pickFile(int id, int code, String source, Intent intent) {

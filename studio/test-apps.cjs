@@ -355,6 +355,16 @@ async function runCase(browser, profile, lang) {
     await footer(ui('wiringMismatch', {
       port:'C', need:ui('devMotor'), found:ui('devEmpty'), hint:ui('devAt', {ports:'A, B, D'})
     }));
+    // A prior Studio program may still be active when a new Run fails its port check.
+    bridge.scenario = 'stopDuringScan';
+    await locator('play').click();
+    await bridge.call({method:'waitMonitor'}, bridge.scenario);
+    const previousStops = requests('stop').length;
+    await click('stopRobot');
+    await footer(ui('robotStopped'));
+    assert.deepEqual(requests('play').at(-1).result.mismatch, mismatch);
+    assert.equal(requests('stop').length, previousStops + 1);
+    assert.equal(requests('stop').at(-1).result.stopped, true);
     await typePython(page, initial);
     bridge.scenario = 'stop';
     await locator('play').click();
@@ -379,6 +389,16 @@ async function runCase(browser, profile, lang) {
     await disconnected();
     await simulate();
 
+    bridge.scenario = 'connected';
+    await connect();
+    await footer(ui('battery'));
+    await click('mapPorts');
+    bridge.scenario = 'wrongBrick';
+    await click('scanPorts');
+    assert.equal(await locator('wireScanInfo').innerText(), ui('interrupted'));
+    assert.ok(await locator('scanPorts').isDisabled());
+    await locator('closeWiring').click();
+    await disconnected();
     bridge.scenario = 'connected';
     await connect();
     await footer(ui('battery'));

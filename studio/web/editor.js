@@ -125,11 +125,15 @@ function lostConnection() {
   robotStatus('interrupted',true);
 }
 async function playOnRobot(lesson) {
-  const id=++runId;
+  const id=++runId, start=stopCount;
   const response=send('play',{...lesson,runId:id});
   activeRun={id,response};
   try { return await response; }
-  finally { activeRun=null; }
+  catch (error) {
+    if (start===stopCount) throw error;
+    // Stop owns the final status, even if preflight rejected this Run.
+    return {};
+  } finally { activeRun=null; }
 }
 // Stop stays available while Play owns the usual action lock. Interrupt its
 // monitor first. Once monitoring has ended, use a fresh guarded Stop instead.
@@ -144,7 +148,9 @@ async function stopRobot() {
     let result;
     if (run) {
       await send('interrupt',{runId:run.id});
-      result=await run.response;
+      // A rejected Run may have left an earlier Studio program running.
+      // Fall through to guarded Stop only if this same connection survived.
+      result=await run.response.catch(()=>null);
     }
     if (device!==connected) return;
     if (typeof result?.stopped!=='boolean') result=await send('stop');

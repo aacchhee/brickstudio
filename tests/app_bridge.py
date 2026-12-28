@@ -89,8 +89,15 @@ class Host:
         if self.call.method == "csv":
             return Channel(IDLE)
         if self.call.method == "stop":
+            if self.call.scenario == "stopDuringScan":
+                return Channel(ACTIVE, b"", IDLE + bytes(5))
             return Channel(STOPPED)
         assert self.call.method == "play", self.call.method
+        if self.call.scenario == "stopDuringScan":
+            self.monitoring.set()
+            if not self.release.wait(10):
+                raise AssertionError("Stop did not interrupt the port scan")
+            return Channel(PORTS)
         if self.call.scenario == "wiring":
             return Channel(PORTS)
         if self.call.scenario in ("stop", "drop"):

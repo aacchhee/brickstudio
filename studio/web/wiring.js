@@ -112,7 +112,7 @@ function setupWiring() {
     } catch {
       detected=null;
       manual.hidden=true;
-      scanInfo.textContent=t('wireFailed');
+      scanInfo.textContent=t(connected?'wireFailed':'interrupted');
     }
     update();
   });

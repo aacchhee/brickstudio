@@ -131,7 +131,8 @@ public final class OfflineTest {
                 footer(app, "cancelled");
 
                 Intent python = picker(app, Intent.ACTION_CREATE_DOCUMENT, file, "$('save').click()");
-                assertEquals("text/plain", python.getType());
+                String type = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension("py");
+                assertEquals(type != null ? type : "application/octet-stream", python.getType());
                 assertEquals(name, JSONObject.quote(python.getStringExtra(Intent.EXTRA_TITLE)));
                 footer(app, "saved");
                 String saved = new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
