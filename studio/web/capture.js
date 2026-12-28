@@ -56,6 +56,7 @@ function setupRecording() {
       row.append(name+' · '+Math.ceil(size/1024)+' KiB',save);
       files.append(row);
     }
+    return saved;
   }
   $('recordData').onclick=$('recordings').onclick=guarded(async()=>{
     if (!connected) return;
@@ -98,16 +99,23 @@ function setupRecording() {
       status(note.textContent);
       const result=await playOnRobot(lesson);
       if (start!==stopCount || device!==connected) return;
-      if (result.running!=='stopped') latest={device,name:result.recording};
-      const message=result.running==='stopped'?t('stoppedOnRobot'):
-        result.running && !withProgram ? t('captureSignals')+' '+t('captureRefresh')+' · '+result.recording :
-        t(result.running?'captureActive':'captureDone',{name:result.recording});
-      status(message);
-      if (!result.running && dialog.open) await refresh();
-      if (!superseded()) {
-        note.textContent=message;
-        if (dialog.open) $('stopRecording').scrollIntoView({block:'center'});
+      const name=result.recording;
+      let message=t('stoppedOnRobot');
+      if (result.running!=='stopped') {
+        latest={device,name};
+        if (result.running) {
+          message=withProgram?t('captureActive',{name}):t('captureSignals')+' '+t('captureRefresh')+' · '+name;
+        } else {
+          // Program completion alone cannot confirm that the CSV is readable.
+          message=t('captureEnded',{name});
+          status(message);
+          if (dialog.open && await refresh()) message=t('captureDone',{name});
+        }
       }
+      if (superseded() || device!==connected) return;
+      status(message);
+      note.textContent=message;
+      if (dialog.open) $('stopRecording').scrollIntoView({block:'center'});
     });
   }
   $('sampleData').onclick=start(false);

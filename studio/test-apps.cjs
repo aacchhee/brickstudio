@@ -91,7 +91,7 @@ async function runCase(browser, profile, lang) {
   const network = [];
   const site = 'https://aacchhee.github.io/brickstudio/editor/';
   const live = lang === 'en';
-  let pictures = false, revision = 1;
+  let pictures = false, revision = 1, captureName = recording;
   const refreshes = [];
   let drawings = 0;
   page.on('pageerror', error => browserErrors.push(error.message));
@@ -135,7 +135,7 @@ async function runCase(browser, profile, lang) {
       assert.ok(request.compiled.recording);
       const bytes=Buffer.from(request.compiled.image,'base64');
       assert.ok(bytes.includes(Buffer.from('elapsed_ms,B_deg')));
-      return JSON.stringify({running:stillRunning,recording});
+      return JSON.stringify({running:stillRunning,recording:captureName});
     }
     if (request.method==='open' && bridge.scenario==='notPython')
       return JSON.stringify({name:'Stop.py',source:'\uFEFF\n<!DOCTYPE html><html>Web page</html>'});
@@ -663,6 +663,12 @@ async function runCase(browser, profile, lang) {
     assert.ok((await locator('dataMessage').innerText()).startsWith(ui('captureDone',{name:recording})));
     await click('sampleData');
     assert.equal(await locator('dataMessage').innerText(),ui('captureDone',{name:recording}));
+    captureName='R261228090000.csv'; // This file has no EV3 completion marker.
+    await click('sampleData');
+    const incomplete=ui('captureEnded',{name:captureName});
+    await footer(incomplete);
+    assert.equal(await locator('dataMessage').innerText(),incomplete);
+    assert.equal(await partialCsv.innerText(),ui('capturePartial'));
     assert.equal(await page.evaluate(()=>JSON.stringify(files.snapshot())),beforeRecording);
     await locator('closeData').click();
     await click('save');
