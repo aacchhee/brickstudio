@@ -148,10 +148,10 @@
       if (complete.html!==displayedReader) {
         replacement=null;
         load(complete.html);
-      }
+      } else post({refreshPictures:true});
     });
-    $('manageGuides').disabled=true;
     document.body.append(book);
+    $('manageGuides').disabled=true;
     retry.hidden = true;
     back.onclick = ()=>book.close();
     stop.onclick = ()=>{ book.close(); stopRobot(); };
@@ -161,9 +161,9 @@
       if (!frame || event.source !== frame.contentWindow) return;
       const {guide,studioLanguage:id,failed,href} = event.data || {};
       if (guide==='picture' && typeof event.data.path==='string') {
-        const {path}=event.data, from=frame;
+        const {path,edition}=event.data, from=frame;
         guideStore.picture(path,pictureIndex).catch(()=>null).then(blob=>{
-          if (from===frame) post({guide,path,blob});
+          if (from===frame) post({guide,path,edition,blob});
         });
       }
       if (guide === 'ready') {

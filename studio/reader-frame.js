@@ -8,6 +8,7 @@ function installReader() {
   const base='https://aacchhee.github.io/brickstudio/editor/';
   const src=Object.getOwnPropertyDescriptor(HTMLImageElement.prototype,'src');
   const waiting=new Map();
+  let edition=0;
   const lazy=new IntersectionObserver(entries=>{
     for (const {target,isIntersecting} of entries) if (isIntersecting) {
       lazy.unobserve(target);
@@ -20,7 +21,7 @@ function installReader() {
     if (img.loading==='lazy' && !visible) return lazy.observe(img);
     if (!waiting.has(path)) {
       waiting.set(path,new Set());
-      parent.postMessage({guide:'picture',path},'*');
+      parent.postMessage({guide:'picture',path,edition},'*');
     }
     waiting.get(path).add(img);
   }
@@ -47,11 +48,13 @@ function installReader() {
   }).observe(document,{subtree:true,childList:true});
   window.addEventListener('message',event=>{
     if (event.source!==parent || event.data?.guide!=='picture') return;
-    const {path,blob}=event.data;
+    const {path,blob,edition:sent}=event.data;
+    if (sent!==edition) return;
     const targets=waiting.get(path);
     if (!targets) return;
     waiting.delete(path);
     function show(value) {
+      if (sent!==edition) return;
       for (const img of targets) if (img.dataset.guidePicture===path) src.set.call(img,value);
     }
     if (!blob) return show(base+path);
@@ -112,7 +115,15 @@ function installReader() {
     }
   },true);
   window.addEventListener('message',event=>{
-    if (event.source !== parent || !event.data?.retryPictures) return;
+    if (event.source!==parent) return;
+    if (event.data?.refreshPictures) {
+      // Discard late replies from the previous picture set. Keep the current
+      // step and zoom even if a drawing changed under the same URL.
+      edition++;
+      waiting.clear();
+      for (const img of document.querySelectorAll('img[data-guide-picture]')) img.src=img.src;
+    }
+    if (!event.data?.retryPictures && !event.data?.refreshPictures) return;
     for (const img of drawings()) {
       img.loading='eager';
       img.src=img.src;
