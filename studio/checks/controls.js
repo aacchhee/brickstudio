@@ -11,9 +11,18 @@
     check(r.height>=32 && r.width>=25 && r.left>=-1 && r.right<=innerWidth+1 &&
       r.top>=-1 && r.bottom<=innerHeight+1,'unreachable '+element.outerHTML.slice(0,70));
     if (!window.testPointer) return element.click();
-    window.testPoint=[r.left+r.width/2,r.bottom-10];
+    const x=r.left+r.width/2, y=r.top+r.height*(element.matches('.white') ? .8 : .5);
+    check(element.contains(document.elementFromPoint(x,y)),'covered target '+element.outerHTML.slice(0,60));
+    let hit;
+    const track=e=>{hit=[e.pointerType,Math.round(e.clientX),Math.round(e.clientY),
+      e.target.closest('button')?.dataset.midi || e.target.tagName];};
+    document.addEventListener('pointerdown',track,true);
+    window.testPoint=[x,y];
     for (let i=0; i<120 && window.testPoint; i++) await pause(50);
     check(!window.testPoint,'pointer timed out');
+    for (let i=0; i<20 && !hit; i++) await pause(50);
+    document.removeEventListener('pointerdown',track,true);
+    window.lastHit=JSON.stringify({x,y,hit});
     await pause(150);
   }
   async function panel(step,id,selector) {
@@ -29,7 +38,7 @@
     await choose(box.querySelector(selector));
     const chosen=id==='piano'?'E4':50;
     for (let i=0; i<30 && body()[0].args[0]!==chosen; i++) await pause(50);
-    check(body()[0].args[0]===chosen,id+' selection');
+    check(body()[0].args[0]===chosen,id+' selection '+window.lastHit);
     if (id==='drive') {
       await choose(box.querySelector('[data-pace="50"]'));
       for (let i=0; i<30 && body()[0].args[3]!==50; i++) await pause(50);

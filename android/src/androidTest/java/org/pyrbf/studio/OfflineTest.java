@@ -573,17 +573,26 @@ public final class OfflineTest {
                         if (!"null".equals(point)) {
                             JSONArray pos = new JSONArray(point);
                             float x = (float) pos.getDouble(0), y = (float) pos.getDouble(1);
+                            int[] screen = new int[2];
                             app.onActivity(activity -> {
                                 WebView web = webView(activity);
+                                web.getLocationOnScreen(screen);
                                 float ratio = web.getWidth() / (float) width;
-                                long start = SystemClock.uptimeMillis();
-                                for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
-                                    MotionEvent tap = MotionEvent.obtain(start, start + action * 40L,
-                                            action, x * ratio, y * ratio, 0);
-                                    web.dispatchTouchEvent(tap);
-                                    tap.recycle();
-                                }
+                                screen[0] += Math.round(x * ratio);
+                                screen[1] += Math.round(y * ratio);
                             });
+                            // Send touchscreen input through Android so WebView receives
+                            // a real finger gesture with the correct display and origin.
+                            long start = SystemClock.uptimeMillis();
+                            var instrumentation = InstrumentationRegistry.getInstrumentation();
+                            for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+                                MotionEvent tap = MotionEvent.obtain(start, SystemClock.uptimeMillis(),
+                                        action, screen[0], screen[1], 0);
+                                tap.setSource(android.view.InputDevice.SOURCE_TOUCHSCREEN);
+                                try { instrumentation.sendPointerSync(tap); }
+                                finally { tap.recycle(); }
+                                SystemClock.sleep(80);
+                            }
                             eval(app, "window.testPoint=null");
                         }
                         Thread.sleep(100);
