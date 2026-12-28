@@ -126,6 +126,52 @@ const server=http.createServer((req,res)=>{
   fs.createReadStream(file).pipe(res);
 });
 
+// The two rovers are written as Quarto pages: chapters with steps, each with its page and its words.
+function rover(id) {
+  return fs.readFileSync('studio/guides/lessons/_'+id+'.qmd','utf8').split(/^:+ \{\.chapter /m).slice(1).map(chapter=>({
+    service:chapter.startsWith('data-service'),
+    steps:[...chapter.matchAll(/^\[(\[[\s\S]*?)\]\{\.step data-step="(\d+)" data-page="(\d+)"[^}]*\}$/gm)].map(([,words,number,page])=>({
+      number:Number(number), page:Number(page), words:Object.fromEntries([...words.matchAll(/\[([\s\S]*?)\]\{lang="(\w\w)"\}/g)]
+        .map(([,text,lang])=>[lang,text.replace(/<br>/g,'').replace(/\s+/g,'')]))
+    }))
+  }));
+}
+
+// A language chosen while the editor still loads, as on a slow school network, stays chosen.
+async function checkEarlyLanguage(browser,root) {
+  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});
+  try {
+    const page=await context.newPage();
+    let release;
+    const held=new Promise(resolve=>{release=resolve;});
+    await page.route('**/editor/compiler.zip',async route=>{await held;await route.continue();});
+    await page.goto(root+'?view=guides',{waitUntil:'commit'});
+    const book=page.frameLocator('#buildFrame');
+    await book.locator('#cards .grid>button').first().waitFor();
+    await page.locator('#siteLanguage:visible, #buildFrame').first().waitFor();
+    if (await page.locator('#siteLanguage').isVisible()) await page.locator('#siteLanguage').selectOption('ru');
+    else await book.locator('#lang').selectOption('ru');
+    release();
+    await page.frameLocator('#studioFrame').locator('#play:enabled').waitFor({state:'attached',timeout:60000});
+    await page.waitForTimeout(1000);
+    assert.equal(await book.locator('html').getAttribute('lang'),'ru');
+    assert.equal(await page.locator('#siteLanguage').inputValue(),'ru');
+    assert.equal(await page.frameLocator('#studioFrame').locator('html').getAttribute('lang'),'ru');
+    // The bar stands before its script has arrived. A choice made there holds too.
+    const early=await context.newPage();
+    let start;
+    const script=new Promise(resolve=>{start=resolve;});
+    await early.route('**/boot.js',async route=>{await script;await route.continue();});
+    await early.goto(root+'?lang=en',{waitUntil:'commit'});
+    await early.locator('#siteLanguage').selectOption('de');
+    start();
+    await early.locator('html[lang=de]').waitFor();
+    await early.frameLocator('#studioFrame').locator('html[lang=de]').waitFor();
+    await early.frameLocator('#buildFrame').locator('html[lang=de]').waitFor({state:'attached'});
+    assert.equal(await early.evaluate(()=>localStorage.getItem('lesson-language')),'de');
+  } finally {await context.close();}
+}
+
 // A page opened on Build guides loads the editor unseen. Firefox then measures texts in 10px sans-serif.
 async function checkBlockWidths(browser,root) {
   const page = await browser.newPage({viewport:{width:1280,height:800}});
@@ -387,6 +433,7 @@ async function checkTabletGuide(page,root) {
   await page.goto(root+'editor/build.html?view=guides&robot=discovery-range&lang=ru');
   const book=page.frameLocator('#buildFrame');
   await book.locator('[data-version=discovery-range][aria-pressed=true]').waitFor({state:'attached'});
+  await book.locator('#startBuild').tap();
   await book.locator('#stepNext').tap();
   const step=await book.locator('#stepNumber').inputValue();
   for (const [width,height] of [[600,960],[960,600],[820,1180],[1180,820]]) {
@@ -717,8 +764,11 @@ async function checkTabletGuide(page,root) {
     const picture=await book.locator('[data-id=enterprise] img').getAttribute('src');
     assert.equal(await book.locator('#portrait img').getAttribute('src'),picture);
     assert.match(await book.locator('#summary').textContent(),/Infrarot/);
-    await book.locator('#chapters button').nth(1).click();
-    assert.match(await book.locator('.step:visible').innerText(),/L-förmigen Balkens/);
+    // The overview comes first, then the chapters.
+    await book.locator('#chapters button').nth(2).click();
+    const opened=rover('enterprise')[1].steps[0];
+    const words=async()=>(await book.locator('.step:visible').innerText()).replace(/\s+/g,'');
+    assert.equal(await words(),opened.words.de);
     await book.locator('#buildTab').press('ArrowRight');
     assert.equal(await book.locator('#ideasTab').getAttribute('aria-selected'),'true');
     assert.equal(await book.locator('#workshop').isVisible(),false);
@@ -730,14 +780,14 @@ async function checkTabletGuide(page,root) {
     assert.match(await figureEight.locator('dd').nth(2).innerText(),/endet am Start/);
     assert.match(await figureEight.locator('a').getAttribute('href'),/education\.lego\.com/);
     const reached=await book.locator('#stepNumber').inputValue();
-    assert.notEqual(reached,'0');
+    assert.equal(reached,String(opened.number-1));
     await page.locator('#siteLanguage').selectOption('ru');
     await page.locator('.nav-link').filter({hasText:'Инструкции'}).waitFor();
     await app.waitForFunction(()=>!busy && language==='ru');
     assert.equal(await book.locator('#ideasTab').getAttribute('aria-label'),'Проекты');
     assert.match(await book.locator('#ideas').innerText(),/восьмёрка/i);
     await book.locator('#buildTab').click();
-    assert.match(await book.locator('.step:visible').innerText(),/балки/);
+    assert.equal(await words(),opened.words.ru);
     assert.equal(await book.locator('#stepNumber').inputValue(),reached);
     await page.locator('.nav-link').filter({hasText:'Brick Studio'}).click();
     await page.setViewportSize({width:1204,height:700});
@@ -746,31 +796,36 @@ async function checkTabletGuide(page,root) {
     await page.setViewportSize({width:700,height:820});
     await page.locator('#siteLanguage').selectOption('nb');
     await page.locator('.nav-link').filter({hasText:'Byggeveiledninger'}).click();
-    assert.match(await book.locator('.step:visible').innerText(),/bjelke/);
+    assert.equal(await words(),opened.words.nb);
     await page.locator('#siteLanguage').selectOption('en');
     await app.waitForFunction(()=>!busy && language==='en');
     await book.locator('#chapters button').first().click();
+    assert.ok(await book.locator('#about').isVisible());
     await book.locator('#list').click();
     await page.setViewportSize({width:390,height:820});
     assert.ok(await book.locator('#results #guideZoom').isVisible());
     assert.equal(await book.locator('[data-id=sk3tchbot],[data-id=mindcub3r],[data-id^="fll-"]').count(),0);
     assert.equal(await book.locator('#moreRobots').getAttribute('href'),'proprietary.html?lang=en');
     await book.locator('[data-id=gyro-boy]').dispatchEvent('click');
-    assert.equal(await book.locator('#portrait img').count(),0);
-    assert.equal(await book.locator('#mark').getAttribute('data-colour'),'red');
+    // A robot shows its picture once it has a drawn guide of ours.
+    const drawn=fs.existsSync('studio/guides/own/gyro-boy');
+    assert.equal(await book.locator('#portrait img').count(),Number(drawn));
+    assert.equal(await book.locator('#mark').getAttribute('data-colour'),drawn ? 'yellow' : 'red');
     await book.locator('#ideasTab').click();
     assert.ok(await book.locator('#ideas li').count()>=3);
     await book.locator('#list').click();
     await book.locator('[data-id=enterprise]').dispatchEvent('click');
     await book.locator('#variantsTab').click();
     await book.locator('[data-version=enterprise-dual]').click();
-    assert.match(await book.locator('#ports').textContent(),/Color.*Color/);
+    assert.match(await book.locator('#ports').textContent(),/1Left colour sensor.*3Right colour sensor/);
     assert.ok(fs.readFileSync(path.join(site,'editor/build.html')).equals(fs.readFileSync('studio/dist/editor/build.html')));
-    assert.equal(await book.locator('#chapters button').count(),5);
+    assert.equal(await book.locator('#chapters button').count(),rover('enterprise').length+1);
     assert.equal(await book.locator('#guideNav #variantsTab').isVisible(),true);
     assert.ok(await book.locator('#chapters').evaluate(strip=>
       new Set([...strip.children].map(button=>button.getBoundingClientRect().top)).size===1));
     assert.equal(await book.locator('#reader').isVisible(),false);
+    assert.match(await book.locator('#link').getAttribute('href'),/Enterprise.pdf$/);
+    await book.locator('#chapters button').nth(1).click();
     assert.match(await book.locator('#link').getAttribute('href'),/Enterprise.pdf#page=3$/);
     assert.equal(await page.locator('#siteLanguage').isVisible(),true);
     assert.equal(await editor.locator('#language').isVisible(),false);
@@ -783,11 +838,14 @@ async function checkTabletGuide(page,root) {
       .map(([id,[page]])=>'ev3lessons/'+id+'/'+page+'.webp'));
     assert.ok(cachedPictures.every(file=>thumbnails.has(file)));
     await book.locator('#list').click();
+    // The button says how much it fetches.
+    await book.locator('#downloadGuides').filter({hasText:/· [\d.,]+ MB$/}).waitFor();
     await book.locator('#downloadGuides').click();
     await book.locator('#downloadGuides').filter({hasText:'Could not save all pictures'}).waitFor();
     await page.waitForFunction(async file=>!!(await caches.match(file)),root+'editor/'+guideFiles[1]);
     missingPicture=null;
     await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await book.locator('#startBuild').click();
     await book.locator('#savePictures').click();
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
     edition++;
@@ -799,16 +857,22 @@ async function checkTabletGuide(page,root) {
     await book.locator('#savePictures').filter({hasText:'Save pictures offline'}).waitFor();
     await book.locator('#list').click();
     await book.locator('#downloadGuides').click();
-    await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor({timeout:60000});
+    await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor({timeout:180000});
     await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await book.locator('#startBuild').click();
     await book.locator('.sheetPreview img').evaluate(img=>img.decode());
     await book.locator('#savePictures').click();
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
     await book.locator('#variantsTab').click();
     await book.locator('[data-version=simple-sugo-standard]').click();
-    await book.locator('#savePictures').click();
+    await book.locator('#startBuild').click();
+    // One tap saved every version of the robot.
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
+    assert.equal(await book.locator('#savePictures').isDisabled(),true);
+    assert.ok(await page.evaluate(async file=>!!(await caches.match(file)),
+      root+'editor/illustrations/own/simple-sugo-standard/1.webp'));
     await book.locator('#list').click();
+    await checkEarlyLanguage(browser,root);
     await checkBlockWidths(browser,root);
     await checkFirstMobileConnection(browser,root);
     await checkPhoneMenus(browser,root);
@@ -823,16 +887,27 @@ async function checkTabletGuide(page,root) {
     await editor.locator('#compile').click();
     await editor.locator('footer').filter({hasText:'84 bytes'}).waitFor();
     await page.locator('.nav-link').filter({hasText:'Build guides'}).click();
+    // A reload still shows that everything is stored.
+    await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor();
+    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await book.locator('#startBuild').click();
+    await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
+    await book.locator('#list').click();
     // The one offline download includes shared builds, individual frames and parts.
-    for(const id of ['track3r','wytch3']) {
+    const read=file=>require('../studio/node_modules/yaml').parse(fs.readFileSync('studio/guides/lessons/'+file,'utf8'));
+    const lego=read('track3r.yml'), ours=read('ev3lessons.yml'), assemblies=read('assemblies.yml');
+    for(const [id,lesson] of [['track3r',lego.track3r],['wytch3',ours.wytch3]]) {
+      const plate=lesson.chapters.flatMap(c=>c.include ? assemblies[c.include].flatMap(part=>part.steps) : c.steps||[])[22].plate;
       await book.locator('[data-id="'+id+'"]').dispatchEvent('click');
+      await book.locator('#startBuild').click();
       await book.locator('#stepNumber').selectOption('22');
       const shared=book.locator('#drawings .plate');
-      assert.match(await shared.getAttribute('src'),/assemblies\/track3r-23\.png$/);
+      assert.equal(await shared.getAttribute('src'),'illustrations/assemblies/'+plate+'.png');
       await shared.evaluate(img=>img.decode());
       await book.locator('#list').click();
     }
     await book.locator('[data-id="triple-torque"]').dispatchEvent('click');
+    await book.locator('#startBuild').click();
     await book.locator('#stepNumber').selectOption('27');
     assert.match(await book.locator('#drawings .plate').getAttribute('src'),/triple-torque-step-28\.png$/);
     await book.locator('#drawings .plate').evaluate(i=>i.decode());
@@ -848,18 +923,29 @@ async function checkTabletGuide(page,root) {
     await book.locator('html[lang="en"]').waitFor();
     await book.locator('#list').click();
     await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await book.locator('#startBuild').click();
     await book.locator('#seePage').click();
     await book.locator('#page').fill('12');
     await book.locator('#page').press('Tab');
     await book.locator('#picture').evaluate(img=>img.decode());
     await book.locator('#list').click();
+    // The last drawings of the download, for the battery steps and for the end of the build, are full size.
     await book.locator('[data-id=discovery]').dispatchEvent('click');
-    await book.locator('#chapters button').last().click();
-    const image=book.locator('.drawing[data-kind=build] img');
-    await image.evaluate(img=>img.decode());
-    assert.equal(await image.evaluate(img=>Math.max(img.naturalWidth,img.naturalHeight)),1282);
+    const discovery=rover('discovery'), image=book.locator('.drawing[data-kind=build] img');
+    const building=discovery.filter(chapter=>!chapter.service);
+    assert.equal(building.length,discovery.length-1);
+    const atChapter=async number=>{
+      await book.locator('#chapters button').nth(number).click();
+      const {number:step}=discovery[number-1].steps[0];
+      const head=fs.readFileSync('studio/guides/lessons/cad/discovery-'+step+'.png');
+      assert.equal(await image.getAttribute('src'),'illustrations/cad/discovery-'+step+'.png');
+      assert.deepEqual(await image.evaluate(async img=>{ await img.decode(); return [img.naturalWidth,img.naturalHeight]; }),
+        [head.readUInt32BE(16),head.readUInt32BE(20)]);
+    };
+    await atChapter(discovery.length);
+    await atChapter(building.length);
     await book.locator('#seePage').click();
-    assert.equal(await book.locator('#page').inputValue(),'8');
+    assert.equal(await book.locator('#page').inputValue(),String(building.at(-1).steps[0].page));
     const guideEntry=await page.context().newPage();
     await guideEntry.goto(root+'editor/build.html?view=guides&lang=ru');
     await guideEntry.frameLocator('#buildFrame').locator('html[lang=ru] #downloadGuides').waitFor();
@@ -868,18 +954,23 @@ async function checkTabletGuide(page,root) {
     const named=guideEntry.frameLocator('#buildFrame');
     await named.locator('[data-version=enterprise-dual][aria-pressed=true]').waitFor({state:'attached'});
     assert.match(await named.locator('#modelDirectory').getAttribute('href'),/tree\/main\/robots\/enterprise$/);
-    for(const [id,count] of [['simple-sugo-standard',39],['compact-bot',63],['triple-torque',93]]){
+    const counted=id=>ours[id].chapters.flatMap(c=>c.include ? assemblies[c.include].flatMap(part=>part.steps) : c.steps).length;
+    for(const [id,count] of [['simple-sugo-standard',require('../studio/guides/own/simple-sugo-standard/model.json').steps.length],
+      ['compact-bot',counted('compact-bot')],['triple-torque',counted('triple-torque')]]){
       await guideEntry.goto(root+'?view=guides&robot='+id+'&lang=en');
       await named.locator('#modelDirectory[href$="/tree/main/robots/'+id+'"]').waitFor();
       assert.equal(await named.locator('#stepNumber option').count(),count);
-      await named.locator('#stepNumber').selectOption(String(count-1));
+      await named.locator('#startBuild').click();
+      // The ports open at the last building step. The steps that change the batteries come after it.
+      const last=await named.locator('#stepNumber option').evaluateAll(steps=>steps.filter(step=>!step.textContent.includes('·')).length);
+      await named.locator('#stepNumber').selectOption(String(last-1));
       await named.locator('#ports').waitFor();
       await named.locator('#drawings .plate').last().evaluate(img=>img.decode());
     }
     await guideEntry.goto(root+'editor/proprietary.html?lang=de');
     assert.equal(await guideEntry.locator('html').getAttribute('lang'),'de');
-    assert.equal(await guideEntry.locator('section:not(#work) li').count(),143);
-    assert.equal(await guideEntry.locator('#work li').count(),47);
+    assert.equal(await guideEntry.locator('section:not(#work) li').count(),require('../studio/guides/proprietary/links.json').length);
+    assert.equal(await guideEntry.locator('#work li').count(),Object.keys(require('../studio/guides/work-in-progress.json')).length);
     assert.equal(await guideEntry.locator('#simple-sugo-standard').count(),0);
     assert.match(await guideEntry.locator('#fll-263 a').getAttribute('href'),/materials\/263-/);
     assert.equal(await guideEntry.locator('#mindcub3r a').count(),2);

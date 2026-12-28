@@ -14,13 +14,17 @@ window.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', e => { if (!credits.contains(e.target)) credits.open=false; });
 });
 
-// Only these two same-origin frames can synchronize a language choice.
+// The language of the site's bar and of both same-origin frames stays in step.
 const editorFrame=document.getElementById('studioFrame'),guideFrame=document.getElementById('buildFrame');
 const labels={
-  en:['Build guides','About Brick Studio','Brick Studio source','changes','Isolation worker','Manuals and redraws based on'],
-  nb:['Byggeveiledninger','Om Brick Studio','Kildekode for Brick Studio','endringer','Isolasjonsmodul','Byggeveiledninger og nye tegninger basert på'],
-  ru:['Инструкции','О Brick Studio','Исходный код Brick Studio','изменения','Модуль изоляции','Инструкции и новые иллюстрации по материалам'],
-  de:['Anleitungen','Über Brick Studio','Quellcode von Brick Studio','Änderungen','Isolationsmodul','Anleitungen und neue Zeichnungen nach Vorlagen von']
+  en:['Build guides','About Brick Studio','Brick Studio source','changes','Isolation worker','Manuals and redraws based on',
+    'Brick Studio, the EV3 compiler, and the redesign and redrawing of the guides:','Andrey Chesnokov and his digital minions'],
+  nb:['Byggeveiledninger','Om Brick Studio','Kildekode for Brick Studio','endringer','Isolasjonsmodul','Byggeveiledninger og nye tegninger basert på',
+    'Brick Studio, EV3-kompilatoren og omarbeiding og nytegning av veiledningene:','Andrey Chesnokov og hans digitale minioner'],
+  ru:['Инструкции','О Brick Studio','Исходный код Brick Studio','изменения','Модуль изоляции','Инструкции и новые иллюстрации по материалам',
+    'Brick Studio, компилятор для EV3, переработка и перерисовка инструкций:','Андрей Чесноков и его цифровые миньоны'],
+  de:['Anleitungen','Über Brick Studio','Quellcode von Brick Studio','Änderungen','Isolationsmodul','Anleitungen und neue Zeichnungen nach Vorlagen von',
+    'Brick Studio, der EV3-Compiler sowie Überarbeitung und Neuzeichnung der Anleitungen:','Andrey Chesnokov und seine digitalen Minions']
 };
 const loading={
   en:['Loading the editor…','The editor could not load. Check the internet connection.','Reload Brick Studio'],
@@ -75,13 +79,15 @@ function setLanguage(id) {
   document.querySelector('#credits summary').setAttribute('aria-label',about+' · '+links[0]);
   document.querySelector('#credits summary').title=links[0];
   guideFrame.title='EV3 · '+guides;
-  ['sourceLabel','changesLabel','workerLabel','manualLabel'].forEach((key,i)=>{
+  ['sourceLabel','changesLabel','workerLabel','manualLabel','makerLabel','maker'].forEach((key,i)=>{
     document.getElementById(key).textContent=links[i];
   });
 }
 try {
-  const requested=entry.searchParams.get('lang');
+  // On a slow network a language can be chosen before this script arrives. The latest choice counts.
+  const {chosen}=siteLanguage.dataset, requested=chosen || entry.searchParams.get('lang');
   setLanguage(requested || localStorage.getItem('lesson-language'));
+  if (chosen) for (const frame of [editorFrame,guideFrame]) syncLanguage(frame);
   if (requested && Object.hasOwn(labels,requested)) {
     localStorage.setItem('lesson-language',current);
     entry.searchParams.delete('lang');
@@ -91,26 +97,25 @@ try {
 if (!heard) showState({text:loading[current][0]});
 window.addEventListener('message',event=>{
   if (event.origin!==location.origin) return;
-  const fromEditor=event.source===editorFrame.contentWindow;
-  if (fromEditor && event.data?.studioState) {
+  if (event.source===editorFrame.contentWindow && event.data?.studioState) {
     heard=true;
     showState(event.data.studioState);
     return;
   }
-  if (!fromEditor && event.source!==guideFrame.contentWindow) return;
-  if (!fromEditor && event.data?.guide==='compact') {
+  // The editor only reports its state. A language is chosen here or in the guides, never echoed back.
+  if (event.source!==guideFrame.contentWindow) return;
+  if (event.data?.guide==='compact') {
     document.documentElement.classList.toggle('compact-guide',event.data.active===true);
     return;
   }
-  if (!fromEditor && event.data?.guide==='close') {
+  if (event.data?.guide==='close') {
     const editorTab=document.querySelector('.nav-tabs .nav-link');
     editorTab.click();
     editorTab.focus();
     return;
   }
   if (event.data?.guide!=='ready') setLanguage(event.data?.studioLanguage);
-  const frame=event.data?.guide==='ready'||fromEditor ? guideFrame : editorFrame;
-  syncLanguage(frame);
+  syncLanguage(event.data?.guide==='ready' ? guideFrame : editorFrame);
 });
 
 function setConnectionSetup(state) {
