@@ -688,6 +688,14 @@ async function start() {
     confirmPair.disabled=!manual.open && !list.value;
   }
   manual.ontoggle=pairMode;
+  // The details toggle event can run after focus and Enter. Submit the
+  // visible ID directly, even if the empty paired list disabled Connect.
+  $('address').onfocus=pairMode;
+  $('address').onkeydown=event=>{
+    if (event.key!=='Enter' || event.isComposing || !manual.open) return;
+    event.preventDefault();
+    pair.close('ok');
+  };
   list.onchange=pairMode;
   for (const value of ['cancel','disconnect']) {
     pair.querySelector('[value='+value+']').onclick = ()=>pair.close(value);

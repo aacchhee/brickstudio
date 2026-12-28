@@ -184,9 +184,12 @@ async function runCase(browser, profile, lang) {
       if (cancel) await page.locator('#pair [value=cancel]').click();
       else {
         if (fromRun || bridge.scenario==='noBluetooth') {
-          if (!await locator('address').isVisible()) await page.locator('#manualPair summary').click();
+          if (!await locator('manualPair').evaluate(el=>el.open)) await page.locator('#manualPair summary').click();
           await locator('address').fill(address);
-          if (fromRun) await locator('address').press('Enter');
+          if (fromRun) {
+            await locator('address').press('Enter');
+            await locator('pair').waitFor({state:'hidden'});
+          }
           else await page.locator('#pair [value=ok]').click();
         } else {
           const mac=address.match(/../g).join(':');
