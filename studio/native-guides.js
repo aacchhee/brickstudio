@@ -67,7 +67,7 @@
     try { return await saved?.text(); } catch { /* Use the bundled reader. */ }
   }
   let latest = update();
-  let pictureIndex,manage,reset=false;
+  let pictureIndex,displayedReader,manage,reset=false;
   let book, frame, back, stop, retry, loading, timeout;
   function labels() {
     manage();
@@ -85,6 +85,7 @@
   }
   async function load(html) {
     const local=await guideStore.local();
+    displayedReader=html ? html.replaceAll('\r\n','\n') : local.html;
     pictureIndex=offline || (!html ? local : {stamp:displayedDate});
     latest=null;
     clearTimeout(timeout);
@@ -132,7 +133,17 @@
     loading = document.createElement('p');
     loading.setAttribute('role','status');
     book.append(bar,loading);
-    manage=manageOfflineGuides(book,bar,()=>{reset=true;});
+    manage=manageOfflineGuides(book,bar,complete=>{
+      // A class can disconnect immediately after saving, without losing its
+      // place. Only a different reader needs to be opened on the next visit.
+      if (complete && complete.html===displayedReader) {
+        offline=pictureIndex=complete;
+        reset=false;
+      } else {
+        if (!complete) pictureIndex={stamp:displayedDate};
+        reset=true;
+      }
+    });
     document.body.append(book);
     retry.hidden = true;
     back.onclick = ()=>book.close();

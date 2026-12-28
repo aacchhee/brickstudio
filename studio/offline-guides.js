@@ -215,6 +215,7 @@ window.guideStore = (() => {
     const complete={...book,html};
     await commit(complete);
     if (!target || target.id===complete.id) target=complete;
+    return complete;
   }
   return {saved,check,available,local,picture,plan,save,remove:()=>commit(null),
     lock:action=>navigator.locks.request(key,{ifAvailable:true},lock=>{
@@ -301,14 +302,14 @@ function manageOfflineGuides(book,bar,changed) {
     let notice='';
     try {
       if (!removing) navigator.storage?.persist?.().catch(()=>{});
-      await store.lock(()=>removing ? store.remove() : store.save(selected,job,(done,size)=>{
+      const complete=await store.lock(()=>removing ? store.remove() : store.save(selected,job,(done,size)=>{
         if (job.signal.aborted) return;
         meter.hidden=false;
         meter.max=size || 1;
         meter.value=done;
         message.textContent=t('guideProgress',{done:mb(done),size:mb(size)});
       }));
-      changed();
+      changed(complete);
       for (const node of [button,$('guides')]) node.classList.remove('guideUpdate');
       if (removing) notice='guideRemoved';
     } catch (error) {
