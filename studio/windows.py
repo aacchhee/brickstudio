@@ -10,7 +10,7 @@ import socket
 import struct
 import sys
 from threading import Lock
-from time import monotonic
+from time import monotonic, sleep
 from urllib.parse import urlsplit
 
 from ev3_dc.exceptions import DirCmdError, NoEV3, SysCmdError
@@ -133,13 +133,19 @@ class BluetoothChannel:
     def __init__(self, mac):
         self.socket = socket.socket(socket.AF_BLUETOOTH, socket.SOCK_STREAM, socket.BTPROTO_RFCOMM)
         try:
-            self.socket.settimeout(self.timeoutMillis() / 1000)
+            self.socket.settimeout(4)
             self.socket.connect((mac, 1))
         except Exception:
             self.close()
             raise
 
     def close(self):
+        # Ask Winsock to end the stream before releasing the RFCOMM handle.
+        # A failed dial or an already lost connection may reject shutdown.
+        try:
+            self.socket.shutdown(socket.SHUT_RDWR)
+        except OSError:
+            pass
         try:
             self.socket.close()
         except OSError:
@@ -179,6 +185,7 @@ class Bridge:
     def __init__(self):
         self._device = None
         self._channel = None
+        self._last_closed = None
         self._lock = Lock()
         self._interrupt = None
 
@@ -195,7 +202,7 @@ class Bridge:
                 self._interrupt = req["runId"]
                 return "{}"
             # A slow file picker or network drive must not hold up EV3 Stop.
-            if req.get("method") in ("open", "export", "exportCsv", "guideLink"):
+            if req.get("method") in ("open", "export", "exportCsv", "guideLink", "paired", "bluetoothSettings"):
                 return json.dumps(self._handle(req), allow_nan=False)
             with self._lock:
                 return json.dumps(self._handle(req), allow_nan=False)
@@ -302,9 +309,11 @@ class Bridge:
 
     def _disconnect(self):
         channel, self._channel = self._channel, None
-        self._device = None
+        device, self._device = self._device, None
         if channel is not None:
             channel.close()
+            if device:
+                self._last_closed = (device, monotonic())
 
     def _connect(self, value):
         try:
@@ -315,12 +324,19 @@ class Bridge:
         same = mac == self._device
         if not same:
             self._disconnect()
-        # Only a read-only reconnect may retry once on a stale link.
-        attempts = 2 if self._channel is not None else 1
+        # Reopening the same RFCOMM service immediately after Disconnect can
+        # race teardown on the brick. Only retry a read-only connection probe.
+        recent = self._last_closed
+        reopening = recent and recent[0] == mac and monotonic() - recent[1] < 30
+        attempts = 2 if self._channel is not None or reopening else 1
         for attempt in range(attempts):
             failure = "portOpenFailed"
             try:
                 if self._channel is None:
+                    if attempt:
+                        sleep(1)
+                    elif reopening:
+                        sleep(max(0, 1 - (monotonic() - recent[1])))
                     self._channel = BluetoothChannel(mac)
                 failure = "noBatteryReply"
                 brick = PacketBrick(self._channel)
@@ -332,6 +348,7 @@ class Bridge:
                 if attempt + 1 == attempts:
                     return {"error": failure}
             else:
+                self._last_closed = None
                 self._device = mac
                 return dict(result, device="EV3 " + mac[-5:], sameTarget=same, canDisconnect=True)
 
@@ -374,7 +391,8 @@ def _start_editor(verify, report, check_profile, reopen):
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("org.pyrbf.studio")
     api = Bridge()
     api._window = webview.create_window(
-        "Brick Studio", editor.as_uri(), js_api=api, width=1250, height=800, min_size=(700, 480))
+        "Brick Studio", editor.as_uri(), js_api=api,
+        width=960, height=600, min_size=(640, 400), maximized=True)
     if not verify:
         try:
             webview.start(gui="edgechromium", private_mode=False)
@@ -474,6 +492,9 @@ def _offline_check(webview, view, report, reopen=False):
     idle()
     report("Offline editor compiled and simulated the chime.")
 
+    require(evaluate("document.querySelector('footer').getBoundingClientRect().bottom <= innerHeight + 1"),
+            "Check status is below the viewport")
+    view.restore()
     view.resize(850, 650)
     until("innerWidth < 1000", "The smaller Windows viewport did not take effect")
     click("menu")
@@ -536,18 +557,27 @@ def _offline_check(webview, view, report, reopen=False):
     brick._physical_ev3._socket.gettimeout.return_value = 8
     brick.battery.percentage = 87
     ports = bytes([126, 0] * 8)
-    brick.send_direct_cmd.side_effect = [ports, ports, ev.RUNNING + bytes(7),
+    brick.send_direct_cmd.side_effect = [ports, ports, ports, ports, ev.RUNNING + bytes(7),
                                          ev.RUNNING + bytes(3) + bytes([MAGIC, 1, 0, 0]),
                                          b"", ev.STOPPED + bytes(5), ConnectionResetError()]
-    connection = Mock()
+    first, second, connection = Mock(), Mock(), Mock()
     with patch(__name__ + "._paired_devices", return_value=[("EV3", 0x001653445566)]), \
-            patch(__name__ + ".BluetoothChannel", side_effect=[NoEV3(), connection]) as dial, \
+            patch(__name__ + ".BluetoothChannel", side_effect=[NoEV3(), first, second, connection]) as dial, \
             patch(__name__ + ".PacketBrick", return_value=brick):
         pair("001653112233")
         status("portOpenFailed")
         require(evaluate("$('stopRobot').disabled"), "Rejected pairing enabled Stop")
         pair(None)
         status("battery")
+        for link in (first, second):
+            click("connect")
+            until("$('pair').open", "Disconnect dialog did not open")
+            evaluate("$('pair').querySelector('[value=disconnect]').click()")
+            status("disconnected")
+            link.close.assert_called_once_with()
+            pair(None)
+            status("battery")
+        report("Reconnected twice after Disconnect without starting a program.")
         require(evaluate("$('connect').title.includes('87%')"), "Battery level did not reach the editor")
         click("play")
         until("document.querySelector('footer').textContent === t('wiringMismatch', "
@@ -560,7 +590,7 @@ def _offline_check(webview, view, report, reopen=False):
         status("robotStopped")
         click("stopRobot")
         status("interrupted")
-        require(dial.call_count == 2, "Reopened Bluetooth during Run or Stop")
+        require(dial.call_count == 4, "Reopened Bluetooth during Run or Stop")
         connection.close.assert_called_once_with()
         require(evaluate("$('stopRobot').disabled && !$('connect').classList.contains('connected')"),
                 "A dropped connection left robot controls enabled")

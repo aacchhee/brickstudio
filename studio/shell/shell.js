@@ -23,5 +23,37 @@ window.studioHost = raw => {
     requests.set(++ticket, resolve);
     window.mobile.request(ticket, raw);
   });
-  return window.pywebview.api.request(raw);
+  return windowsRequest(raw);
 };
+
+// A Windows driver may outlive a socket timeout. Keep Check and the file
+// menu usable. Never let a late connection enable Run or replace a new one.
+let changingLink = false, listingDevices = false;
+async function windowsRequest(raw) {
+  const {method} = JSON.parse(raw);
+  const api = window.pywebview.api;
+  const list = method === 'paired';
+  if (!list && method !== 'connect' && method !== 'disconnect') return api.request(raw);
+  const failure = list ? '{"bricks":[],"unavailable":true}' : '{"error":"linkTimeout"}';
+  if (list ? listingDevices : changingLink) return failure;
+  if (list) listingDevices = true;
+  else changingLink = true;
+  let timer, expired = false;
+  const timeout = new Promise(resolve => {
+    timer = setTimeout(() => { expired = true; resolve(failure); }, list ? 4000 : 15000);
+  });
+  async function attempt() {
+    try {
+      const response = await api.request(raw);
+      if (expired && method === 'connect') await api.request('{"method":"disconnect"}');
+      return response;
+    } catch {
+      return failure;
+    } finally {
+      clearTimeout(timer);
+      if (list) listingDevices = false;
+      else changingLink = false;
+    }
+  }
+  return Promise.race([attempt(), timeout]);
+}

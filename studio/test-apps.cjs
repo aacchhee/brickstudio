@@ -166,7 +166,9 @@ async function runCase(browser, profile, lang) {
     await settled();
   };
   const footer = async text => {
-    assert.equal(await page.locator('footer').innerText(), text);
+    const bar=page.locator('footer');
+    assert.equal(await bar.innerText(), text);
+    assert.ok(await bar.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
   };
   const layout = async () => {
     await page.waitForFunction(() => {
@@ -493,6 +495,35 @@ async function runCase(browser, profile, lang) {
       await settled();
       await footer(ui('disconnected'));
       await disconnected();
+      // Model Windows holding on to a completed request past the deadline.
+      // A late reply must be disconnected before another attempt is accepted.
+      if (lang==='en' && deviceScaleFactor===1) {
+        const releases=requests('disconnect').length;
+        let finish;
+        holdPairing = new Promise(resolve => { finish=resolve; });
+        await page.evaluate(()=>{
+          const original=window.setTimeout;
+          window.setTimeout=(fn,ms,...args)=>original(fn,ms===15000?120:ms,...args);
+          window.resetTimeout=()=>{ window.setTimeout=original; };
+        });
+        try {
+          await connect();
+          await footer(ui('linkTimeout'));
+          assert.ok((await locator('warning').innerText()).includes(ui('linkTimeout')));
+          await disconnected();
+          await click('compile');
+          assert.ok(requests('compile').at(-1).result.size>0);
+          await connect();
+          await footer(ui('linkTimeout'));
+        } finally {
+          await page.evaluate(()=>window.resetTimeout());
+          holdPairing=null;
+          finish();
+        }
+        await waitForRequest('disconnect',true,releases);
+        await disconnected();
+        assert.equal(requests('play').length,0);
+      }
       await connect();
       await footer(ui('battery'));
     }

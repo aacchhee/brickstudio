@@ -785,9 +785,13 @@ async function start() {
       const choice=await answer;
       ++listing;
       if (choice==='disconnect' && connected?.canDisconnect) {
-        await send('disconnect');
         connected=null;
         renderConnection();
+        try { await send('disconnect'); }
+        catch (error) {
+          problems.connectionWarning(t('previousBrick')+' '+error.message);
+          throw error;
+        }
         status(t('disconnected'));
         return;
       }
@@ -795,6 +799,7 @@ async function start() {
       target=submitted;
     }
     // Stop must never queue against a different brick while changing targets.
+    problems.connectionWarning();
     const previous=connected;
     const reminder=previous && !window.browserStudio ? t('previousBrick')+' ' : '';
     if (!window.browserStudio) {
@@ -816,6 +821,8 @@ async function start() {
         if (mac) try { localStorage.setItem('lastEV3',mac); } catch {}
       }
     } catch (error) {
+      if (!window.mobile && !window.browserStudio && error.key!=='cancelled')
+        problems.connectionWarning(reminder+error.message);
       if (error.key==='cancelled' && !window.browserStudio) {
         connected=previous;
         renderConnection();

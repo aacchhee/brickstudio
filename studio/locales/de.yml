@@ -593,6 +593,7 @@ ui:
   disconnect: "Verbindung trennen"
   disconnected: "Verbindung getrennt. Falls noch ein Programm läuft, drücke am EV3 die Zurück-Taste."
   portScanFailed: "Der EV3 hat geantwortet, aber die Anschlüsse konnten nicht gelesen werden. Verbinde ihn erneut."
+  linkTimeout: "Windows wartet weiter auf Bluetooth. Warte kurz und verbinde dich erneut. Falls das wieder passiert, schalte Bluetooth am EV3 aus und wieder ein."
   portOpenFailed: "Prüfe, ob der EV3 an ist. Trenne ihn von anderen Apps oder Computern und versuche es erneut."
   noBatteryReply: "Der EV3 antwortet nicht. Prüfe, ob du den richtigen EV3 gewählt und den iPhone/iPad-Modus ausgeschaltet hast."
   reloadPage: "Brick Studio neu laden"

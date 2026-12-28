@@ -196,6 +196,8 @@ After **Connect EV3** (the brick symbol, which then shows the battery level), th
 `../prjs/PyRBF/Lesson.rbf` and can overwrite it. **Run from PC** only plays
 sounds and waits. Clear the path before running motors, and press **Back** on the EV3 to stop.
 
+The Windows app opens maximized so the status bar stays in view. If you move or resize the window, double-click its title bar to see Check results and connection messages at the bottom.
+
 On Windows, choose your paired EV3 by name and check the ID if several have the same name. The last successful choice is selected when available. For a missing brick, open **Windows Bluetooth settings**, pair the EV3, then select **Refresh** in Studio. **Advanced** lets you enter the ID from **Settings → Brick Info** on the EV3. Press Enter or select **Connect**.
 
 On Windows and Android, **Connect EV3** keeps the verified Bluetooth connection open for reading ports, Run and Stop. Tap the battery and choose **Disconnect** before using another device. Disconnecting does not stop a running program. After a lost connection, press **Back** on the brick, then connect again. Connecting never repeats a Run.
@@ -245,7 +247,7 @@ On 26 December 2026 these programs were sent from the website to one EV3 with th
 - Gyro angle, colour together with reflected light, distance
 - Three stacks at the same time, with a light, a sound and an image
 
-On 28 December 2026, BOBB3E played notes and drove on both Android and Windows previews. Windows found the paired EV3. On Android the infrared sensor stopped the drive when a card came close, Stop silenced a delayed note, empty port D triggered a warning and the CSV showed the changing infrared reading. Repeat the checks on the release builds.
+On 28 December 2026, BOBB3E played notes and drove on both Android and Windows previews. Windows found the paired EV3 and Stop silenced a delayed note. Reconnecting after Disconnect was intermittent. On Android the infrared sensor stopped the drive when a card came close, Stop silenced a delayed note, empty port D triggered a warning and the CSV showed the changing infrared reading. Repeat the checks on the release builds.
 
 If the gyro angle changes while the robot stands still, unplug the gyro sensor and plug it in again without moving the robot.
 

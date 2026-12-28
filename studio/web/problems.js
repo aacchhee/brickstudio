@@ -123,6 +123,10 @@ function installProblems() {
       show([...list,problem]);
       choose(list.length-1);
     },
+    connectionWarning(text) {
+      if (text) tell({text,connection:true});
+      else if (message?.connection) tell(null);
+    },
     fileWarning() { tell({text:t('notPython')}); },
     loose() {
       editor.showLoose();

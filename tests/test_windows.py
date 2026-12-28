@@ -218,8 +218,29 @@ class WindowsBridge(unittest.TestCase):
             sock.connect.assert_called_once_with(("00:16:53:11:22:33", 1))
             sock.close.assert_not_called()
             self.assertEqual(self.request("disconnect"), {"disconnected": True})
+            sock.shutdown.assert_called_once_with(sockets.SHUT_RDWR)
             sock.close.assert_called_once()
             self.assertEqual(self.request("play", compiled=compiled["compiled"]), {"error": "chooseFirst"})
+
+    def test_reopen_after_disconnect_retries_busy_channel_without_starting_a_program(self):
+        from tests.test_studio_transport import MemoryChannel
+        mac = "001653112233"
+        def stream():
+            link = MemoryChannel(bytes(8) + bytes([87]), bytes([126, 0]) * 8)
+            link.close = Mock()
+            return link
+        first, second = stream(), stream()
+        with patch("studio.windows.BluetoothChannel", side_effect=[first, OSError(), second]) as dial, \
+                patch("studio.windows.sleep") as pause:
+            self.assertEqual(self.request("connect", address=mac)["battery"], 87)
+            self.assertEqual(self.request("disconnect"), {"disconnected": True})
+            first.close.assert_called_once_with()
+            self.assertEqual(self.request("connect", address=mac)["battery"], 87)
+            self.assertEqual(dial.call_count, 3)
+            self.assertEqual(pause.call_count, 2)
+            self.assertEqual(len(second.commands), 2)
+            self.assertEqual(self.request("disconnect"), {"disconnected": True})
+            second.close.assert_called_once_with()
 
     def test_stale_probe_can_reconnect_but_run_never_retries(self):
         from tests.test_studio_transport import MemoryChannel, CHIME

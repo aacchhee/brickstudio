@@ -593,6 +593,7 @@ ui:
   disconnect: "Koble fra"
   disconnected: "Frakoblet. Hvis et program fortsatt kjører, trykk på Tilbake på EV3."
   portScanFailed: "EV3 svarte, men vi fikk ikke lest portene. Koble til på nytt."
+  linkTimeout: "Windows venter fortsatt på Bluetooth. Vent litt og koble til igjen. Hvis det skjer igjen, slår du Bluetooth av og på på EV3-en."
   portOpenFailed: "Sjekk at EV3 er på. Koble den fra andre apper eller datamaskiner og prøv igjen."
   noBatteryReply: "EV3 svarte ikke. Sjekk at du valgte riktig EV3 og slo av iPhone/iPad-modus."
   reloadPage: "Last Brick Studio på nytt"
