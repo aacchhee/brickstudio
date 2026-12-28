@@ -107,6 +107,14 @@ async function check({name,language,viewport,touch}) {
   await press(page.locator('#piano .add'));
   assert.ok(await hint.isVisible());
   assert.equal(await hint.innerText(),await page.evaluate(()=>t('tuneBeats')));
+  if (name==='sideways') {
+    await page.setViewportSize({width:390,height:740});
+    await page.waitForSelector('#piano #undo');
+    const undo=page.locator('#undo');
+    await undo.click({trial:true});
+    await page.setViewportSize(viewport);
+    await page.waitForSelector('#workbench > .history #undo');
+  }
   await press(page.locator('#piano [data-length=eighth]'));
   for (const midi of [63,64,63]) await press(key(midi));
   await press(page.locator('#piano .rest'));

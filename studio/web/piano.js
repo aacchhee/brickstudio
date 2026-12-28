@@ -144,10 +144,7 @@ const Piano = (() => {
     const done = button('done','✓',t('pianoDone'),close);
     done.append(make('span','',' '+t('pianoDone')));
     const top = make('div','pianoTop');
-    // On a phone the floating Undo buttons would cover the next note.
-    const history=$('undo').parentElement;
-    if (document.documentElement.classList.contains('tiny')) top.append(history);
-    else if (panel().contains(history)) $('workbench').append(history);
+    if (panel().contains($('undo'))) $('workbench').append($('undo').parentElement);
     top.prepend(modes);
     top.append(typed,back,octaves,done);
     // The button shows the number of the menu entry. Its full name is the hint.
@@ -215,6 +212,11 @@ const Piano = (() => {
     const field = pitchField(block), midi = field ? Number(field.getValue()) : null;
     if (lengthSlot(block) && !adding) length = block.getFieldValue(lengthSlot(block));
     const q = selector => panel().querySelector(selector);
+    // Re-evaluate after rotation, when the floating buttons could cover a key.
+    const top = q('.pianoTop'), history = $('undo').parentElement;
+    if (document.documentElement.classList.contains('tiny')) {
+      if (!top.contains(history)) top.insertBefore(history,q('.typed'));
+    } else if (top.contains(history)) $('workbench').append(history);
     const rhythmic = template.type === 'ev_rhythm';
     q('.pianoMode').hidden = !melodic();
     q('.change').setAttribute('aria-pressed',String(!adding));

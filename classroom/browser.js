@@ -65,10 +65,9 @@ window.browserStudio = true;
         if (!file) return resolve({error:'cancelled'});
         if (!/\.py$/i.test(file.name)) return resolve({error:'file'});
         try {
-          if (file.size>160003) {
-            const prefix=await file.slice(0,4096).text();
-            return resolve({error:foreignLesson(prefix)?'notPython':'tooLarge'});
-          }
+          const prefix=await file.slice(0,4096).text();
+          if (foreignLesson(prefix)) return resolve({error:'notPython'});
+          if (file.size>160003) return resolve({error:'tooLarge'});
           const source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
           if (foreignLesson(source)) return resolve({error:'notPython'});
           resolve(Array.from(source).length>40000?{error:'tooLarge'}:{source,name:file.name});

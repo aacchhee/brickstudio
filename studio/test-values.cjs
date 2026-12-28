@@ -108,7 +108,7 @@ async function symbolKey(page) {
         row.textContent.includes(btn.title);
     });
     const ir=$('portGrid').querySelector('[data-socket="4"]').dataset.symbol;
-    const count=$('legend').querySelectorAll('small').length;
+    const count=$('legend').querySelectorAll('li[data-symbol] small').length;
     const online=inspect();
     connected=null;
     renderConnection();

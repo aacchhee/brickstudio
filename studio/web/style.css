@@ -484,7 +484,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #piano .history { position:static; zoom:1 }
 .tiny #piano .pianoMode { flex:1 0 100% }
 .tiny #piano .pianoMode button { flex:1 }
-.tiny #piano { padding:7px 6px 9px; gap:6px }
+.tiny #piano { padding:6px 6px 7px; gap:4px; max-height:82% }
 .tiny .lengths { display:grid; grid-template-columns:repeat(7,1fr) }
 .tiny .octaves { order:1; flex:1 0 100%; justify-content:space-between }
 .tiny #piano .octaves button { flex:1 }
@@ -495,7 +495,9 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 .tiny #piano .done { min-width:44px }
 .tiny #piano .done span { display:none }
 @media(max-height:480px) {
-  #piano { max-height:86%; gap:5px; padding-block:5px 7px }
+  #piano { max-height:86%; gap:4px; padding:4px 6px 5px }
+  .pianoTop { gap:4px }
+  #piano button { padding-inline:6px }
   .keys { height:84px }
   .octaves span,#piano .done span { display:none }
   #piano button { min-height:38px }
@@ -526,7 +528,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #drive .body { fill:#eef1f7; stroke:#33415f; stroke-width:2 }
 #drive .wheel { fill:#33415f }
 #drive .nose { fill:none; stroke:#33415f; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round }
-.tiny #drive { padding:7px 6px 9px; gap:6px }
+.tiny #drive { padding:6px 6px 7px; gap:4px; max-height:82% }
 .tiny #drive .choices button { min-height:46px }
 .tiny #drive .done span { display:none }
 @media(max-height:480px) {

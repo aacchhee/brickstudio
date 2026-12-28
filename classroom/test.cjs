@@ -611,6 +611,18 @@ async function checkTabletGuide(page,root) {
     await (await again).setFiles({name:'framed.py',mimeType:'text/plain',buffer:framed});
     await app.waitForFunction(()=>!busy);
     assert.equal(await editor.locator('#code').inputValue(),sample);
+    // Identify web pages and binary files before strict UTF-8 decoding.
+    for (const buffer of [Buffer.from('\uFEFF\n<!doctype html>'+'a'.repeat(170000)),
+      Buffer.from('<html><p>\x93Hello\x94</p>','latin1'),Buffer.from('PK\x03\x04\xff','latin1'),
+      Buffer.from('%PDF-1.7\n%\xff','latin1')]) {
+      const wrong=page.waitForEvent('filechooser');
+      await editor.locator('#open').click();
+      await (await wrong).setFiles({name:'other.py',mimeType:'application/octet-stream',buffer});
+      await app.waitForFunction(()=>!busy && !$('warning').hidden);
+      assert.equal(await status(),await app.evaluate(()=>t('notPython')));
+      assert.equal(await editor.locator('#code').inputValue(),sample);
+      await editor.locator('#warning button.close').click();
+    }
     await click('blocks');
     const book=page.frameLocator('#buildFrame');
     await page.setViewportSize({width:820,height:390});
