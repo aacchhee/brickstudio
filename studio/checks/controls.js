@@ -56,6 +56,12 @@
     (id==='piano'?Piano:DrivePanel).close();
   }
   async function run() {
+    // Exercise the installed engine's saved-workspace migration depth.
+    const stack={type:'ev_start'};
+    let tail=stack, count=0;
+    for (let i=0; i<900; i++) tail=(tail.next={block:{type:'ev_clear'}}).block;
+    upgradeWorkspace({blocks:{blocks:[stack]}},()=>count++);
+    check(count===901,'incomplete saved stack');
     const before=editor.snapshot(), ws=editor.workspace;
     const toolbox=ws.getToolbox(), flyout=ws.getFlyout();
     const menus=new Set();
