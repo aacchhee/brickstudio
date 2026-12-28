@@ -38,7 +38,14 @@ function setupRecording() {
     const {runs,free}=await send('runs');
     if (superseded()) return;
     const saved=latest?.device===connected && runs.some(run=>run.name===latest.name && run.complete);
-    note.textContent=(saved?t('captureDone',{name:latest.name})+' ':'')+t('captureFree',{free});
+    const confirmation=saved?t('captureDone',{name:latest.name}):'';
+    note.textContent=(confirmation?confirmation+' ':'')+t('captureFree',{free});
+    if (saved) {
+      // Replace our own Refresh prompt once, without hiding a later Stop.
+      if (latest.start===stopCount && document.querySelector('footer').textContent===latest.message)
+        status(confirmation);
+      latest=null;
+    }
     if (!runs.length) files.textContent=t('captureEmpty');
     for (const {name,complete,size} of runs) {
       const row=document.createElement('div'), save=document.createElement('button');
@@ -102,12 +109,13 @@ function setupRecording() {
       const name=result.recording;
       let message=t('stoppedOnRobot');
       if (result.running!=='stopped') {
-        latest={device,name};
         if (result.running) {
           message=withProgram?t('captureActive',{name}):t('captureSignals')+' '+t('captureRefresh')+' · '+name;
+          latest={device,name,start,message};
         } else {
           // Program completion alone cannot confirm that the CSV is readable.
           message=t('captureEnded',{name});
+          latest={device,name,start,message};
           status(message);
           if (dialog.open && await refresh()) message=t('captureDone',{name});
         }

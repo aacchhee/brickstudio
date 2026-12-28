@@ -661,6 +661,7 @@ async function runCase(browser, profile, lang) {
     stillRunning=false;
     await click('refreshData');
     assert.ok((await locator('dataMessage').innerText()).startsWith(ui('captureDone',{name:recording})));
+    await footer(ui('captureDone',{name:recording}));
     await click('sampleData');
     assert.equal(await locator('dataMessage').innerText(),ui('captureDone',{name:recording}));
     captureName='R261228090000.csv'; // This file has no EV3 completion marker.

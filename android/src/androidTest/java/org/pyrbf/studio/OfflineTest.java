@@ -588,14 +588,26 @@ public final class OfflineTest {
                         if (!"null".equals(point)) {
                             JSONArray pos = new JSONArray(point);
                             float x = (float) pos.getDouble(0), y = (float) pos.getDouble(1);
+                            // A transient Android overlay can take focus between the JS
+                            // hit test and this tap. Leave testPoint pending until ready.
                             int[] screen = new int[2];
+                            boolean[] ready = {false};
                             app.onActivity(activity -> {
                                 WebView web = webView(activity);
-                                web.getLocationOnScreen(screen);
+                                if (!web.hasWindowFocus() || !web.isShown() || web.isLayoutRequested()) return;
                                 float ratio = web.getWidth() / (float) width;
-                                screen[0] += Math.round(x * ratio);
-                                screen[1] += Math.round(y * ratio);
+                                int dx = Math.round(x * ratio), dy = Math.round(y * ratio);
+                                android.graphics.Rect visible = new android.graphics.Rect();
+                                if (!web.getLocalVisibleRect(visible) || !visible.contains(dx, dy)) return;
+                                web.getLocationOnScreen(screen);
+                                screen[0] += dx;
+                                screen[1] += dy;
+                                ready[0] = true;
                             });
+                            if (!ready[0]) {
+                                Thread.sleep(100);
+                                continue;
+                            }
                             // Send touchscreen input through Android so WebView receives
                             // a real finger gesture with the correct display and origin.
                             long start = SystemClock.uptimeMillis();
