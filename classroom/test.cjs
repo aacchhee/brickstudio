@@ -257,7 +257,7 @@ async function checkRobotStop(app) {
   const monitored=await app.evaluate(()=>link.monitors);
   assert.equal(await stop.isEnabled(),true);
   await stop.tap();
-  await status(/Stopping the robot/i);
+  await status(/^Stopping… .*press Back on the EV3/i);
   assert.deepEqual(await exchanges(),[1,0,0,0]);
   await app.evaluate(()=>link.releasePoll());
   await status(/^Stopped on the EV3\.$/);
@@ -279,9 +279,9 @@ async function checkRobotStop(app) {
   await play.tap();
   await app.waitForFunction(()=>busy && Boolean(link.releasePoll));
   await stop.tap();
-  await status(/Stopping the robot/i);
+  await status(/^Stopping… .*press Back on the EV3/i);
   await app.evaluate(()=>link.disconnect());
-  await status(/Press Back on the EV3/i);
+  await status(/^Press Back on the EV3/i);
   await ready();
   assert.match(await footer.textContent(),/Press Back on the EV3/i);
   assert.equal(await footer.evaluate(node=>node.classList.contains('error')),true);
