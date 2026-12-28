@@ -58,7 +58,11 @@ const DrivePanel = (() => {
     const press = (el,on) => el.setAttribute('aria-pressed',String(on));
     if (turn) {
       drawRoad();
-      for (const el of all('[data-turn]')) press(el,Number(el.dataset.turn) === amount(turn));
+      for (const el of all('[data-turn]')) {
+        const value=Number(el.dataset.turn);
+        press(el,value===amount(turn));
+        el.querySelector('path').setAttribute('d',Symbols.draw.turn(value,backward));
+      }
     }
     if (speed) {
       const value = Math.abs(amount(speed));
