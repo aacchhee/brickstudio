@@ -365,6 +365,18 @@ async function runCase(browser, profile, lang) {
     const startBuild=reader.locator('#startBuild');
     await startBuild.waitFor({state:'visible'});
     assert.equal(await page.locator('#book>p').evaluate(el=>getComputedStyle(el).position),'absolute');
+    if (profile.layout==='phone' && lang==='en') {
+      // An offline overview must retain its photo node so reconnect can retry
+      // in place without changing the language, robot or selected step.
+      const portrait=reader.locator('#portrait img');
+      await portrait.scrollIntoViewIfNeeded();
+      await reader.locator('#portrait img[data-missing]').waitFor({state:'attached'});
+      pictures=true;
+      await locator('retryDrawings').click();
+      await reader.locator('#portrait img[data-missing]').waitFor({state:'detached'});
+      assert.ok(await portrait.evaluate(img=>img.complete && img.naturalWidth>0));
+      pictures=false;
+    }
     await startBuild.click();
     await reader.locator('#stepNumber').waitFor({state:'visible'});
     assert.deepEqual(await reader.locator('body').evaluate(()=>{

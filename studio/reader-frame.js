@@ -87,7 +87,7 @@ function installReader() {
     if (img instanceof HTMLImageElement && img.src.startsWith('https://')) {
       // Keep the original node and URL for Retry pictures. The standalone
       // reader otherwise replaces failed drawings with a text placeholder.
-      if (img.closest('#drawings')) event.stopPropagation();
+      if (img.closest('#drawings,#portrait')) event.stopPropagation();
       img.dataset.missing = '';
       report();
     }
