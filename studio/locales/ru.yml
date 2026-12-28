@@ -137,7 +137,7 @@ blocks:
 symbols:
   motor_until: "крутить {motor} %1 до условия %2\n%3"
   motor_at: "крутить {motor} %1 · %2 %3\n%4"
-  motor_to: "крутить {motor} %1 %5 %2 %4\n%3"
+  motor_to: "{motor} %1 %5 %2 %4\nкрутить %3"
   motor_start_at: "запустить {motor} %1 без остановки\n%2"
   motor_power: "запустить {motor} %1 без остановки\n{power} %2"
   motor_stop: "остановить {motor} %1"
