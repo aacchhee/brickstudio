@@ -550,9 +550,8 @@ public final class OfflineTest {
             script = new String(file.readAllBytes(), StandardCharsets.UTF_8);
         }
         try (var app = fresh()) {
-            app.onActivity(activity -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT));
-            until(app, "innerHeight > innerWidth");
-            eval(app, "$('larger').click(); window.testPointer=true");
+            // Rotation has a separate test. Keep this WebView in its original
+            // activity while exercising the two layouts with actual touch events.
             for (int width : new int[]{800, 360}) {
                 app.onActivity(activity -> {
                     WebView web = webView(activity);
@@ -560,10 +559,12 @@ public final class OfflineTest {
                     layout.width = Math.round(width * activity.getResources().getDisplayMetrics().density);
                     web.setLayoutParams(layout);
                 });
-                until(app, "Math.abs(innerWidth-" + width + ")<=2");
+                until(app, READY + " && !busy && Math.abs(innerWidth-" + width + ")<=2");
+                eval(app, "$('scale').click(); $('larger').click(); window.testPointer=true");
+                until(app, "window.testPointer && $('scale').textContent==='125%'");
                 for (String lang : new String[]{"nb", "ru", "de", "en"}) {
                     eval(app, "$('language').value='" + lang + "'; $('language').dispatchEvent(new Event('change'))");
-                    until(app, "!busy && language==='" + lang + "'");
+                    until(app, READY + " && !busy && document.documentElement.lang==='" + lang + "'");
                     eval(app, script);
                     for (int i=0; i<300; i++) {
                         String result = eval(app, "window.controlsResult");

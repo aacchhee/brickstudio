@@ -27,9 +27,12 @@
     const box=$(id);
     check(!box.hidden && box.scrollWidth<=box.clientWidth+1,id+' overflow '+[box.hidden,box.scrollWidth,box.clientWidth]);
     await choose(box.querySelector(selector));
-    check(body()[0].args[0]===(id==='piano'?'E4':50),id+' selection');
+    const chosen=id==='piano'?'E4':50;
+    for (let i=0; i<30 && body()[0].args[0]!==chosen; i++) await pause(50);
+    check(body()[0].args[0]===chosen,id+' selection');
     if (id==='drive') {
       await choose(box.querySelector('[data-pace="50"]'));
+      for (let i=0; i<30 && body()[0].args[3]!==50; i++) await pause(50);
       check(body()[0].args[3]===50,'speed');
     }
     (id==='piano'?Piano:DrivePanel).close();
