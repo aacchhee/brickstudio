@@ -104,7 +104,10 @@ async function runCase(browser, profile, lang) {
       if (!revision) return route.abort();
       const headers = {'Access-Control-Allow-Origin':'*',
         'Last-Modified':revision===1?'Sun, 27 Dec 2026 21:31:49 GMT':'Mon, 28 Dec 2026 12:00:00 GMT'};
+      if (revision === 3) headers['Last-Modified'] = 'Mon, 28 Dec 2026 13:00:00 GMT';
       if (route.request().method() === 'HEAD') return route.fulfill({headers,status:200});
+      if (revision === 3) return route.fulfill({headers,contentType:'text/html',
+        body:'<head></head><div id="library"></div><div id="guideNav"></div>'});
       if (live) {
         const html = fs.readFileSync(path.join(__dirname,'dist/editor/build.html'),'utf8');
         return route.fulfill({body:html.replace('<head>', '<head data-revision="'+revision+'"><meta name="updated">'),
@@ -116,11 +119,15 @@ async function runCase(browser, profile, lang) {
     } else network.push(url);
     return route.abort();
   });
-  let holdPairing, heldReply;
+  let holdPairing, heldReply, delayedLink;
   await page.exposeFunction('nativeCall', async raw => {
     const request = JSON.parse(raw);
     if (request.method === 'connect' && holdPairing) await holdPairing;
     const result = await bridge.call(request, bridge.scenario);
+    if (request.method === 'guideLink' && delayedLink) {
+      await delayedLink;
+      return JSON.stringify({error:'problem'});
+    }
     if (request.method === heldReply?.method) await heldReply.wait;
     return result;
   });
@@ -420,20 +427,31 @@ async function runCase(browser, profile, lang) {
     for (const failure of ['refused','wrongBrick']) {
       const before = requests('stop').length;
       bridge.scenario = failure;
-      let release;
+      let release, failLink;
+      delayedLink = new Promise(resolve=>{failLink=resolve;});
       heldReply = {method:'stop',wait:new Promise(resolve=>{release=resolve;})};
       try {
         await click('guides');
+        const links = requests('guideLink').length;
+        await reader.locator('#moreRobots').click();
+        await waitForRequest('guideLink',true,links);
         await locator('guideStop').click();
         await waitForRequest('stop',true,before);
-        await page.evaluate(()=>$('guides').click());
-        assert.ok(await page.evaluate(()=>stopping && !$('book').open));
+        await page.evaluate(()=>{
+          for (const id of ['guides','mapPorts','mapPhysicalPorts','ai']) $(id).click();
+        });
+        assert.ok(await page.evaluate(()=>stopping && $('tools').inert && $('workbench').inert &&
+          !document.querySelector('dialog[open]')));
       } finally {
         release();
         heldReply = null;
       }
       await settled();
-      assert.ok(!await locator('book').isVisible());
+      failLink();
+      delayedLink = null;
+      await page.waitForFunction(()=>!requests.size);
+      assert.ok(await page.evaluate(()=>!$('tools').inert && !$('workbench').inert &&
+        !document.querySelector('dialog[open]')));
       if (failure === 'refused') {
         await footer(ui('stopFailed'));
         assert.ok(await locator('stopRobot').isEnabled());
@@ -628,15 +646,18 @@ async function runCase(browser, profile, lang) {
     }
     assert.deepEqual(refreshes,['GET',live?'HEAD':'GET']);
     if (live && (profile.layout === 'tablet' || profile.layout === '100% DPI')) {
-      // A newer reader supersedes the old one. An offline restart keeps it.
-      for (revision of [2,0]) {
+      // A working update survives a broken revision and an offline restart.
+      for (revision of [2,3,0]) {
         await page.reload();
         await page.waitForSelector('#play:enabled');
         await click('guides');
-        await page.waitForFunction(() => $('book')?.dataset.ready === 'true');
+        await page.waitForFunction(() => $('book')?.dataset.ready === 'true', null, {timeout:15000});
         assert.equal(await reader.locator('head').getAttribute('data-revision'),'2');
+        if (revision === 2) await page.waitForFunction(async url=>
+          (await caches.match(url))?.headers.get('last-modified') === 'Mon, 28 Dec 2026 12:00:00 GMT',
+          site+'build.html');
       }
-      assert.deepEqual(refreshes,['GET','HEAD','HEAD','GET','HEAD']);
+      assert.deepEqual(refreshes,['GET','HEAD','HEAD','GET','HEAD','GET','HEAD']);
     }
     assert.deepEqual(browserErrors, []);
     assert.deepEqual(network, []);

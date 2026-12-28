@@ -107,11 +107,12 @@ const AI = (() => {
     output.className = 'answer';
     output.setAttribute('aria-live','polite');
     button.onclick = async () => {
-      if (handle) return;
+      if (handle || stopping) return;
+      const start = stopCount;
       button.disabled = true;
       try {
         const F = await library(), {mode,baseUrl,model} = F.loadConfig();
-        if (gone) return;
+        if (gone || start !== stopCount) return;
         if (mode === 'api' && !(baseUrl && model)) return F.openSettings();
         handle = F.attach({button,output,uiLanguage:language,getRequest:() => request(problem),afterRender:link});
       } catch (error) {
@@ -124,7 +125,14 @@ const AI = (() => {
   return {
     helper, link,
     async settings() {
-      try { (await library()).openSettings(); } catch (error) { status(error.message,true); }
+      if (stopping) return;
+      const start = stopCount;
+      try {
+        const feedback = await library();
+        if (start === stopCount) feedback.openSettings();
+      } catch (error) {
+        if (start === stopCount) status(error.message,true);
+      }
     }
   };
 })();

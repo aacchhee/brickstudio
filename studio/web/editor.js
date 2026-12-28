@@ -147,6 +147,7 @@ async function stopRobot() {
   const device=connected, run=activeRun;
   ++stopCount;
   stopping=true;
+  lockEditor();
   stopReplay();
   renderConnection();
   robotStatus('stopping');
@@ -174,6 +175,7 @@ async function stopRobot() {
     if (device===connected) robotStatus('stopFailed',true);
   } finally {
     stopping=false;
+    lockEditor();
     renderConnection();
   }
 }
@@ -247,19 +249,23 @@ function switchTo(py) {
   known = meaning();
   persist();
 }
+// An editor action and a physical Stop can finish in either order. Keep
+// controls that can cover the Stop result inert until both have finished.
+function lockEditor() {
+  for (const id of ['tools','files','view','sample','tabs','workbench']) $(id).inert = busy || stopping;
+}
 function action(fn) {
   return async () => {
     if (busy || stopping || !editor) return;
     stopReplay();
     actionStart = stopCount;
     busy = true;
-    const parts = ['tools','files','view','sample','tabs','workbench'].map($);
-    for (const part of parts) part.inert = true;
+    lockEditor();
     try { await fn(); }
     catch (e) { status(e.message,true); }
     finally {
       busy = false;
-      for (const part of parts) part.inert = false;
+      lockEditor();
     }
   };
 }
@@ -311,6 +317,7 @@ function generate() {
 }
 // Ask before a switch that cannot show the lesson one to one.
 function mismatch(title,text,stay,skip) {
+  if (stopping || actionStart!==stopCount) return false;
   const dialog = $('mismatch');
   $('mismatchTitle').textContent = t(title);
   $('mismatchText').textContent = text;

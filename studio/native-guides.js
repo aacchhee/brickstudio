@@ -25,6 +25,7 @@ if (location.search === '?android') {
     try { return await caches.open('studio-guide-v1'); }
     catch { return null; }
   })();
+  let replacement;
   async function update() {
     const cache = await storage;
     let saved;
@@ -46,7 +47,12 @@ if (location.search === '?android') {
             html.includes('id="library"') && html.includes('id="guideNav"')) {
           const modified = response.headers.get('last-modified');
           const headers = modified ? {'last-modified':modified} : {};
-          try { await cache?.put(url,new Response(html,{headers})); } catch {}
+          // Do not discard a working reader until its replacement starts.
+          const save = async () => {
+            try { await cache?.put(url,new Response(html,{headers})); } catch {}
+          };
+          if (saved) replacement = {saved,save};
+          else await save();
           return html;
         }
       }
@@ -90,9 +96,15 @@ if (location.search === '?android') {
     window.addEventListener('message',start);
     // A changed or incomplete hosted page must not strand the user.
     if (html) timeout = setTimeout(async ()=>{
-      clearTimeout(timeout);
-      load(null);
-      try { await (await storage)?.delete(url); } catch {}
+      if (replacement) {
+        const {saved} = replacement;
+        replacement = null;
+        const previous = await saved.text().catch(()=>null);
+        if (next === frame && book.dataset.ready !== 'true') load(previous);
+      } else {
+        load(null);
+        try { await (await storage)?.delete(url); } catch {}
+      }
     },5000);
   }
   function create() {
@@ -119,6 +131,8 @@ if (location.search === '?android') {
       const {guide,studioLanguage:id,failed,href} = event.data || {};
       if (guide === 'ready') {
         clearTimeout(timeout);
+        replacement?.save();
+        replacement = null;
         loading.hidden = true;
         book.dataset.ready = 'true';
         post({studioLanguage:language});
@@ -127,7 +141,12 @@ if (location.search === '?android') {
       if (!book.open) return;
       if (guide === 'close') book.close();
       if (guide === 'link' && navigator.userActivation.isActive && typeof href === 'string' && /^https:\/\//.test(href)) {
-        send('guideLink',{href}).catch(e=>{book.close(); status(e.message,true);});
+        const start = stopCount;
+        send('guideLink',{href}).catch(e=>{
+          if (!book.open || start !== stopCount) return;
+          book.close();
+          status(e.message,true);
+        });
       }
       if (typeof id === 'string' && Object.hasOwn(Languages.names,id) && id !== language && !busy && !stopping) {
         $('language').value = id;
