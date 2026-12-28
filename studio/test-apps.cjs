@@ -128,6 +128,8 @@ async function runCase(browser, profile, lang) {
     const request = JSON.parse(raw);
     assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
     if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
+    if (request.method==='runs' && stillRunning)
+      return JSON.stringify({error:'user program already active'});
     if (request.method==='play' && request.capture?.only) {
       assert.equal(request.compiled.mask,0);
       assert.ok(request.compiled.recording);
@@ -646,13 +648,19 @@ async function runCase(browser, profile, lang) {
     await page.locator('#channels select[name="B"]').selectOption('degrees');
     stillRunning=true;
     await click('sampleData');
-    const signals=ui('captureActive',{name:recording})+' '+ui('captureSignals');
+    const signals=ui('captureSignals')+' '+ui('captureRefresh')+' · '+recording;
     await footer(signals);
     assert.equal(await locator('dataMessage').innerText(),signals);
     assert.ok(await locator('stopRecording').isEnabled());
+    assert.ok(await locator('stopRecording').evaluate(button=>{
+      const b=button.getBoundingClientRect(), dialog=button.closest('dialog').getBoundingClientRect();
+      return b.top>=dialog.top-1 && b.bottom<=dialog.bottom+1;
+    }));
+    await click('refreshData');
+    assert.equal(await locator('dataMessage').innerText(),ui('captureBusy'));
+    stillRunning=false;
     await click('refreshData');
     assert.ok((await locator('dataMessage').innerText()).startsWith(ui('captureDone',{name:recording})));
-    stillRunning=false;
     await click('sampleData');
     assert.equal(await locator('dataMessage').innerText(),ui('captureDone',{name:recording}));
     assert.equal(await page.evaluate(()=>JSON.stringify(files.snapshot())),beforeRecording);

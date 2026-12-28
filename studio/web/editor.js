@@ -35,6 +35,9 @@ async function send(method, args={}) {
       throw Error(t('wiringMismatch',{port,need,found:device(found),hint}));
     }
     const message = data.error;
+    if ((method==='runs' || method==='csv' || args.capture) &&
+        (message==='robotBusy' || /user program already active/.test(message)))
+      throw Error(t('captureBusy'));
     if (Object.hasOwn(pack().ui,message)) throw Object.assign(Error(t(message,{limit:data.limit,port:data.port})),{key:message});
     const kind = /classroom runtime/.test(message) ? 'simOnly' :
       /user program already active/.test(message) ? 'robotBusy' :

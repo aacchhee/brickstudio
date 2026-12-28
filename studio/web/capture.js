@@ -13,6 +13,7 @@ function setupRecording() {
     catch(e) {
       if (superseded()) return;
       note.textContent=e.message;
+      if (dialog.open) $('stopRecording').scrollIntoView({block:'center'});
       if (!dialog.open) throw e;
     } finally { dialog.removeAttribute('aria-busy'); }
   });
@@ -93,19 +94,19 @@ function setupRecording() {
       if (!dialog.open || start!==stopCount || device!==connected) return;
       latest=null;
       note.textContent=withProgram?t('captureStart')+(mask?' '+t('moving'):''):t('captureSignals');
-      $('stopRecording').scrollIntoView({block:'nearest'});
+      $('stopRecording').scrollIntoView({block:'center'});
       status(note.textContent);
       const result=await playOnRobot(lesson);
       if (start!==stopCount || device!==connected) return;
       if (result.running!=='stopped') latest={device,name:result.recording};
       const message=result.running==='stopped'?t('stoppedOnRobot'):
-        result.running && !withProgram ? t('captureActive',{name:result.recording})+' '+t('captureSignals') :
+        result.running && !withProgram ? t('captureSignals')+' '+t('captureRefresh')+' · '+result.recording :
         t(result.running?'captureActive':'captureDone',{name:result.recording});
       status(message);
       if (!result.running && dialog.open) await refresh();
       if (!superseded()) {
         note.textContent=message;
-        if (dialog.open) note.scrollIntoView({block:'nearest'});
+        if (dialog.open) $('stopRecording').scrollIntoView({block:'center'});
       }
     });
   }
