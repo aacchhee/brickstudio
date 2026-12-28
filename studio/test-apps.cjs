@@ -670,29 +670,35 @@ async function runCase(browser, profile, lang) {
     assert.ok((await locator('dataMessage').innerText()).startsWith(ui('captureDone',{name:recording})));
     await footer(ui('captureDone',{name:recording}));
     // Closing during a busy reply must not leave the old error behind after reopening.
-    stillRunning=true;
-    await click('sampleData');
-    let releaseBusy;
-    heldReply={method:'runs',wait:new Promise(resolve=>{releaseBusy=resolve;})};
-    try {
-      await locator('refreshData').click();
-      await page.waitForFunction(()=>busy && $('dataMessage').textContent===t('captureRead'));
-      await locator('closeData').click();
-    } finally {
-      releaseBusy();
-      heldReply=null;
+    for (const name of [recording,'R261228090000.csv','R261228075500.csv']) {
+      captureName=name;
+      stillRunning=true;
+      await click('sampleData');
+      let releaseBusy;
+      heldReply={method:'runs',wait:new Promise(resolve=>{releaseBusy=resolve;})};
+      try {
+        await locator('refreshData').click();
+        await page.waitForFunction(()=>busy && $('dataMessage').textContent===t('captureRead'));
+        await locator('closeData').click();
+      } finally {
+        releaseBusy();
+        heldReply=null;
+      }
+      await settled();
+      await footer(ui('captureBusy'));
+      stillRunning=false;
+      await click('recordings');
+      const result=ui(name===recording?'captureDone':'captureUnconfirmed',{name});
+      await footer(result);
+      assert.ok((await locator('dataMessage').innerText()).startsWith(result));
+      await page.locator('#channels select[name="B"]').selectOption('degrees');
     }
-    await settled();
-    await footer(ui('captureBusy'));
-    stillRunning=false;
-    await click('recordings');
-    await footer(ui('captureDone',{name:recording}));
-    await page.locator('#channels select[name="B"]').selectOption('degrees');
+    captureName=recording;
     await click('sampleData');
     assert.equal(await locator('dataMessage').innerText(),ui('captureDone',{name:recording}));
     captureName='R261228090000.csv'; // This file has no EV3 completion marker.
     await click('sampleData');
-    const incomplete=ui('captureEnded',{name:captureName});
+    const incomplete=ui('captureUnconfirmed',{name:captureName});
     await footer(incomplete);
     assert.equal(await locator('dataMessage').innerText(),incomplete);
     assert.equal(await partialCsv.innerText(),ui('capturePartial'));

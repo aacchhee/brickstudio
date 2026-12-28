@@ -364,6 +364,7 @@ ui:
   captureSignals: "Lys tone og oransje lys ved start. Mørk tone og grønt lys ved slutt. Deretter lagrer EV3-en filen."
   captureBusy: "EV3-en er opptatt. Vent til opptaket er lagret, og oppdater listen."
   captureStart: "Venter på svar fra EV3-en om opptaket …"
+  captureUnconfirmed: "Fant ikke et fullstendig opptak for {name}."
   captureEnded: "Opptaket er avsluttet. Oppdater listen for å se om {name} er lagret."
   captureActive: "Opptaket har startet. Oppdater listen for å se om EV3-en har lagret {name}."
   captureDone: "Lagret {name} på EV3."

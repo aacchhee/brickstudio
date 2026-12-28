@@ -364,6 +364,7 @@ ui:
   captureSignals: "Hoher Ton und oranges Licht zum Messbeginn. Tiefer Ton und grünes Licht zum Messende. Danach speichert der EV3 die Datei."
   captureBusy: "Der EV3 ist beschäftigt. Warte, bis die Aufnahme gespeichert ist. Aktualisiere dann die Liste."
   captureStart: "Aufnahme angefordert. Warte auf den EV3 …"
+  captureUnconfirmed: "Keine vollständige Aufnahme für {name} gefunden."
   captureEnded: "Aufnahme beendet. Aktualisiere die Liste, um zu prüfen, ob {name} gespeichert wurde."
   captureActive: "Aufnahme gestartet. Aktualisiere die Liste, um zu prüfen, ob der EV3 {name} gespeichert hat."
   captureDone: "{name} auf dem EV3 gespeichert."

@@ -364,6 +364,7 @@ ui:
   captureSignals: "High beep and orange light when sampling starts. Low beep and green light when it ends. Then the EV3 saves the file."
   captureBusy: "The EV3 is busy. Wait for recording and saving to finish, then refresh."
   captureStart: "Recording requested. Waiting for the EV3…"
+  captureUnconfirmed: "No complete recording found for {name}."
   captureEnded: "Recording ended. Refresh to check whether {name} was saved."
   captureActive: "Recording started. Refresh to check whether the EV3 has saved {name}."
   captureDone: "Saved {name} on the EV3."

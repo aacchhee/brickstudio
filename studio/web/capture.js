@@ -37,15 +37,19 @@ function setupRecording() {
     note.textContent=t('captureRead');
     const {runs,free}=await send('runs');
     if (superseded()) return;
-    const saved=latest?.device===connected && runs.some(run=>run.name===latest.name && run.complete);
-    const confirmation=saved?t('captureDone',{name:latest.name}):'';
-    note.textContent=(confirmation?confirmation+' ':'')+t('captureFree',{free});
-    if (saved) {
-      // The dialog can close before an earlier busy reply reaches the footer.
-      // Confirm this recording once, without overwriting a later Stop.
-      if (latest.start===stopCount) status(confirmation);
+    // A successful listing means the slot is idle. Replace stale busy feedback
+    // for complete, interrupted and missing files alike, preserving a later Stop.
+    let outcome='';
+    if (latest?.device===connected) {
+      const {name,start}=latest;
+      const complete=runs.some(run=>run.name===name && run.complete);
+      outcome=t(complete?'captureDone':'captureUnconfirmed',{name});
+      if (start===stopCount) status(outcome);
       latest=null;
+    } else if (document.querySelector('footer').textContent===t('captureBusy')) {
+      status(t('captureFree',{free}));
     }
+    note.textContent=(outcome?outcome+' ':'')+t('captureFree',{free});
     if (!runs.length) files.textContent=t('captureEmpty');
     for (const {name,complete,size} of runs) {
       const row=document.createElement('div'), save=document.createElement('button');
@@ -63,7 +67,7 @@ function setupRecording() {
       row.append(name+' · '+Math.ceil(size/1024)+' KiB',save);
       files.append(row);
     }
-    return saved;
+    return outcome;
   }
   $('recordData').onclick=$('recordings').onclick=guarded(async()=>{
     if (!connected) return;
@@ -122,7 +126,7 @@ function setupRecording() {
           // Program completion alone cannot confirm that the CSV is readable.
           message=t('captureEnded',{name});
           status(message);
-          if (dialog.open && await refresh()) message=t('captureDone',{name});
+          if (dialog.open) message=await refresh() || message;
         }
       }
       if (superseded() || device!==connected) return;
