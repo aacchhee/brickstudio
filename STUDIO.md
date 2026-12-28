@@ -166,6 +166,20 @@ In Python, `robot.motor_to('D', 360, 15)` runs motor D to 360° at 15% speed. `r
 
 In Python they are `robot.drive_until(robot.color_is(3, 'black'), 0, 25)`, with the condition, steering and speed, and `robot.motor_until('A', robot.pressed(1), 25)`, with the motor, condition and speed. A line follower is `robot.drive_until(robot.pressed(1), (robot.reflection(3) - 40) * 0.6, 25)`. Steering has the same sign and range as in the block.
 
+### Which way is forward on BOBB3E?
+
+**Forward is toward the infrared sensor and forks.** On BOBB3E the motors are mounted so that positive speed moves the brick end first. The arrow shows the commanded motor direction. For this build, choose the **down arrow** (the panel calls it **backward**) to go forward toward the forks. Changing the left and right port order alone cannot reverse a straight drive.
+
+Start with the wheels off the ground, gears clear and the EV3 **Back** button within reach. Confirm that the large motors are on B and C and the infrared sensor is on 4. Leave the fork motor on A alone.
+
+1. Put **Movement → drive until** below the start block. Use steering **0** and speed **−15%**.
+2. Replace the touch condition with **Operators → or**. Drop **<** onto the first truth value and **>** onto the second. Drop the infrared distance from **Sensors** into the first comparison and the timer into the second. The finished condition reads **IR distance on 4 < 20 or timer > 2**. IR distance is a relative reading from 0 to 100.
+3. Choose **Check**. With a card close enough to read below 20 before Run, the wheels should stay still. Start again with the sensor clear and bring the card close after one second. Both wheels should stop. The timer stops them after about two seconds even if the sensor misses the card. Press **Back** immediately if movement is unexpected.
+
+Other builds can mount the motors differently. Check the wheel direction on a stand before setting a robot on the floor.
+
+### Steering and speed
+
 **Steering** is a number without units. At positive speed, 0 drives straight, negative values turn left and positive values turn right. At −50 or +50 the inside wheel stops. At −100 or +100 the wheels turn in opposite directions and the robot spins in place. Speed is a separate percentage.
 
 The Python method for a timed drive uses the opposite sign and twice the magnitude. A block with steering −25, speed 30 and two seconds exports as `robot.drive(2, speed=30, turn=50)`. Tests compare the compiled bytes against the original library.
@@ -231,11 +245,13 @@ On 26 December 2026 these programs were sent from the website to one EV3 with th
 - Gyro angle, colour together with reflected light, distance
 - Three stacks at the same time, with a light, a sound and an image
 
-Sound and sensor tests succeeded on an earlier Android build. Verify both new builds with a real EV3, including Stop, port checks and CSV retrieval.
+On 28 December 2026, BOBB3E played notes and drove on both Android and Windows previews. Windows found the paired EV3. On Android the infrared sensor stopped the drive when a card came close, Stop silenced a delayed note, empty port D triggered a warning and the CSV showed the changing infrared reading. Repeat the checks on the release builds.
 
 If the gyro angle changes while the robot stands still, unplug the gyro sensor and plug it in again without moving the robot.
 
 ### Symbols on the blocks
+
+Choose **Menu → Block symbols** for the illustrated key. **Connected EV3 → Block symbols** opens the same key with the detected port numbers and motor sizes. The port grid and blocks use the same device drawings. For a comparison, release your finger anywhere over the true or false placeholder.
 
 A symbol stands for a thing, such as a motor, a sensor, a speed or a sound. A word stands for the action. The blocks stay short and look almost the same in every language. The full sentence is one step away: hold the mouse over a block, or press and hold it by touch. Screen readers get the same sentence.
 
@@ -252,7 +268,7 @@ A variable or a calculation still fits into every slot. The symbol then stands i
 
 ## Building and reviewing
 
-The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `symbols`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown and `%5` is the reference-point dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
+The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `symbols`, `legend`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown and `%5` is the reference-point dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
 
 Edit model instructions using the [step plan standard](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md) in ev3-models. Regenerate and check the reader before staging it.
 
