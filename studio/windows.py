@@ -189,7 +189,8 @@ def main(*, verify=False, report=None, check_profile=None, reopen=False):
         if os.name != "nt":
             raise
         if verify:
-            report(f"Windows startup failed: {error}")
+            import traceback
+            report("Windows startup failed\n" + traceback.format_exc())
         else:
             show_startup_message(error)
         raise SystemExit(1) from error

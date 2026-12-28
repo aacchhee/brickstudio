@@ -52,6 +52,13 @@ try {
     $env:PATH = "$env:SystemRoot\system32;$env:SystemRoot"
     $env:PYTHONPATH = $null
     $env:PYTHONHOME = $null
+    # Start-Process can inherit the build account's private TEMP even with
+    # -LoadUserProfile. Give the test account its own writable temporary folder.
+    $scratch = Join-Path $folder 'Temporary files'
+    New-Item -ItemType Directory -Path $scratch | Out-Null
+    icacls $scratch /grant "${user}:(OI)(CI)M"
+    $env:TEMP = $scratch
+    $env:TMP = $scratch
     New-Item -ItemType File -Path $log | Out-Null
     icacls $folder /grant "${user}:(OI)(CI)RX"
     icacls $log /grant "${user}:M"
