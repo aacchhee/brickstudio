@@ -418,10 +418,17 @@ async function runCase(browser, profile, lang) {
         assert.ok(fits,'Guide behind step controls at '+size.width+' in '+lang);
       }
     }
+    const checkScroll=profile.layout==='150% DPI' && lang==='en';
+    const stepScroll=()=>reader.locator('body').evaluate(()=>scrollY);
+    if (checkScroll) await reader.locator('body').evaluate(()=>scrollTo(0,60));
+    const offset=checkScroll ? await stepScroll() : 0;
+    if (checkScroll) assert.ok(offset>0,'Guide must be scrolled before switching');
     await locator('guideEditor').click();
+    await locator('book').waitFor({state:'hidden'});
     assert.equal(await page.evaluate(()=>JSON.stringify(editor.read())),beforeGuide);
     await click('guides');
     assert.equal(await stepNumber.inputValue(),selectedStep);
+    if (checkScroll) assert.equal(await stepScroll(),offset,'Guide lost its scroll position');
     if (live) {
       await reader.locator('#lang').selectOption('nb');
       await page.waitForFunction(()=>language==='nb' && !busy);

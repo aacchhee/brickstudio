@@ -1,6 +1,8 @@
 #book { zoom:1; margin:0; border:0; border-radius:0; padding:0; width:100vw; max-width:none;
-  height:100vh; height:100dvh; max-height:none; background:#f3f6fa }
-#book[open] { display:flex; flex-direction:column }
+  height:100vh; height:100dvh; max-height:none; background:#f3f6fa;
+  display:flex; flex-direction:column }
+/* Removing the frame from layout resets its scroll position in Chromium. */
+#book:not([open]) { position:fixed; inset:0; visibility:hidden; pointer-events:none }
 #book>div { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 8px; background:var(--ink) }
 #guideEditor { background:#8be6cf }
 #guideStop { background:#d392c2; color:#463252 }
