@@ -295,6 +295,8 @@ ui:
   devOther: "an unknown device"
   devConflict: "The program uses port {port} for two different sensors. Choose a different port for each sensor."
   indent: "Indent each new level by four spaces. Avoid mixing tabs and spaces."
+  guideEditor: "Editor"
+  retryDrawings: "Retry pictures"
   guides: "Build guides"
   noSerial: "This browser can’t connect to the EV3. Use Chrome 138 or later on Android, or Chrome or Edge on Windows. On iPad, try the simulator."
   language: "Language"

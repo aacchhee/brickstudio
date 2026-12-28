@@ -9,7 +9,7 @@ import socket
 import struct
 import sys
 from threading import Lock
-from urllib.parse import urlencode
+from urllib.parse import urlsplit
 
 from ev3_dc.exceptions import DirCmdError, NoEV3, SysCmdError
 from ev3libs.transport import open_bluetooth
@@ -91,7 +91,7 @@ class Bridge:
                 self._interrupt = req["runId"]
                 return "{}"
             # A slow file picker or network drive must not hold up EV3 Stop.
-            if req.get("method") in ("open", "export", "exportCsv", "guide"):
+            if req.get("method") in ("open", "export", "exportCsv", "guideLink"):
                 return json.dumps(self._handle(req), allow_nan=False)
             with self._lock:
                 return json.dumps(self._handle(req), allow_nan=False)
@@ -102,10 +102,12 @@ class Bridge:
 
     def _handle(self, req):
         method = req["method"]
-        if method == "guide":
+        if method == "guideLink":
             import webbrowser
-            query = urlencode({"view": "guides", "lang": req["language"]})
-            if not webbrowser.open(f"https://aacchhee.github.io/brickstudio/editor/build.html?{query}"):
+            link = urlsplit(req["href"])
+            if link.scheme != "https" or not link.hostname or link.username is not None:
+                raise ValueError("problem")
+            if not webbrowser.open(link.geturl()):
                 raise ValueError("problem")
             return {}
         if method == "open":
@@ -202,7 +204,7 @@ def main(*, verify=False, report=None, check_profile=None, reopen=False):
 def _start_editor(verify, report, check_profile, reopen):
     import webview
     socket.setdefaulttimeout(8)
-    editor = Path(__file__).resolve().parent / "dist" / "editor" / "index.html"
+    editor = Path(__file__).resolve().parent / "dist" / "native-editor" / "index.html"
     if not editor.exists():
         raise FileNotFoundError("Missing local editor index.html")
     api = Bridge()
@@ -302,13 +304,12 @@ def _offline_check(webview, view, report, reopen=False):
             status("langChanged")
             require(evaluate("$('play').getAttribute('aria-label') === t('play')"), "Run label did not localize")
             click("guides")
-            deadline = monotonic() + 8
-            while launch.call_count == 0 and monotonic() < deadline:
-                sleep(.1)
-            launch.assert_called_once_with(
-                f"https://aacchhee.github.io/brickstudio/editor/build.html?view=guides&lang={language}")
-            launch.reset_mock()
-    report("All four languages and guide links worked at 150% zoom in a compact window.")
+            until("$('book')?.open && $('book').dataset.ready === 'true'", "Embedded reader did not start")
+            require(evaluate("$('book').querySelector('iframe').title === t('guides')"), "Missing guide label")
+            click("guideEditor")
+            until("!$('book').open", "Could not return to the editor")
+            launch.assert_not_called()
+    report("All four languages and the in-app reader worked at 150% zoom in a compact window.")
 
     with TemporaryDirectory(prefix="Brick Studio Øvelse ") as folder:
         lesson = Path(folder) / "Min første lyd.py"

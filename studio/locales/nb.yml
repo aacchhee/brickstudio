@@ -295,6 +295,8 @@ ui:
   devOther: "en ukjent enhet"
   devConflict: "Programmet bruker port {port} til to ulike sensorer. Velg en egen port for hver sensor."
   indent: "Bruk fire mellomrom per innrykksnivå. Unngå å blande tabulatorer og mellomrom."
+  guideEditor: "Redigering"
+  retryDrawings: "Prøv bildene på nytt"
   guides: "Byggeveiledninger"
   noSerial: "Denne nettleseren kan ikke koble til EV3. Bruk Chrome 138 eller nyere på Android, eller Chrome eller Edge på Windows. På iPad kan du bruke simulatoren."
   language: "Språk"

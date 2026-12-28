@@ -223,13 +223,15 @@ class StudioLink(unittest.TestCase):
         with self.assertRaises(ValueError):
             address("not a brick")
 
-    def test_windows_guides_open_the_classroom_with_the_editor_language(self):
+    def test_windows_opens_only_explicit_https_guide_links(self):
         bridge = Bridge()
         with patch("webbrowser.open", return_value=True) as launch:
-            result = bridge.request('{"method":"guide","language":"nb"}')
+            for url in ("file:///lesson.py", "http://example.org", "https://name@example.org", "https:///bad"):
+                result = bridge.request(json.dumps({"method": "guideLink", "href": url}))
+                self.assertIn("error", json.loads(result))
+            result = bridge.request('{"method":"guideLink","href":"https://example.org/source"}')
         self.assertEqual(json.loads(result), {})
-        launch.assert_called_once_with(
-            "https://aacchhee.github.io/brickstudio/editor/build.html?view=guides&lang=nb")
+        launch.assert_called_once_with("https://example.org/source")
 
 
 class PortCheck(unittest.TestCase):

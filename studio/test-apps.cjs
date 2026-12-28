@@ -89,12 +89,28 @@ async function runCase(browser, profile, lang) {
   page.setDefaultTimeout(6000);
   const browserErrors = [];
   const network = [];
+  const site = 'https://aacchhee.github.io/brickstudio/editor/';
+  const live = lang === 'en';
+  let pictures = false;
+  let refreshes = 0, drawings = 0;
   page.on('pageerror', error => browserErrors.push(error.message));
-  page.on('request', request => {
-    if (/^https?:/.test(request.url())) network.push(request.url());
+  // The editor revalidates just the reader. Simulate a new website revision,
+  // an offline launch, failed images and subsequent recovery without live traffic.
+  await context.route(/^https?:/, route => {
+    const url = route.request().url();
+    if (url === site+'build.html') {
+      ++refreshes;
+      if (live) {
+        const html = fs.readFileSync(path.join(__dirname,'dist/editor/build.html'),'utf8');
+        return route.fulfill({body:html.replace('<head>', '<head><meta name="updated">'),
+          contentType:'text/html',headers:{'Access-Control-Allow-Origin':'*'}});
+      }
+    } else if (url.startsWith(site+'illustrations/')) {
+      ++drawings;
+      if (pictures) return route.fulfill({path:path.join(__dirname,'dist/editor',url.slice(site.length))});
+    } else network.push(url);
+    return route.abort();
   });
-  // Fail closed even when a browser configuration handles offline mode differently.
-  await context.route(/^https?:/, route => route.abort());
   let holdPairing, heldReply;
   await page.exposeFunction('nativeCall', async raw => {
     const request = JSON.parse(raw);
@@ -248,11 +264,45 @@ async function runCase(browser, profile, lang) {
     await click('save');
     assert.equal(requests('export').at(-1).file, pythonFile);
 
+    assert.equal(refreshes, 1);
+    assert.equal(drawings, 0);
+    const beforeGuide = await page.evaluate(()=>JSON.stringify(editor.read()));
     await click('guides');
-    await page.waitForFunction(() => !document.documentElement.classList.contains('expanded'));
-    const {url} = await waitForRequest('guide', true);
-    assert.deepEqual(requests('guide').map(entry => entry.request.language), [lang]);
-    assert.equal(url, 'https://aacchhee.github.io/brickstudio/editor/build.html?view=guides&lang=' + lang);
+    await page.waitForFunction(() => $('book')?.open && $('book').dataset.ready === 'true');
+    const reader = page.frameLocator('#book iframe');
+    assert.equal(await reader.locator('meta[name=updated]').count(), live ? 1 : 0);
+    assert.equal(await reader.locator('#lang').inputValue(), lang);
+    assert.equal(await reader.locator('body').evaluate(()=>{
+      try { return !!parent.document; } catch { return false; }
+    }), false);
+    assert.equal(context.pages().length, 1);
+    assert.equal(requests('guideLink').length, 0);
+    await reader.locator('[data-id=discovery]').first().dispatchEvent('click');
+    await reader.locator('#stepNext').click();
+    assert.equal(await reader.locator('#stepNumber').inputValue(),'1');
+    await reader.locator('#detail img[data-missing]').first().waitFor({state:'attached'});
+    pictures = true;
+    await locator('retryDrawings').click();
+    await reader.locator('#detail img[data-missing]').first().waitFor({state:'detached'});
+    assert.ok(drawings > 0);
+    await locator('guideEditor').click();
+    assert.equal(await page.evaluate(()=>JSON.stringify(editor.read())),beforeGuide);
+    await click('guides');
+    assert.equal(await reader.locator('#stepNumber').inputValue(),'1');
+    if (live) {
+      await reader.locator('#lang').selectOption('nb');
+      await page.waitForFunction(()=>language==='nb' && !busy);
+      assert.equal(await locator('guideEditor').innerText(),'← Redigering');
+      await reader.locator('#lang').selectOption('en');
+      await page.waitForFunction(()=>language==='en' && !busy);
+      assert.equal(await reader.locator('#stepNumber').inputValue(),'1');
+    }
+    await reader.locator('#list').click();
+    await reader.locator('#moreRobots').click();
+    const {url} = await waitForRequest('guideLink',true);
+    assert.equal(url,site+'proprietary.html?lang='+lang);
+    await locator('guideEditor').click();
+    assert.equal(refreshes,1);
 
     assert.equal(await page.evaluate(() => typeof AIFeedback), 'undefined');
     await click('ai');
@@ -326,6 +376,10 @@ async function runCase(browser, profile, lang) {
     assert.equal(requests('play').length, 0, 'Connecting from Run only connects');
     assert.match(await locator('connect').getAttribute('aria-label'), /93/);
     assert.ok(await locator('stopRobot').isEnabled());
+    await click('guides');
+    assert.ok(await locator('guideStop').isVisible());
+    await locator('guideEditor').click();
+    assert.match(await locator('connect').getAttribute('aria-label'), /93/);
     await layout();
     if (android && viewport.width === 390) {
       for (const width of [320, 341, 350, 390]) {
@@ -352,7 +406,9 @@ async function runCase(browser, profile, lang) {
     await footer(ui('played'));
     assert.ok(requests('play').at(-1).request.program);
     assert.ok(requests('play').at(-1).result.size > 0);
-    await click('stopRobot');
+    await click('guides');
+    await click('guideStop');
+    assert.equal(await locator('book').isVisible(),false);
     await footer(ui('noLesson'));
     assert.equal(requests('stop').at(-1).result.stopped, false);
 
@@ -532,6 +588,7 @@ async function runCase(browser, profile, lang) {
     assert.equal(await locator('code').inputValue(), initial);
     assert.ok(bridge.requests.filter(entry => entry.request.method !== 'init' &&
       !['waitMonitor', 'release'].includes(entry.request.method)).every(entry => entry.request.lang === lang));
+    assert.equal(refreshes,2);
     assert.deepEqual(browserErrors, []);
     assert.deepEqual(network, []);
   } finally {

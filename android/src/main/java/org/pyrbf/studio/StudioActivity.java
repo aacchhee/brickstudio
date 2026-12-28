@@ -17,13 +17,13 @@ import android.os.Bundle;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.FrameLayout;
-import android.webkit.JavascriptInterface;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.webkit.MimeTypeMap;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import androidx.browser.customtabs.CustomTabsIntent;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 import org.json.JSONObject;
@@ -44,6 +44,8 @@ public final class StudioActivity extends Activity {
     private final java.util.concurrent.ExecutorService worker = Executors.newSingleThreadExecutor();
     private final java.util.concurrent.ScheduledExecutorService clock =
             Executors.newSingleThreadScheduledExecutor();
+    private static final String EDITOR = "file:///android_asset/index.html?android";
+    private WebMessagePort editorPort;
     private WebView view;
     // The worker owns the connection. Each queued command captures the exact
     // session, so a later choice of even the same brick cannot inherit a Run.
@@ -174,9 +176,29 @@ public final class StudioActivity extends Activity {
             }
         });
         view.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                if (closed || !EDITOR.equals(url) || !EDITOR.equals(v.getUrl())) return;
+                // A JavaScript interface is injected into every frame. Instead give
+                // only the verified local top-level page a private message channel.
+                if (editorPort != null) editorPort.close();
+                WebMessagePort[] channel = v.createWebMessageChannel();
+                editorPort = channel[0];
+                Bridge bridge = new Bridge();
+                editorPort.setWebMessageCallback(new WebMessagePort.WebMessageCallback() {
+                    @Override public void onMessage(WebMessagePort port, WebMessage message) {
+                        String text = message.getData();
+                        int end = text.indexOf('\n');
+                        if (end > 0) bridge.request(Integer.parseInt(text.substring(0, end)), text.substring(end + 1));
+                    }
+                });
+                v.postWebMessage(new WebMessage("studio-port", new WebMessagePort[]{channel[1]}), Uri.parse("*"));
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                // The bridge below serves only the packaged page. Links, such as where to
-                // get an AI key, open in the browser.
+                if (!r.isForMainFrame()) {
+                    return !"file:///android_asset/reader.html".equals(
+                        r.getUrl().buildUpon().clearQuery().fragment(null).build().toString());
+                }
+                // Links such as where to get an AI key open in the browser.
                 if (r.hasGesture() && "https".equals(r.getUrl().getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }
                     catch (RuntimeException ignored) {}
@@ -184,8 +206,14 @@ public final class StudioActivity extends Activity {
                 return true;
             }
         });
-        view.addJavascriptInterface(new Bridge(), "mobile");
-        view.loadUrl("file:///android_asset/index.html");
+        view.loadUrl(EDITOR);
+    }
+
+    @Override public void onBackPressed() {
+        view.evaluateJavascript("(()=>{const book=document.getElementById('book');" +
+                "if(!book?.open)return false;book.close();return true})()", handled -> {
+            if (!closed && !"true".equals(handled)) super.onBackPressed();
+        });
     }
 
     private void reply(int id, String json) {
@@ -200,7 +228,7 @@ public final class StudioActivity extends Activity {
     }
 
     private final class Bridge {
-        @JavascriptInterface public void request(int id, String raw) {
+        void request(int id, String raw) {
             runOnUiThread(() -> {
                 if (closed) return;
                 try {
@@ -228,12 +256,11 @@ public final class StudioActivity extends Activity {
                             }
                             submit(id, raw, session);
                             break;
-                        case "guide":
-                            Uri guides = Uri.parse("https://aacchhee.github.io/brickstudio/editor/build.html").buildUpon()
-                                .appendQueryParameter("view", "guides")
-                                .appendQueryParameter("lang", req.getString("language"))
-                                .build();
-                            new CustomTabsIntent.Builder().build().launchUrl(StudioActivity.this, guides);
+                        case "guideLink":
+                            Uri target = Uri.parse(req.getString("href"));
+                            if (!"https".equals(target.getScheme()) || target.getHost() == null
+                                    || target.getUserInfo() != null) throw new IllegalArgumentException("problem");
+                            startActivity(new Intent(Intent.ACTION_VIEW, target));
                             reply(id, "{}");
                             break;
                         case "open":
@@ -492,6 +519,7 @@ public final class StudioActivity extends Activity {
         files.shutdown();
         worker.shutdownNow();
         clock.shutdownNow();
+        if (editorPort != null) editorPort.close();
         view.destroy();
         super.onDestroy();
     }

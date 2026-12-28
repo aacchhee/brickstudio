@@ -612,7 +612,7 @@ public final class OfflineTest {
         }
     }
 
-    @Test public void guidesUseTheClassroomCustomTab() throws Exception {
+    @Test public void guidesStayInTheAppAndBackReturnsToTheLesson() throws Exception {
         var instrumentation = InstrumentationRegistry.getInstrumentation();
         var launched = new CompletableFuture<Intent>();
         var monitor = new Instrumentation.ActivityMonitor() {
@@ -625,14 +625,16 @@ public final class OfflineTest {
         try (var app = fresh()) {
             instrumentation.addMonitor(monitor);
             eval(app, "document.getElementById('guides').click()");
-            Intent intent = launched.get(10, TimeUnit.SECONDS);
-            assertTrue(intent.hasExtra("android.support.customtabs.extra.SESSION"));
-            assertEquals("https", intent.getData().getScheme());
-            assertEquals("aacchhee.github.io", intent.getData().getHost());
-            assertEquals("/brickstudio/editor/build.html", intent.getData().getPath());
-            assertEquals("guides", intent.getData().getQueryParameter("view"));
-            assertEquals(eval(app, "language"), "\"" + intent.getData().getQueryParameter("lang") + "\"");
-            assertEquals("true", eval(app, "document.getElementById('book') === null"));
+            until(app, "$('book')?.open && $('book').dataset.ready==='true'");
+            assertFalse(launched.isDone());
+            assertEquals("true", eval(app, "$('book').querySelector('iframe').sandbox.value==='allow-scripts'"));
+            app.onActivity(StudioActivity::onBackPressed);
+            until(app, "!$('book').open && " + READY);
+            eval(app, "$('guides').click()");
+            until(app, "$('book').open && $('book').dataset.ready==='true'");
+            eval(app, "$('guideEditor').click()");
+            assertEquals("false", eval(app, "$('book').open"));
+            assertFalse(launched.isDone());
         } finally {
             instrumentation.removeMonitor(monitor);
         }

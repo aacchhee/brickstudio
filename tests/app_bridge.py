@@ -147,9 +147,8 @@ class Host:
 
     def android(self, request):
         method = request["method"]
-        if method == "guide":
-            self.launch_guide("https://aacchhee.github.io/brickstudio/editor/build.html"
-                              f"?view=guides&lang={request['language']}")
+        if method == "guideLink":
+            self.launch_guide(request["href"])
             return {}
         if method == "open":
             return {"name": self.last_lesson.name,
@@ -198,7 +197,7 @@ class Host:
             self.last_lesson = self.path / result["name"]
         if method in ("export", "exportCsv") and "name" in result:
             return {"result": result, "file": (self.path / result["name"]).read_text(encoding="utf-8")}
-        if method == "guide":
+        if method == "guideLink":
             return {"result": result, "url": self.guide}
         return {"result": result}
 

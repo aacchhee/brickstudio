@@ -26,7 +26,9 @@
   `node studio/test-apps.cjs`. This tests the native editor in four languages at
   phone and tablet sizes and emulated Windows display scales of 100%, 150% and
   200%. It uses local Python with simulated device and picker replies, including
-  interrupted runs. No physical robot, live AI provider or real user files are needed.
+  interrupted runs. Guide checks simulate a new published reader, offline fallback,
+  missing and retried pictures, explicit source links, language changes, step
+  retention and Stop from inside the reader. No physical robot, live AI provider or real user files are needed.
 
 Shared simulator and wire fixtures live in
 [ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/testing.py).
