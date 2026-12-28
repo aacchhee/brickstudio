@@ -177,10 +177,17 @@ async function runCase(browser, profile, lang) {
   try {
     await page.goto(editorUrl);
     await page.waitForSelector('#play:enabled');
+    await click('palette');
+    assert.equal(await page.locator('.blocklyToolbox').isVisible(), false);
     const language = await visible('language');
     await language.selectOption(lang);
     await page.waitForFunction(lang => document.documentElement.lang === lang, lang);
     await settled();
+    assert.equal(await locator('palette').textContent(), ui('showList'));
+    assert.equal(await page.locator('.blocklyToolbox').isVisible(), false);
+    await click('palette');
+    assert.ok(await page.locator('.blocklyToolbox').isVisible());
+    assert.equal(await locator('palette').textContent(), ui('hideList'));
     assert.equal(await page.evaluate(() => devicePixelRatio), deviceScaleFactor);
     assert.equal(await locator('play').getAttribute('aria-label'), ui('play'));
     assert.equal(await locator('simulate').getAttribute('aria-label'), ui('simulate'));

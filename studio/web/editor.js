@@ -503,7 +503,6 @@ async function start() {
     const showing = panel.classList.contains('shown');
     removeZoom();
     editor.workspace.dispose();
-    $('palette').setAttribute('aria-pressed','true');
     $('pan').hidden = true;
     $('surface').hidden = $('canvas').hidden = false;
     localize(id);
