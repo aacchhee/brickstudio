@@ -44,7 +44,8 @@ async function guideRace(browser) {
   const browser=await chromium.launch({channel:'chromium'});
   try {
     await guideRace(browser);
-    const page=await browser.newPage();
+    const context=await browser.newContext();
+    const page=await context.newPage();
     await page.addInitScript(()=>{ window.pywebview={api:{}}; });
     let manifest=null, requests=[];
     const parts=new Map();
