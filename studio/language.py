@@ -2,13 +2,14 @@
 
 from textwrap import dedent, indent
 
-from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, every, parameters,
+from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, SourceProgram, every, parameters,
                               render, suite, tidy, validate)
 from ev3libs.language import from_python as parse_python, stacks_of as read_stacks
 from ev3libs.reader import BUILTINS, node
 
 from .catalog import BLOCKS
 from .comments import preserve
+from .notes import named
 
 
 HEAD = "from studio import classroom, ClassroomRobot\n\n\n@classroom\ndef lesson(robot: ClassroomRobot):\n"
@@ -100,7 +101,7 @@ def to_python(program, previous=None, bare=False):
     """The lesson as a file for any Python editor. Bare text is what Brick Studio shows."""
     validate(program)
     source = getattr(program, "source", "")
-    stacks = natural(program)
+    stacks = natural(named(program))
     starts = [s for s in stacks if s["op"] == "start"]
     if len(stacks) == 1 and starts:
         text = suite(stacks[0]["body"])
@@ -115,8 +116,8 @@ def to_python(program, previous=None, bare=False):
 
 
 def from_python(source):
-    return parse_python(source, wrapper_module="studio")
+    return SourceProgram(named(parse_python(source, wrapper_module="studio")), source)
 
 
 def stacks_of(source, issues=None):
-    return read_stacks(source, issues, wrapper_module="studio")
+    return named(read_stacks(source, issues, wrapper_module="studio"))

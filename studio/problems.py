@@ -14,6 +14,7 @@ import re
 from .catalog import BLOCKS
 from .compiler import build
 from .language import MAX_SOURCE_CHARS, OPS, Located, stacks_of, validate
+from .notes import written
 from .reader import BUILTINS, LIBRARIES, MODULES, Refusal
 
 MAX_PROBLEMS = 20
@@ -56,7 +57,7 @@ ROBOT = [(re.compile(pattern), code) for pattern, code in (
      r"Use seconds, degrees or rotations|(?P<name5>\w+) expects \d+ inputs|simple inputs|several inputs", "Inputs"),
     (r"(?P<name>\w+) needs a \w+ from \[(?P<options>.*)\]", "Option"),
     (r"Choose a Python name instead of (?P<name>.+)", "Name"),
-    (r"use a frequency of 250 to 10000 Hz|Use a MIDI note", "Tone"),
+    (r"use a frequency of 250 to 10000 Hz|Use a MIDI note|Use a note name", "Tone"),
     (r"add at least one action|Add an entry point", "Empty"),
     (r"assign (?P<name>\w+) before using it", "Unset"),
     (r"Define (?P<name>\w+) first", "NoBlock"),
@@ -221,6 +222,9 @@ def describe(error, block=None, statement=None):
         name = params["name"]
         if name.lower() in CONSTANTS:
             return "KeywordCase", {"name": name, "right": CONSTANTS[name.lower()]}
+    if code in ("NotNumber", "Whole", "Step", "Range") and block is not None and block["op"] == "note" \
+            and isinstance(block["args"][0], dict) and "text" in message:
+        return "NoteName", {}
     if code in ("NotNumber", "Whole", "Step") and block is not None:
         for value in block["args"]:
             if number_text(value):
@@ -294,7 +298,7 @@ def peel(program, check, stage, statements, gone):
 
 def robot_problems(program, statements, gone):
     """Everything that keeps a valid program off the EV3."""
-    found = peel(program, build, "robot", statements, gone) if program else []
+    found = peel(program, written(build), "robot", statements, gone) if program else []
     # Taking out the only wrong step also leaves nothing to run.
     return [p for p in found if p["code"] != "Empty" or len(found) == 1]
 
