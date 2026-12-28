@@ -23,7 +23,7 @@ include-in-header:
 :::
 
 ```{=html}
-<select id="siteLanguage" aria-label="Language">
+<select id="siteLanguage" aria-label="Language" onchange="this.dataset.chosen=this.value">
 <option value="en">English</option><option value="nb">Norsk bokmål</option>
 <option value="ru">Русский</option><option value="de">Deutsch</option>
 </select>

@@ -1,9 +1,13 @@
 // Never translate a program value, a student's string or the Python source.
 let language = 'en';
-try {
-  const saved = localStorage.getItem('lesson-language');
-  if (Object.hasOwn(Languages.names,saved)) language = saved;
-} catch {}
+// The choice can change while the editor loads, in the site's bar or in the build guides.
+function recallLanguage() {
+  try {
+    const saved = localStorage.getItem('lesson-language');
+    if (Object.hasOwn(Languages.names,saved)) language = saved;
+  } catch {}
+}
+recallLanguage();
 const pack = () => Languages.packs[language];
 const t = (key,params={}) => pack().ui[key].replace(/\{(\w+)\}/g,(_,name) => params[name]);
 const choice = key => pack().choices[key];
@@ -49,7 +53,6 @@ function localize(id) {
   showRuntime();
   $('language').value = language;
   $('guides').textContent = t('guides');
-  if (window.browserStudio && window!==parent) parent.postMessage({studioLanguage:id},location.origin);
   renderConnection();
   files?.render();
   problems?.render();

@@ -447,6 +447,7 @@ function renderEvents(result) {
 async function start() {
   const initial = await send('init');
   for (const [id,name] of Object.entries(Languages.names)) $('language').add(new Option(name,id));
+  recallLanguage();
   localize(language);
   let removeZoom;
   function create() {

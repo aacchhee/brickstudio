@@ -10,6 +10,11 @@ body { margin:0; overflow:hidden; }
 #buildFrame, #studioFrame { width:100%; height:calc(100dvh - var(--tabs, 46px)); border:0; }
 .compact-guide:has(.tab-pane.active>#buildFrame) :is(.nav-tabs,#siteLanguage,#siteAI,#credits) { display:none!important; }
 .compact-guide:has(.tab-pane.active>#buildFrame) #buildFrame { height:100dvh; }
+/* Printing the site with a guide open prints the guide's own sheet, without the tabs above it. */
+@media print {
+  body:has(.tab-pane.active>#buildFrame) :is(.nav-tabs,#siteLanguage,#siteAI,#credits) { display:none!important; }
+  body:has(.tab-pane.active>#buildFrame) #buildFrame { height:100vh; }
+}
 #quarto-document-content .tab-pane:not(:has(iframe)) { max-width:58rem; padding:1rem; margin:auto; }
 #quarto-document-content .nav-tabs { flex-wrap:nowrap; padding:0 138px 0 5px; min-height:46px; }
 #quarto-document-content .nav-tabs .nav-link { font-weight:600; }
