@@ -7,9 +7,41 @@ const {pathToFileURL}=require('node:url');
 const origin='https://aacchhee.github.io/brickstudio/app-v1/';
 const file=pathToFileURL(path.join(__dirname,'dist/native-editor/index.html')).href;
 const hash=b=>createHash('sha256').update(b).digest('hex');
+// Let the first window finish last, with both windows starting from an
+// empty cache. The slower one must not replace the newer offline reader.
+async function guideRace(browser) {
+  const context=await browser.newContext();
+  try {
+    const url='https://aacchhee.github.io/brickstudio/editor/build.html';
+    const script=fs.readFileSync(path.join(__dirname,'native-guides.js'),'utf8');
+    const windows=[];
+    for (const day of [1,2]) {
+      const tab=await context.newPage();
+      windows.push(tab);
+      await tab.route('https://app.test/',route=>route.fulfill({
+        contentType:'text/html',body:'<button id="guides"></button>'}));
+      await tab.goto('https://app.test/');
+      await tab.evaluate(day=>{
+        window.fetch=()=>new Promise(resolve=>{
+          window.finish=()=>resolve(new Response('<head></head><div id="library"></div><nav id="guideNav"></nav>',{
+            headers:{'Last-Modified':new Date(Date.UTC(2090,0,day)).toUTCString()}
+          }));
+        });
+      },day);
+      await tab.addScriptTag({content:script.replace('let latest = update();','let latest = window.readerFetch = update();')});
+      await tab.waitForFunction(()=>typeof window.finish==='function');
+    }
+    for (const tab of windows.reverse()) {
+      await tab.evaluate(()=>{ window.finish(); return window.readerFetch; });
+      assert.equal(await tab.evaluate(async url=>(await caches.match(url))?.headers.get('last-modified'),url),
+        new Date(Date.UTC(2090,0,2)).toUTCString());
+    }
+  } finally { await context.close(); }
+}
 (async()=>{
   const browser=await chromium.launch({channel:'chromium'});
   try {
+    await guideRace(browser);
     const page=await browser.newPage();
     await page.addInitScript(()=>{ window.pywebview={api:{}}; });
     let manifest=null, requests=[];
@@ -109,6 +141,12 @@ const hash=b=>createHash('sha256').update(b).digest('hex');
       return (await u.select()).manifest.revision;
     });
     assert.equal(stale,next.revision);
+    // An identical publication still prevents rollback to intervening bytes.
+    next.revision+=2;
+    await offer(next,next.revision);
+    await offer({...seed,revision:next.revision-1},next.revision);
+    manifest='offline';
+    assert.deepEqual(await launch(),[2,6,1]);
     // Correct checksum but not a working compiler. Discard it after startup fails.
     const broken=Buffer.from('invalid archive');
     manifest=structuredClone(next);

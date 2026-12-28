@@ -105,7 +105,9 @@ window.studioUpdates = (() => {
       if (!await database) return;
       const manifest=JSON.parse(new TextDecoder().decode(await download('manifest.json',24000,controller.signal)));
       const id=validate(manifest);
-      if (manifest.revision<=current.manifest.revision || id===current.id || id===await store(s=>s.get('rejected'))) return;
+      // Even identical bytes advance the publication revision. Otherwise
+      // a delayed older manifest with different bytes could supersede it.
+      if (manifest.revision<=current.manifest.revision || id===await store(s=>s.get('rejected'))) return;
       const changes={};
       for (const name of names) {
         const [digest,size]=manifest.files[name];

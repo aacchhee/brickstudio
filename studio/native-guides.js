@@ -8,14 +8,29 @@
     try { return await caches.open('studio-guide-v1'); }
     catch { return null; }
   })();
-  let replacement;
+  let replacement, displayedDate;
+  const date=response=>Date.parse(response?.headers.get('last-modified')) || 0;
+  // Downloads and reader startup can finish out of order in different
+  // windows. Only hold the origin lock for the final compare and write.
+  async function changeCache(stamp, response) {
+    try {
+      const cache=await storage;
+      if (!cache || !navigator.locks) return;
+      await navigator.locks.request('studio-guide-v1',async()=>{
+        const current=date(await cache.match(url));
+        if (response) {
+          if (stamp>current) await cache.put(url,response);
+        } else if (stamp===current) await cache.delete(url);
+      });
+    } catch { /* Storage unavailable. Keep the reader in memory. */ }
+  }
   async function update() {
     const cache = await storage;
     let saved;
     try { saved = await cache?.match(url); } catch {}
     const installed=(window.studioSeed?.manifest.revision || 0)*1000;
-    const date=response=>Date.parse(response?.headers.get('last-modified')) || 0;
     if (saved && date(saved)<installed) saved=null;
+    displayedDate=date(saved);
     const controller = new AbortController();
     const timeout = setTimeout(()=>controller.abort(),8000);
     const options = {cache:'no-store', credentials:'omit', referrerPolicy:'no-referrer',
@@ -35,9 +50,9 @@
           const modified = response.headers.get('last-modified');
           const headers = modified ? {'last-modified':modified} : {};
           // Do not discard a working reader until its replacement starts.
-          const save = async () => {
-            try { await cache?.put(url,new Response(html,{headers})); } catch {}
-          };
+          const stamp=date(response);
+          displayedDate=stamp;
+          const save = () => changeCache(stamp,new Response(html,{headers}));
           if (saved) replacement = {saved,save};
           else await save();
           return html;
@@ -86,11 +101,12 @@
       if (replacement) {
         const {saved} = replacement;
         replacement = null;
+        displayedDate=date(saved);
         const previous = await saved.text().catch(()=>null);
         if (next === frame && book.dataset.ready !== 'true') load(previous);
       } else {
         load(null);
-        try { await (await storage)?.delete(url); } catch {}
+        await changeCache(displayedDate);
       }
     },5000);
   }
