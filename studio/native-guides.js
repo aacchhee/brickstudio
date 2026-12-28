@@ -90,6 +90,8 @@
     latest=null;
     clearTimeout(timeout);
     book.dataset.ready = 'false';
+    loading.hidden=false;
+    $('manageGuides').disabled=true;
     retry.hidden = true;
     const next = document.createElement('iframe');
     next.title = t('guides');
@@ -135,15 +137,20 @@
     book.append(bar,loading);
     manage=manageOfflineGuides(book,bar,complete=>{
       // A class can disconnect immediately after saving, without losing its
-      // place. Only a different reader needs to be opened on the next visit.
-      if (complete && complete.html===displayedReader) {
-        offline=pictureIndex=complete;
-        reset=false;
-      } else {
-        if (!complete) pictureIndex={stamp:displayedDate};
+      // place. Only a different reader needs to replace the open frame.
+      if (!complete) {
+        pictureIndex={stamp:displayedDate};
         reset=true;
+        return;
+      }
+      reset=false;
+      offline=pictureIndex=complete;
+      if (complete.html!==displayedReader) {
+        replacement=null;
+        load(complete.html);
       }
     });
+    $('manageGuides').disabled=true;
     document.body.append(book);
     retry.hidden = true;
     back.onclick = ()=>book.close();
@@ -165,6 +172,7 @@
         replacement = null;
         loading.hidden = true;
         book.dataset.ready = 'true';
+        $('manageGuides').disabled=false;
         post({studioLanguage:language});
       }
       if (guide === 'pictures') retry.hidden = !failed;
