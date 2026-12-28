@@ -106,7 +106,7 @@ The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://
 | Events | 11 | Start, sensor and timer edges, conditions, receiving, sending and waiting for messages |
 | Control | 9 | Wait, repeats, forever, until, branches and stopping stacks |
 | Sensors | 23 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote and beacon, touch, distance, gyro, buttons and timer |
-| Operators | 16 | Arithmetic, comparisons, logic, random, strings, rounding and maths |
+| Operators | 17 | Arithmetic, comparisons, logic, random, strings, rounding, maths and the larger or smaller of two values |
 | Variables | 11 | Variables and one-based list operations |
 | My Blocks | Your own | Make a block with named inputs, use it anywhere and give a value back |
 
@@ -129,7 +129,9 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 | Output and time | `print` writes on the EV3 screen, which scrolls. `time.sleep` waits. |
 | Whole files | `import` of `math`, `random` and `time`, `@classroom`, a `main()` function and `if __name__ == "__main__":` |
 
-Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting, searching or adding up a list. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
+`max(1, speed)` and `min(1, speed)` share one block under **Operators**, with **larger** and **smaller** in its menu. `max(a, b, c)` opens as one block inside another. `max(-100, min(100, speed))` keeps a number between two limits.
+
+Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting, searching or adding up a list, also `max` and `min` of a list. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 
 These do not run on the EV3 and are explained in the Problems bar: `class`, dictionaries, sets, lists inside lists, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
 

@@ -185,6 +185,14 @@ if __name__ == "__main__":
         self.assertEqual([s["line"] for s in reply["pythonOnly"]], [2])
         self.assertTrue(respond(dict(method="convert", source="x = 1\nrobot.wait(x)"))["program"])
 
+    def test_max_and_min_of_values_have_a_block(self):
+        for source in ("v = 3\nx = max(1, v)", "v = 3\nx = max(-100, min(100, v * 2))", "x = min(3, 1, 2)",
+                       "a = [1, 2]\nb = [3, 4]\nfor x, y in zip(a, b):\n    robot.wait(x)"):
+            with self.subTest(source):
+                self.assertNotIn("pythonOnly", respond(dict(method="convert", source=source)))
+        reply = respond(dict(method="convert", source="s = [1, 2]\nx = max(s)"))
+        self.assertEqual([s["name"] for s in reply["pythonOnly"]], ["max()"])
+
     def test_a_function_that_calls_itself_is_explained(self):
         reply = respond(dict(method="check", source="def f(n):\n    return f(n - 1)\nx = f(3)"))
         self.assertTrue(reply["problems"])

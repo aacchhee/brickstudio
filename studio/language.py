@@ -7,7 +7,7 @@ from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, SourceProgram, eve
 from ev3libs.language import from_python as parse_python, stacks_of as read_stacks
 from ev3libs.reader import BUILTINS, node
 
-from .catalog import BLOCKS
+from .catalog import BLOCKS, SHARED
 from .comments import preserve
 from .notes import named
 
@@ -19,7 +19,7 @@ TAIL = '\n\n\nif __name__ == "__main__":\n    lesson.run()\n'
 
 def python_only(program):
     """The steps that blocks cannot show."""
-    return [b for b in every(program) if b["op"] not in BLOCKS]
+    return [b for b in every(program) if b["op"] not in BLOCKS and b["op"] not in SHARED]
 
 
 def natural(program, steps=None):

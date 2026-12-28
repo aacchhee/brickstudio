@@ -607,6 +607,31 @@ let browser, page, file;
     'run motor A at 25 % until (sensor 3 sees black)']);
   assert.deepEqual(stops.emptied,[stops.pressed,stops.pressed]);
   assert.deepEqual([stops.moves,stops.seconds],[1,1]);
+  // max() and min() are one block with a menu, from Python and back, also inside each other.
+  await language('en');
+  const picked = await page.evaluate(async () => {
+    const source = 'speed = 130\nx = max(-100, min(100, speed))\ny = max(3, 1, 2)\nrobot.write(x, 1)\nrobot.write(y, 2)\n';
+    const {program} = await send('convert',{source});
+    editor.load(program);
+    const same = JSON.stringify(editor.read()) === JSON.stringify(program);
+    const words = editor.outline().slice(2,4).map(row => row.words);
+    const back = (await send('convert',{program:editor.read()})).source;
+    const {events} = await send('simulate',{program:editor.read()});
+    editor.workspace.getBlocksByType('ev_pick').find(b => !b.getSurroundParent().type.endsWith('pick')).setFieldValue('least','A0');
+    const least = editor.read()[0].body[1].args[1];
+    const toolbox = editor.workspace.getToolbox();
+    toolbox.setSelectedItem(toolbox.getToolboxItems()[7]);
+    const [block] = editor.workspace.getFlyout().getWorkspace().getBlocksByType('ev_pick');
+    const menu = block.getField('A0').getOptions().map(([label]) => label);
+    toolbox.clearSelection();
+    return {same,words,back,shown:events.filter(e => e[1] === 'write').map(e => e[2]),least:[least.op,least.args[1].op],menu};
+  });
+  assert.ok(picked.same);
+  assert.deepEqual(picked.words,['set x to (larger of -100 and (smaller of 100 and (speed)))','set y to (larger of (larger of 3 and 1) and 2)']);
+  assert.match(picked.back,/x = max\(-100, min\(100, speed\)\)\n *y = max\(max\(3, 1\), 2\)/);
+  assert.deepEqual(picked.shown,[100,3]);
+  assert.deepEqual(picked.least,['least','least']);
+  assert.deepEqual(picked.menu,['larger','smaller']);
   // Menu labels fit their subject. The stored state is identical in every language.
   await language('ru');
   const states = await page.evaluate(()=>{
