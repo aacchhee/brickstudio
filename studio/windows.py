@@ -195,7 +195,7 @@ def main(*, verify=False, report=None):
 
     from tempfile import TemporaryDirectory
     with TemporaryDirectory(prefix="Brick Studio ", ignore_cleanup_errors=True) as profile:
-        webview.start(smoke, gui="edgechromium", private_mode=True, storage_path=profile)
+        webview.start(smoke, gui="edgechromium", private_mode=False, storage_path=profile)
     if not passed:
         raise SystemExit(1)
 

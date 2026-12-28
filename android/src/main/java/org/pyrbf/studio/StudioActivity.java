@@ -31,7 +31,6 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
@@ -339,17 +338,8 @@ public final class StudioActivity extends Activity {
             worker.execute(() -> {
                 try (var input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new IOException();
-                    var decoder = StandardCharsets.UTF_8.newDecoder()
-                            .onMalformedInput(CodingErrorAction.REPORT)
-                            .onUnmappableCharacter(CodingErrorAction.REPORT);
-                    var reader = new java.io.InputStreamReader(input, decoder);
-                    char[] buffer = new char[2048];
-                    var source = new StringBuilder();
-                    for (int n; (n = reader.read(buffer)) != -1;) {
-                        source.append(buffer, 0, n);
-                        if (source.length() > 40000) throw new IOException();
-                    }
-                    reply(id, "{\"source\":" + JSONObject.quote(source.toString()) +
+                    String source = LessonFile.read(input);
+                    reply(id, "{\"source\":" + JSONObject.quote(source) +
                             ",\"name\":" + JSONObject.quote(displayName(uri)) + "}");
                 } catch (IOException | SecurityException e) { fail(id, "file"); }
             });
