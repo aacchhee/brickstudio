@@ -21,6 +21,11 @@ async function send(method, args={}) {
   const data = JSON.parse(response);
   if (data.ports && connected) showPorts(data.ports);
   if ('error' in data) {
+    // A failed pairing must not leave Run targeting the previous brick.
+    if (method==='connect' && !window.browserStudio && data.error!=='cancelled') {
+      connected=null;
+      renderConnection();
+    }
     if (data.transportError || data.error==='interrupted') {
       lostConnection();
       throw Error(t(method==='connect'?'noBatteryReply':'interrupted'));

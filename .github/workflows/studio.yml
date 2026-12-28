@@ -2,6 +2,11 @@ name: Windows and Android apps
 
 on:
   workflow_dispatch:
+    inputs:
+      sign:
+        description: Sign the Android package with the release key
+        type: boolean
+        default: false
   push:
     tags: ["v*"]
 
@@ -51,16 +56,16 @@ jobs:
           version: "1.9.35"
       - run: npm --prefix studio run build
       - run: npm --prefix studio test
-      - run: python -m PyInstaller --noconfirm --windowed --onedir --name BrickStudio --copy-metadata ev3_dc --add-data "studio/dist/native-editor:studio/dist/editor" windows_launcher.py
-      - name: Compile the chime in the packaged WebView2 app
-        timeout-minutes: 2
-        run: |
-          $process = Start-Process -FilePath .\dist\BrickStudio\BrickStudio.exe -ArgumentList '--offline-check' -WindowStyle Hidden -Wait -PassThru
-          exit $process.ExitCode
+      - run: python -m unittest discover -s tests -p test_windows.py
+      - run: python -m PyInstaller --version-file tools/windows-version.txt --noconfirm --windowed --onedir --name BrickStudio --copy-metadata ev3_dc --add-data "studio/dist/native-editor:studio/dist/editor" windows_launcher.py
+      - run: Compress-Archive -Path dist/BrickStudio -DestinationPath BrickStudio-Windows.zip
+      - name: Test the ZIP as a standard user in a Norwegian folder
+        timeout-minutes: 5
+        run: ./tools/check-windows.ps1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BrickStudio-Windows
-          path: dist/BrickStudio/
+          path: BrickStudio-Windows.zip
           if-no-files-found: error
   android:
     runs-on: ubuntu-latest
@@ -98,25 +103,23 @@ jobs:
         with:
           version: "1.9.35"
       - run: npm --prefix studio run build
-      - run: gradle -p android --no-daemon testDebugUnitTest assembleDebug
+      - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node studio/test-apps.cjs
+      - run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
+      - run: bash tools/sign-android.sh test
       - name: Check the Android package contains the local editor only
         shell: python
         run: |
           from pathlib import Path
           from zipfile import ZipFile
-          apk, = Path("android/build/outputs/apk/debug").glob("*.apk")
+          apk, = Path("android/build/outputs/apk/release").glob("*-unsigned.apk")
           with ZipFile(apk) as archive:
               files = archive.namelist()
               assert "assets/index.html" in files
               assert "assets/build.html" not in files
               assert not any(name.startswith("assets/illustrations/") for name in files)
           print(f"Android APK: {apk.stat().st_size / 1_000_000:.1f} MB")
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: BrickStudio-Android
-          path: android/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-      - name: Open the editor and compile a chime in an Android emulator
+      - name: Check the editor, native bridge and upgrades on an Android emulator
         shell: bash
         run: |
           set -euo pipefail
@@ -136,7 +139,22 @@ jobs:
           timeout 180 bash -c 'until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator.log; exit 1; }
           test "$(adb -e shell getprop ro.kernel.qemu | tr -d '\r')" = 1
           adb -e shell input keyevent 82
+          bash tools/check-android-upgrade.sh
           gradle -p android --no-daemon connectedDebugAndroidTest || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
+      - name: Sign with the permanent Android key
+        if: github.ref_type == 'tag' || inputs.sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: bash tools/sign-android.sh release
+      - name: Use a temporary test certificate for an unsigned request
+        if: github.ref_type != 'tag' && !inputs.sign
+        run: cp "$RUNNER_TEMP/test-release.apk" BrickStudio-Android-test.apk
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: BrickStudio-Android
+          path: BrickStudio-Android*.apk
+          if-no-files-found: error
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [desktop, android]
@@ -154,10 +172,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh run download "$GITHUB_RUN_ID" --name BrickStudio-Windows --dir BrickStudio
+          test "$GITHUB_REF_NAME" = "v$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+          gh run download "$GITHUB_RUN_ID" --name BrickStudio-Windows
           gh run download "$GITHUB_RUN_ID" --name BrickStudio-Android --dir apk
-          zip -qr BrickStudio-Windows.zip BrickStudio
-          mv apk/*.apk BrickStudio-Android.apk
+          mv apk/BrickStudio-Android.apk .
           # The release may already stand there, made on the website together with its tag.
           gh release view "$GITHUB_REF_NAME" > /dev/null || gh release create "$GITHUB_REF_NAME" --verify-tag
           gh release upload "$GITHUB_REF_NAME" --clobber BrickStudio-Windows.zip BrickStudio-Android.apk

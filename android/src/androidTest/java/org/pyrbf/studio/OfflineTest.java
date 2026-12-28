@@ -4,23 +4,35 @@ import android.os.Build;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
 import android.webkit.WebView;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.Intent;
+import android.Manifest;
 import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import org.json.JSONObject;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
 
 @RunWith(AndroidJUnit4.class)
 public final class OfflineTest {
@@ -46,31 +58,103 @@ public final class OfflineTest {
         fail(condition + " failed. Footer " + eval(app, "document.querySelector('footer')?.textContent"));
     }
 
-    private String importViaPicker(ActivityScenario<StudioActivity> app, byte[] bytes) throws Exception {
-        var cache = new AtomicReference<Path>();
-        app.onActivity(activity -> cache.set(activity.getCacheDir().toPath()));
-        Path file = Files.createTempFile(cache.get(), "student", ".py");
+    private static final String READY = "document.querySelector('#simulate:enabled') !== null";
+
+    private ActivityScenario<StudioActivity> fresh() throws Exception {
+        var app = ActivityScenario.launch(StudioActivity.class);
+        boolean ready = false;
         try {
-            Files.write(file, bytes);
-            eval(app, "window.fileResult = null; window.complete = (id,json) => window.fileResult = JSON.parse(json)");
-            // Deliver a local file as the OPEN result without launching a picker or using a device.
-            app.onActivity(activity -> activity.onActivityResult(3, Activity.RESULT_OK,
-                    new Intent().setData(Uri.fromFile(file.toFile()))));
-            until(app, "window.fileResult !== null");
-            return eval(app, "window.fileResult.error || window.fileResult.source");
+            until(app, READY);
+            eval(app, "window.previousPage = true; localStorage.clear()");
+            app.onActivity(activity -> webView(activity).reload());
+            until(app, READY + " && !window.previousPage");
+            ready = true;
+            return app;
         } finally {
-            Files.deleteIfExists(file);
+            if (!ready) app.close();
         }
     }
 
-    @Test public void importedTextRequiresValidUtf8() throws Exception {
-        try (var app = ActivityScenario.launch(StudioActivity.class)) {
-            until(app, "document.querySelector('#simulate:enabled') !== null");
-            String text = "# spill av lyd på nytt · ü";
-            assertEquals("\"" + text + "\"", importViaPicker(app, text.getBytes(StandardCharsets.UTF_8)));
-            assertEquals("\"file\"", importViaPicker(app, text.getBytes("windows-1252")));
-            assertEquals("\"file\"", importViaPicker(app, new byte[]{35, 32, (byte) 0xc3}));
-            assertEquals("false", eval(app, "'source' in window.fileResult"));
+    private Path cache(ActivityScenario<StudioActivity> app) {
+        var cache = new AtomicReference<Path>();
+        app.onActivity(activity -> cache.set(activity.getCacheDir().toPath()));
+        return cache.get();
+    }
+
+    private Intent picker(ActivityScenario<StudioActivity> app, String action, Path file, String script)
+            throws Exception {
+        var instrumentation = InstrumentationRegistry.getInstrumentation();
+        var launched = new CompletableFuture<Intent>();
+        var monitor = new Instrumentation.ActivityMonitor() {
+            @Override public Instrumentation.ActivityResult onStartActivity(Intent intent) {
+                if (!action.equals(intent.getAction())) return null;
+                launched.complete(intent);
+                return file == null ? new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null)
+                        : new Instrumentation.ActivityResult(Activity.RESULT_OK,
+                                new Intent().setData(Uri.fromFile(file.toFile())));
+            }
+        };
+        instrumentation.addMonitor(monitor);
+        try {
+            eval(app, script);
+            return launched.get(10, TimeUnit.SECONDS);
+        } finally {
+            instrumentation.removeMonitor(monitor);
+        }
+    }
+
+    private void footer(ActivityScenario<StudioActivity> app, String key) throws Exception {
+        until(app, "!busy && document.querySelector('footer').textContent === t(" + JSONObject.quote(key) + ")");
+    }
+
+    @Test public void opensUtf8AndExportsPythonAndCsvThroughAndroid() throws Exception {
+        try (var app = fresh()) {
+            Path file = Files.createTempFile(cache(app), "student", ".py");
+            Path csv = Files.createTempFile(cache(app), "measurement", ".csv");
+            try {
+                String source = "# spill av lyd på nytt · ü · звук\nrobot.beep(600, 0.15)";
+                String open = "$('open').click()";
+                Files.writeString(file, source);
+                Intent intent = picker(app, Intent.ACTION_OPEN_DOCUMENT, file, open);
+                assertEquals("*/*", intent.getType());
+                assertTrue(intent.hasCategory(Intent.CATEGORY_OPENABLE));
+                until(app, "!busy && $('code').value === " + JSONObject.quote(source));
+                String name = eval(app, "files.name");
+                for (byte[] invalid : new byte[][]{new byte[]{35, 32, (byte) 0xc3}, new byte[40001]}) {
+                    Files.write(file, invalid);
+                    picker(app, Intent.ACTION_OPEN_DOCUMENT, file, open);
+                    footer(app, "file");
+                    assertEquals(JSONObject.quote(source), eval(app, "$('code').value"));
+                    assertEquals(name, eval(app, "files.name"));
+                }
+                picker(app, Intent.ACTION_OPEN_DOCUMENT, null, open);
+                footer(app, "cancelled");
+
+                Intent python = picker(app, Intent.ACTION_CREATE_DOCUMENT, file, "$('save').click()");
+                assertEquals("text/plain", python.getType());
+                assertEquals(name, JSONObject.quote(python.getStringExtra(Intent.EXTRA_TITLE)));
+                footer(app, "saved");
+                String saved = Files.readString(file);
+                assertTrue(saved.contains("@classroom"));
+                assertTrue(saved.contains(source.split("\n")[0]));
+                assertTrue(saved.contains("robot.beep(600, 0.15)"));
+                assertFalse(saved.contains("\r"));
+
+                String rows = "seconds,touch\n0.0,0\n0.1,1\n";
+                Files.writeString(csv, rows.repeat(10));
+                Intent export = picker(app, Intent.ACTION_CREATE_DOCUMENT, csv,
+                        "send('exportCsv',{name:'recording.csv',source:" + JSONObject.quote(rows)
+                        + "}).then(() => window.csvSaved = true)");
+                assertEquals("text/csv", export.getType());
+                assertEquals("recording.csv", export.getStringExtra(Intent.EXTRA_TITLE));
+                until(app, "window.csvSaved === true");
+                assertArrayEquals(rows.getBytes(StandardCharsets.UTF_8), Files.readAllBytes(csv));
+                assertEquals(JSONObject.quote(source), eval(app, "$('code').value"));
+                assertEquals(name, eval(app, "files.name"));
+            } finally {
+                Files.deleteIfExists(file);
+                Files.deleteIfExists(csv);
+            }
         }
     }
 
@@ -93,9 +177,229 @@ public final class OfflineTest {
         });
     }
 
-    @Test public void compactToolbarFitsBelowAndroidSystemBars() throws Exception {
+    @Test public void upgradeWorkspace() throws Exception {
+        String mode = InstrumentationRegistry.getArguments().getString("upgrade");
+        assumeTrue(mode != null);
+        assertTrue("Expected seed or verify", "seed".equals(mode) || "verify".equals(mode));
+        String source = "# Studio upgrade · bokmål\nrobot.beep(677, 0.15)";
+        String exact = JSONObject.quote(source);
         try (var app = ActivityScenario.launch(StudioActivity.class)) {
-            until(app, "document.querySelector('#simulate:enabled') !== null");
+            until(app, READY);
+            if ("seed".equals(mode)) {
+                eval(app, "$('code').value = " + exact + "; switchTo(true); persist()");
+                until(app, "JSON.parse(localStorage.getItem('lesson-v1')).code === " + exact);
+                eval(app, "window.previousPage = true");
+                app.onActivity(activity -> webView(activity).reload());
+                until(app, READY + " && !window.previousPage");
+            }
+            until(app, "$('python').getAttribute('aria-pressed') === 'true' && $('code').value === " + exact);
+        }
+    }
+
+    private void setBluetooth(ActivityScenario<StudioActivity> app, boolean available, boolean allowed,
+                              StudioActivity.PairedBrick... devices) {
+        app.onActivity(activity -> activity.bluetooth = new StudioActivity.BluetoothAccess() {
+            @Override public boolean available() { return available; }
+            @Override public boolean allowed() { return allowed; }
+            @Override public List<StudioActivity.PairedBrick> paired() { return Arrays.asList(devices); }
+        });
+    }
+
+    @Test public void missingOrDeniedBluetoothStillAllowsOfflineWork() throws Exception {
+        try (var app = fresh()) {
+            setBluetooth(app, false, false);
+            eval(app, "$('connect').click()");
+            footer(app, "pairFirst");
+            setBluetooth(app, true, true);
+            eval(app, "$('connect').click()");
+            footer(app, "pairFirst");
+            if (Build.VERSION.SDK_INT >= 31) {
+                setBluetooth(app, true, false);
+                Intent permission = picker(app, "android.content.pm.action.REQUEST_PERMISSIONS", null,
+                        "$('connect').click()");
+                assertArrayEquals(new String[]{Manifest.permission.BLUETOOTH_CONNECT},
+                        permission.getStringArrayExtra("android.content.pm.extra.REQUEST_PERMISSIONS_NAMES"));
+                footer(app, "allow");
+            }
+            assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled"));
+            eval(app, "$('compile').click()");
+            until(app, "!busy && document.querySelector('footer').textContent === t('compiled',{size:84})");
+        }
+    }
+
+    private void choose(ActivityScenario<StudioActivity> app, String name) throws Exception {
+        eval(app, "$('connect').click()");
+        var automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        for (int attempt = 0; attempt < 40; attempt++) {
+            var root = automation.getRootInActiveWindow();
+            if (root != null) {
+                for (var match : root.findAccessibilityNodeInfosByText(name)) {
+                    if (match.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+                    var row = match.getParent();
+                    if (row != null && row.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return;
+                }
+            }
+            Thread.sleep(100);
+        }
+        fail("Paired device was not selectable");
+    }
+
+    private static class BrickLink implements StudioActivity.BrickSocket {
+        private final ByteArrayOutputStream request = new ByteArrayOutputStream();
+        private ByteArrayInputStream reply = new ByteArrayInputStream(new byte[0]);
+        private volatile boolean closed;
+
+        @Override public void connect() {}
+        @Override public void close() { closed = true; }
+
+        protected byte[] answer(byte[] frame) throws IOException {
+            int size = (frame[5] & 255) | ((frame[6] & 3) << 8);
+            byte[] data = new byte[size];
+            if (size == 9) data[8] = 37;
+            if (size == 16) for (int i = 0; i < size; i += 2) data[i] = 126;
+            return response(frame, 2, data);
+        }
+
+        @Override public InputStream input() {
+            return new InputStream() {
+                @Override public int read() { return reply.read(); }
+                @Override public int read(byte[] data, int start, int size) { return reply.read(data, start, size); }
+            };
+        }
+
+        @Override public OutputStream output() {
+            return new OutputStream() {
+                @Override public void write(int value) { request.write(value); }
+                @Override public void write(byte[] bytes, int start, int length) { request.write(bytes, start, length); }
+                @Override public void flush() throws IOException {
+                    reply = new ByteArrayInputStream(answer(request.toByteArray()));
+                    request.reset();
+                }
+            };
+        }
+    }
+
+    private static byte[] response(byte[] command, int type, byte... data) {
+        byte[] frame = new byte[5 + data.length];
+        frame[0] = (byte) (3 + data.length);
+        frame[2] = command[2];
+        frame[3] = command[3];
+        frame[4] = (byte) type;
+        System.arraycopy(data, 0, frame, 5, data.length);
+        return frame;
+    }
+
+    @Test public void wrongPairedDeviceAndDisconnectedSocketClearTheConnection() throws Exception {
+        try (var app = fresh()) {
+            var wrong = new BrickLink() {
+                @Override protected byte[] answer(byte[] frame) throws IOException {
+                    byte[] reply = super.answer(frame);
+                    reply[2]++;
+                    return reply;
+                }
+            };
+            setBluetooth(app, true, true, new StudioActivity.PairedBrick(
+                    "Other device", "00:00:00:00:00:01", () -> wrong));
+            choose(app, "Other device");
+            footer(app, "noBatteryReply");
+            assertTrue(wrong.closed);
+            assertEquals("true", eval(app, "connected === null && $('scanPorts').disabled"));
+
+            var lost = new BrickLink() {
+                @Override protected byte[] answer(byte[] frame) { return new byte[0]; }
+            };
+            var sockets = List.of(new BrickLink(), lost).iterator();
+            setBluetooth(app, true, true, new StudioActivity.PairedBrick(
+                    "Test EV3", "00:00:00:00:00:02", sockets::next));
+            choose(app, "Test EV3");
+            until(app, "!busy && connected?.battery === 37");
+            eval(app, "$('readPorts').click()");
+            footer(app, "interrupted");
+            assertTrue(lost.closed);
+            assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled && $('physical').hidden"));
+            eval(app, "send('stop').catch(e => window.nativeStopError = e.key)");
+            until(app, "window.nativeStopError === 'chooseFirst'");
+        }
+    }
+
+    @Test public void stopInterruptsTheActiveRunAndChecksIdleOnTheSameSocket() throws Exception {
+        try (var app = fresh()) {
+            var observed = new CountDownLatch(1);
+            var resume = new CountDownLatch(1);
+            var stopped = new CountDownLatch(1);
+            var run = new BrickLink() {
+                int direct;
+                byte[] image;
+                @Override protected byte[] answer(byte[] frame) throws IOException {
+                    if (frame[4] == 1) {
+                        byte op = frame[5];
+                        return switch (op & 255) {
+                            case 0x99 -> {
+                                byte[] list = new String(frame, 8, frame.length - 8, StandardCharsets.UTF_8)
+                                        .equals("../prjs\0") ? "PyRBF/\n".getBytes(StandardCharsets.UTF_8) : new byte[0];
+                                byte[] result = Arrays.copyOf(new byte[]{op, 8, (byte) list.length, 0, 0, 0, 1},
+                                        7 + list.length);
+                                System.arraycopy(list, 0, result, 7, list.length);
+                                yield response(frame, 3, result);
+                            }
+                            case 0x92 -> response(frame, 3, op, (byte) 0, (byte) 1);
+                            case 0x93 -> {
+                                image = Arrays.copyOfRange(frame, 7, frame.length);
+                                yield response(frame, 3, op, (byte) 8, (byte) 1);
+                            }
+                            case 0x94 -> {
+                                byte[] result = Arrays.copyOf(new byte[]{op, 8, (byte) image.length, 0, 0, 0, 1},
+                                        7 + image.length);
+                                System.arraycopy(image, 0, result, 7, image.length);
+                                yield response(frame, 3, result);
+                            }
+                            default -> throw new IOException("Unexpected file command");
+                        };
+                    }
+                    return switch (++direct) {
+                        case 1, 2 -> response(frame, 2, (byte) 0x40);
+                        case 3 -> response(frame, 2, (byte) 0x10);
+                        case 4, 5 -> {
+                            if (direct == 4) {
+                                observed.countDown();
+                                try {
+                                    if (!resume.await(4, TimeUnit.SECONDS)) throw new IOException("Stop did not arrive");
+                                } catch (InterruptedException error) { throw new IOException(error); }
+                            }
+                            yield response(frame, 2, new byte[]{0x10, 1, 0, 0, 0x49, 1, 0, 0});
+                        }
+                        case 6 -> {
+                            if (frame[7] != 2) throw new IOException("Expected the EV3 stop opcode");
+                            stopped.countDown();
+                            yield response(frame, 2);
+                        }
+                        case 7 -> response(frame, 2, new byte[]{0x40, 0, 0, 0, 0, 0});
+                        default -> throw new IOException("Unexpected direct command");
+                    };
+                }
+            };
+            var sockets = List.of(new BrickLink(), run).iterator();
+            setBluetooth(app, true, true, new StudioActivity.PairedBrick(
+                    "Test EV3", "00:00:00:00:00:03", sockets::next));
+            choose(app, "Test EV3");
+            until(app, "!busy && connected?.battery === 37");
+            eval(app, "$('play').click()");
+            try {
+                assertTrue("Run did not reach the monitoring step", observed.await(10, TimeUnit.SECONDS));
+                eval(app, "$('stopRobot').click()");
+                until(app, "activeRun && stopping && requests.size === 1");
+            } finally {
+                resume.countDown();
+            }
+            footer(app, "robotStopped");
+            assertEquals(0, stopped.getCount());
+            assertTrue(run.closed);
+            assertEquals("true", eval(app, "connected?.battery === 37 && !$('stopRobot').disabled"));
+        }
+    }
+
+    @Test public void compactToolbarFitsBelowAndroidSystemBars() throws Exception {
+        try (var app = fresh()) {
             app.onActivity(activity -> activity.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE));
             until(app, "innerWidth > innerHeight");
             assertSafeBounds(app);
@@ -133,8 +437,7 @@ public final class OfflineTest {
     }
 
     @Test public void editorUsesEmbeddedPythonOffline() throws Exception {
-        try (var app = ActivityScenario.launch(StudioActivity.class)) {
-            until(app, "document.querySelector('#simulate:enabled') !== null");
+        try (var app = fresh()) {
             eval(app, "document.getElementById('scale').click();document.getElementById('larger').click()");
             until(app, "document.getElementById('scale').textContent === '125%' && " +
                     "parseFloat(getComputedStyle(document.querySelector('.blocklyToolboxCategoryLabel')).fontSize) > 18");
@@ -171,8 +474,7 @@ public final class OfflineTest {
                 return new Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null);
             }
         };
-        try (var app = ActivityScenario.launch(StudioActivity.class)) {
-            until(app, "document.querySelector('#simulate:enabled') !== null");
+        try (var app = fresh()) {
             instrumentation.addMonitor(monitor);
             eval(app, "document.getElementById('guides').click()");
             Intent intent = launched.get(10, TimeUnit.SECONDS);

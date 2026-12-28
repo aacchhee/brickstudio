@@ -4,6 +4,7 @@ import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothSocket;
@@ -25,10 +26,14 @@ import androidx.browser.customtabs.CustomTabsIntent;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
 import org.json.JSONObject;
+import java.io.Closeable;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 
@@ -39,15 +44,69 @@ public final class StudioActivity extends Activity {
     private final java.util.concurrent.ScheduledExecutorService clock =
             Executors.newSingleThreadScheduledExecutor();
     private WebView view;
-    private BluetoothDevice selected;
-    private volatile BluetoothSocket active;
+    private volatile PairedBrick selected;
+    private volatile Closeable active;
     private volatile boolean closed;
     private volatile int interruptedRun;
     private static final int BOOK = 4;
     private ValueCallback<Uri[]> chooser;
-    private int pending;
-    private String exportText;
+    private Integer permissionRequest;
+    private FileRequest fileRequest;
     private JSONObject languages, labels;
+    BluetoothAccess bluetooth = new AndroidBluetooth();
+
+    private record FileRequest(int id, int code, String source) {}
+
+    interface BluetoothAccess {
+        boolean available();
+        boolean allowed();
+        List<PairedBrick> paired();
+    }
+
+    interface BrickSocket extends Closeable {
+        void connect() throws IOException;
+        InputStream input() throws IOException;
+        OutputStream output() throws IOException;
+    }
+
+    interface SocketFactory { BrickSocket open() throws IOException; }
+
+    record PairedBrick(String name, String address, SocketFactory socket) {}
+
+    @SuppressLint("MissingPermission")
+    private final class AndroidBluetooth implements BluetoothAccess {
+        private BluetoothAdapter adapter() {
+            var manager = getSystemService(BluetoothManager.class);
+            return manager == null ? null : manager.getAdapter();
+        }
+
+        @Override public boolean available() { return adapter() != null; }
+
+        @Override public boolean allowed() {
+            return Build.VERSION.SDK_INT < 31 || checkSelfPermission(
+                    Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        }
+
+        @Override public List<PairedBrick> paired() {
+            var adapter = adapter();
+            var devices = new ArrayList<PairedBrick>();
+            if (adapter == null || !adapter.isEnabled()) return devices;
+            for (var device : adapter.getBondedDevices()) {
+                if (device.getType() == BluetoothDevice.DEVICE_TYPE_LE) continue;
+                String name = device.getName();
+                devices.add(new PairedBrick(name == null ? "EV3" : name, device.getAddress(), () -> {
+                    BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SERIAL);
+                    return new BrickSocket() {
+                        @Override public void connect() throws IOException { socket.connect(); }
+                        @Override public InputStream input() throws IOException { return socket.getInputStream(); }
+                        @Override public OutputStream output() throws IOException { return socket.getOutputStream(); }
+                        @Override public void close() throws IOException { socket.close(); }
+                    };
+                }));
+            }
+            return devices;
+        }
+    }
 
     @Override @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle state) {
@@ -141,11 +200,7 @@ public final class StudioActivity extends Activity {
                     labels = languages.getJSONObject(req.optString("lang", "en"));
                     switch (req.getString("method")) {
                         case "connect":
-                            if (Build.VERSION.SDK_INT >= 31 && checkSelfPermission(
-                                    Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
-                                pending = id;
-                                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, CONNECT);
-                            } else choose(id);
+                            connect(id);
                             break;
                         case "interrupt":
                             interruptedRun = req.getInt("runId");
@@ -158,11 +213,12 @@ public final class StudioActivity extends Activity {
                         case "upload":
                         case "direct":
                         case "play":
-                            if (selected == null) {
+                            PairedBrick device = selected;
+                            if (device == null) {
                                 fail(id, "chooseFirst");
                                 return;
                             }
-                            submit(id, raw, selected);
+                            submit(id, raw, device, false);
                             break;
                         case "guide":
                             Uri guides = Uri.parse("https://aacchhee.github.io/brickstudio/editor/build.html").buildUpon()
@@ -173,37 +229,44 @@ public final class StudioActivity extends Activity {
                             reply(id, "{}");
                             break;
                         case "open":
-                            pending = id;
-                            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), OPEN);
+                            pickFile(id, OPEN, null, new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"));
                             break;
                         case "exportCsv":
                         case "export":
-                            pending = id;
-                            exportText = req.getString("source");
-                            startActivityForResult(new Intent(Intent.ACTION_CREATE_DOCUMENT)
+                            pickFile(id, EXPORT, req.getString("source"), new Intent(Intent.ACTION_CREATE_DOCUMENT)
                                 .addCategory(Intent.CATEGORY_OPENABLE).setType(
                                     "exportCsv".equals(req.getString("method")) ? "text/csv" : "text/plain")
-                                .putExtra(Intent.EXTRA_TITLE, req.optString("name", "my_lesson.py")), EXPORT);
+                                .putExtra(Intent.EXTRA_TITLE, req.optString("name", "my_lesson.py")));
                             break;
-                        default: submit(id, raw, null);
+                        default: submit(id, raw, null, false);
                     }
                 } catch (Exception error) { fail(id, "problem"); }
             });
         }
     }
 
-    @SuppressLint("MissingPermission")
+    private void connect(int id) {
+        if (!bluetooth.available()) {
+            fail(id, "pairFirst");
+        } else if (bluetooth.allowed()) {
+            choose(id);
+        } else if (permissionRequest != null) {
+            fail(id, "allow");
+        } else {
+            permissionRequest = id;
+            try {
+                requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, CONNECT);
+            } catch (RuntimeException error) {
+                permissionRequest = null;
+                fail(id, "allow");
+            }
+        }
+    }
+
     private void choose(int id) {
         try {
-            var manager = getSystemService(BluetoothManager.class);
-            var bt = manager == null ? null : manager.getAdapter();
-            if (bt == null || !bt.isEnabled()) {
-                fail(id, "pairFirst");
-                return;
-            }
-            var devices = new ArrayList<>(bt.getBondedDevices());
-            devices.removeIf(d -> d.getType() == BluetoothDevice.DEVICE_TYPE_LE);
+            var devices = bluetooth.paired();
             if (devices.isEmpty()) {
                 fail(id, "pairFirst");
                 return;
@@ -211,19 +274,36 @@ public final class StudioActivity extends Activity {
             String[] labels = new String[devices.size()];
             for (int i = 0; i < labels.length; i++) {
                 var d = devices.get(i);
-                labels[i] = d.getName() + "   ·   " + d.getAddress().substring(12);
+                labels[i] = d.name() + "   ·   " + d.address().substring(12);
             }
             new AlertDialog.Builder(this).setTitle(this.labels.optString("pair"))
                 .setItems(labels, (dialog, index) ->
-                    submit(id, "{\"method\":\"battery\",\"scan\":true}", devices.get(index)))
+                    submit(id, "{\"method\":\"battery\",\"scan\":true}", devices.get(index), true))
                 .setOnCancelListener(dialog -> fail(id, "cancelled")).show();
         } catch (SecurityException e) { fail(id, "allow"); }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
         super.onRequestPermissionsResult(code, names, grants);
-        if (code == CONNECT && grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) choose(pending);
-        else fail(pending, "allow");
+        if (code != CONNECT || permissionRequest == null) return;
+        int id = permissionRequest;
+        permissionRequest = null;
+        if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) choose(id);
+        else fail(id, "allow");
+    }
+
+    private void pickFile(int id, int code, String source, Intent intent) {
+        if (fileRequest != null) {
+            fail(id, "problem");
+            return;
+        }
+        fileRequest = new FileRequest(id, code, source);
+        try {
+            startActivityForResult(intent, code);
+        } catch (RuntimeException error) {
+            fileRequest = null;
+            fail(id, code == OPEN ? "file" : "saveError");
+        }
     }
 
     @Override protected void onActivityResult(int code, int result, Intent data) {
@@ -234,14 +314,18 @@ public final class StudioActivity extends Activity {
             chooser = null;
             return;
         }
+        FileRequest request = fileRequest;
+        if (request == null || code != request.code()) return;
+        fileRequest = null;
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        int id = request.id();
+        if (uri == null) {
+            fail(id, "cancelled");
+            return;
+        }
         if (code == OPEN) {
-            if (result != RESULT_OK || data == null || data.getData() == null) {
-                fail(pending, "cancelled");
-                return;
-            }
-            int id = pending;
             worker.execute(() -> {
-                try (var input = getContentResolver().openInputStream(data.getData())) {
+                try (var input = getContentResolver().openInputStream(uri)) {
                     if (input == null) throw new IOException();
                     var decoder = StandardCharsets.UTF_8.newDecoder()
                             .onMalformedInput(CodingErrorAction.REPORT)
@@ -254,22 +338,20 @@ public final class StudioActivity extends Activity {
                         if (source.length() > 40000) throw new IOException();
                     }
                     reply(id, "{\"source\":" + JSONObject.quote(source.toString()) +
-                            ",\"name\":" + JSONObject.quote(displayName(data.getData())) + "}");
+                            ",\"name\":" + JSONObject.quote(displayName(uri)) + "}");
                 } catch (IOException | SecurityException e) { fail(id, "file"); }
             });
             return;
         }
-        if (code != EXPORT) return;
-        if (result != RESULT_OK || data == null || data.getData() == null || exportText == null) {
-            fail(pending, "cancelled");
-            return;
-        }
-        try (var stream = getContentResolver().openOutputStream(data.getData(), "wt")) {
-            if (stream == null) throw new IOException();
-            stream.write(exportText.getBytes(StandardCharsets.UTF_8));
-            reply(pending, "{\"name\":" + JSONObject.quote(displayName(data.getData())) + "}");
-        } catch (IOException | SecurityException e) { fail(pending, "saveError"); }
-        exportText = null;
+        worker.execute(() -> {
+            try {
+                try (var stream = getContentResolver().openOutputStream(uri, "wt")) {
+                    if (stream == null) throw new IOException();
+                    stream.write(request.source().getBytes(StandardCharsets.UTF_8));
+                }
+                reply(id, "{\"name\":" + JSONObject.quote(displayName(uri)) + "}");
+            } catch (IOException | SecurityException e) { fail(id, "saveError"); }
+        });
     }
 
     /** The name a person sees in the file picker, or nothing if the provider keeps it to itself. */
@@ -281,9 +363,12 @@ public final class StudioActivity extends Activity {
         } catch (RuntimeException e) { return ""; }
     }
 
-    @SuppressLint("MissingPermission")
-    private void submit(int id, String raw, BluetoothDevice device) {
+    private void submit(int id, String raw, PairedBrick device, boolean probe) {
         worker.execute(() -> {
+            if (device != null && !probe && selected != device) {
+                fail(id, "interrupted");
+                return;
+            }
             try {
                 synchronized (Python.class) {
                     if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
@@ -293,24 +378,28 @@ public final class StudioActivity extends Activity {
                     reply(id, api.callAttr("request_json", raw).toString());
                     return;
                 }
-                try (BluetoothSocket socket = device.createRfcommSocketToServiceRecord(SERIAL)) {
+                JSONObject result;
+                try (BrickSocket socket = device.socket().open()) {
                     active = socket;
                     if (closed) return;
                     Channel.timed(clock, socket, 12000, () -> { socket.connect(); return true; });
-                    Channel link = new Channel(socket.getInputStream(), socket.getOutputStream(), socket, clock);
+                    Channel link = new Channel(socket.input(), socket.output(), socket, clock);
                     int runId = new JSONObject(raw).optInt("runId");
                     link.stop = () -> runId != 0 && interruptedRun == runId;
-                    JSONObject result = new JSONObject(api.callAttr("request_json", raw, link).toString());
-                    if (result.optBoolean("transportError")) runOnUiThread(() -> selected = null);
-                    if (result.has("battery")) {
-                        String name = device.getName();
-                        result.put("device", name == null ? "EV3" : name);
-                        runOnUiThread(() -> selected = device);
+                    result = new JSONObject(api.callAttr("request_json", raw, link).toString());
+                    if (link.failed() || result.optBoolean("transportError") || (probe && !result.has("battery"))) {
+                        selected = null;
+                        fail(id, "interrupted");
+                        return;
                     }
-                    reply(id, result.toString());
                 } finally { active = null; }
+                if (probe) {
+                    result.put("device", device.name());
+                    selected = device;
+                }
+                reply(id, result.toString());
             } catch (Exception error) {
-                if (device != null) runOnUiThread(() -> selected = null);
+                if (device != null) selected = null;
                 fail(id, device == null ? "problem" : "interrupted");
             }
         });

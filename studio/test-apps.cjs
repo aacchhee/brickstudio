@@ -1,0 +1,377 @@
+// Playwright matrix for the packaged editor with in-memory OS and EV3 boundaries.
+const assert = require('node:assert/strict');
+const {spawn} = require('node:child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const {createInterface} = require('node:readline');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require('playwright');
+const YAML = require('yaml');
+const typePython = require('./type-python.cjs');
+
+const editorUrl = pathToFileURL(path.join(__dirname, 'dist/native-editor/index.html')).href;
+const python = process.env.STUDIO_PYTHON || process.env.PYTHON || [
+  path.join(__dirname, '../.venv/Scripts/python.exe'),
+  path.join(__dirname, '../.venv/bin/python')
+].find(file => fs.existsSync(file)) || (process.platform === 'win32' ? 'python' : 'python3');
+const packs = Object.fromEntries(['en', 'nb', 'de', 'ru'].map(lang => [
+  lang, YAML.parse(fs.readFileSync(path.join(__dirname, 'locales', lang + '.yml'), 'utf8'))
+]));
+const profiles = [
+  {platform:'android', layout:'phone', viewport:{width:390, height:844}, deviceScaleFactor:2.75},
+  {platform:'android', layout:'tablet', viewport:{width:800, height:1000}, deviceScaleFactor:2},
+  ...[1, 1.5, 2].map(deviceScaleFactor => ({
+    platform:'windows', layout:deviceScaleFactor * 100 + '% DPI', deviceScaleFactor,
+    viewport:{width:1440 / deviceScaleFactor, height:960 / deviceScaleFactor}
+  }))
+];
+const recordingData = 'elapsed_ms,p1_pressed\n0,0\n50,1\n';
+const recording = 'R261228100000.csv';
+
+function host(platform) {
+  const child = spawn(python, ['-u', path.join(__dirname, '../tests/app_bridge.py')], {
+    cwd:path.join(__dirname, '..'), stdio:['pipe', 'pipe', 'inherit'],
+    env:{...process.env, PYTHONIOENCODING:'utf-8'}
+  });
+  const waiting = new Map();
+  const requests = [];
+  let nextId = 0, failed;
+  function fail(error) {
+    failed = error;
+    for (const reject of waiting.values()) reject.error(error);
+    waiting.clear();
+  }
+  createInterface({input:child.stdout}).on('line', line => {
+    try {
+      const answer = JSON.parse(line);
+      const call = waiting.get(answer.id);
+      assert.ok(call, 'Unexpected fixture response');
+      waiting.delete(answer.id);
+      if (answer.failure) call.error(Error(answer.failure));
+      else call.done(answer);
+    } catch (error) { fail(error); }
+  });
+  child.on('error', fail);
+  child.on('exit', code => fail(Error('Python bridge fixture exited with ' + code)));
+  child.stdin.on('error', fail);
+  return {
+    requests,
+    scenario:'connected',
+    call(request, scenario) {
+      if (failed) return Promise.reject(failed);
+      const id = ++nextId;
+      const entry = {request};
+      requests.push(entry);
+      return new Promise((resolve, reject) => {
+        waiting.set(id, {done:answer => {
+          Object.assign(entry, answer);
+          resolve(JSON.stringify(answer.result));
+        }, error:reject});
+        child.stdin.write(JSON.stringify({id, platform, request, scenario}) + '\n');
+      });
+    },
+    close() { child.kill(); }
+  };
+}
+
+async function runCase(browser, profile, lang) {
+  const {platform, viewport, deviceScaleFactor} = profile;
+  const android = platform === 'android';
+  const bridge = host(platform);
+  const context = await browser.newContext({
+    viewport, deviceScaleFactor, isMobile:android, hasTouch:android, offline:true
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const browserErrors = [];
+  const network = [];
+  page.on('pageerror', error => browserErrors.push(error.message));
+  page.on('request', request => {
+    if (/^https?:/.test(request.url())) network.push(request.url());
+  });
+  // Fail closed even when a browser configuration handles offline mode differently.
+  await context.route(/^https?:/, route => route.abort());
+  await page.exposeFunction('nativeCall', raw => bridge.call(JSON.parse(raw), bridge.scenario));
+  await page.addInitScript(android => {
+    if (android) window.mobile = {request(id, raw) {
+      window.nativeCall(raw).then(response => window.complete(id, response));
+    }};
+    else window.pywebview = {api:{request:window.nativeCall}};
+  }, android);
+  const locator = id => page.locator('#' + id);
+  const ui = (key, values = {}) => packs[lang].ui[key].replace(/\{(\w+)\}/g,
+    (match, name) => Object.hasOwn(values, name) ? String(values[name]) : match);
+  const requests = method => bridge.requests.filter(entry => entry.request.method === method);
+  const settled = () => page.waitForFunction(() => !busy && !stopping);
+  const visible = async id => {
+    const control = locator(id);
+    if (!(await control.isVisible())) await locator('menu').click();
+    await control.waitFor();
+    return control;
+  };
+  const click = async id => {
+    await (await visible(id)).click();
+    await settled();
+  };
+  const footer = async text => {
+    assert.equal(await page.locator('footer').innerText(), text);
+  };
+  const layout = async () => {
+    await page.waitForFunction(() => {
+      const header = document.querySelector('header');
+      const row = header.getBoundingClientRect();
+      return header.scrollWidth <= header.clientWidth + 1 &&
+        ['connect', 'play', 'simulate', 'compile', 'stopRobot'].every(id => {
+          const rect = document.getElementById(id).getBoundingClientRect();
+          return rect.width > 0 && rect.left >= row.left && rect.right <= row.right + 1 &&
+            rect.top >= row.top && rect.bottom <= row.bottom + 1;
+        });
+    });
+  };
+  const connect = async ({cancel = false, fromRun = false} = {}) => {
+    await locator(fromRun ? 'play' : 'connect').click();
+    if (!android) {
+      await locator('pair').waitFor();
+      if (cancel) await page.locator('#pair [value=cancel]').click();
+      else {
+        await locator('address').fill('AABBCCDDEEFF');
+        await page.locator('#pair [value=ok]').click();
+      }
+    }
+    await settled();
+  };
+  const disconnected = async () => {
+    assert.equal(await locator('connect').getAttribute('aria-label'), ui('connect'));
+    assert.deepEqual(await page.locator('[data-robot]:disabled').evaluateAll(buttons =>
+      buttons.map(button => button.id).sort()), ['direct', 'stopRecording', 'stopRobot', 'upload']);
+    assert.equal(await locator('physical').isVisible(), false);
+  };
+  const simulate = async () => {
+    await click('simulate');
+    await page.waitForFunction(() => /523 Hz.*784 Hz/.test(document.getElementById('events').textContent));
+    await page.waitForFunction(() => !playing);
+    if (await locator('close').isVisible()) await click('close');
+  };
+  const waitForRequest = async (method, completed) => {
+    const expires = Date.now() + 6000;
+    while (Date.now() < expires) {
+      const entry = requests(method).at(-1);
+      if (entry && Object.hasOwn(entry, 'result') === completed) return entry;
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    throw Error('Timed out waiting for ' + method + ' bridge request');
+  };
+
+  try {
+    await page.goto(editorUrl);
+    await page.waitForSelector('#play:enabled');
+    const language = await visible('language');
+    await language.selectOption(lang);
+    await page.waitForFunction(lang => document.documentElement.lang === lang, lang);
+    await settled();
+    assert.equal(await page.evaluate(() => devicePixelRatio), deviceScaleFactor);
+    assert.equal(await locator('play').getAttribute('aria-label'), ui('play'));
+    assert.equal(await locator('simulate').getAttribute('aria-label'), ui('simulate'));
+    assert.ok((await locator('canvas').textContent()).replaceAll('\u00a0', ' ').includes(packs[lang].blocks.start));
+    await layout();
+    await disconnected();
+
+    await click('compile');
+    await footer(ui('compiled', {size:84}));
+    await simulate();
+    assert.ok(requests('compile').at(-1).request.program);
+    assert.ok(requests('simulate').at(-1).request.program);
+    await click('save');
+    await footer(ui('saved'));
+    const blocksFile = requests('export').at(-1).file;
+    assert.match(blocksFile, /^from studio import classroom[^]*robot\.beep\(523,/);
+    await click('open');
+    await footer(ui('opened'));
+    assert.equal(await locator('python').getAttribute('aria-pressed'), 'true');
+    const initial = await locator('code').inputValue();
+    assert.match(initial, /^robot\.volume\(20\)\n/);
+    await click('compile');
+    await footer(ui('compiled', {size:84}));
+    await simulate();
+    assert.equal(requests('compile').at(-1).request.source, initial);
+    assert.equal(requests('simulate').at(-1).request.source, initial);
+    const annotated = '# Føler · Датчик · Gerät\n' + initial;
+    await typePython(page, annotated);
+    await click('save');
+    const pythonFile = requests('export').at(-1).file;
+    assert.match(pythonFile, /\n    # Føler · Датчик · Gerät\n/);
+    await click('open');
+    assert.equal(await locator('code').inputValue(), annotated);
+    await click('blocks');
+    await click('save');
+    assert.equal(requests('export').at(-1).file, pythonFile);
+
+    await click('guides');
+    await page.waitForFunction(() => !document.documentElement.classList.contains('expanded'));
+    const {url} = await waitForRequest('guide', true);
+    assert.deepEqual(requests('guide').map(entry => entry.request.language), [lang]);
+    assert.equal(url, 'https://aacchhee.github.io/brickstudio/editor/build.html?view=guides&lang=' + lang);
+
+    assert.equal(await page.evaluate(() => typeof AIFeedback), 'undefined');
+    await click('ai');
+    const ai = page.locator('#ai-feedback-settings[open]');
+    await ai.waitFor();
+    assert.ok((await ai.innerText()).includes(ui('aiSettings')));
+    await page.keyboard.press('Escape');
+    await ai.waitFor({state:'hidden'});
+    await click('python');
+    await typePython(page, 'robot.wiat(1)');
+    await page.waitForSelector('#problems:not([hidden]) .bar');
+    await page.locator('#problems .bar').click();
+    const ask = page.locator('#problems .ask');
+    assert.equal(await ask.innerText(), ui('askAI'));
+    await ask.click();
+    await ai.waitFor();
+    await page.keyboard.press('Escape');
+    await ai.waitFor({state:'hidden'});
+    await page.evaluate(() => AIFeedback.saveConfig({...AIFeedback.loadConfig(), mode:'copy'}));
+    await ask.click();
+    await page.locator('#problems .ai-feedback-prompt').waitFor();
+    await typePython(page, initial);
+    await click('blocks');
+
+    await click('mapPorts');
+    await locator('wiringDialog').waitFor();
+    assert.ok(await locator('scanPorts').isDisabled());
+    await locator('wireModel').selectOption('discovery');
+    const places = page.locator('#wireFields select');
+    await locator('useGuide').click();
+    assert.ok((await places.evaluateAll(items => items.map(item => item.value))).includes(''));
+    await locator('closeWiring').click();
+
+    if (!android) {
+      await connect({cancel:true});
+      assert.equal(requests('connect').length, 0);
+      await disconnected();
+    }
+    bridge.scenario = 'noBluetooth';
+    await connect();
+    await footer(ui(android ? 'pairFirst' : 'portOpenFailed'));
+    await disconnected();
+    if (android) {
+      bridge.scenario = 'denied';
+      await connect();
+      await footer(ui('allow'));
+      await disconnected();
+    }
+    bridge.scenario = 'wrongBrick';
+    await connect();
+    await footer(ui(android ? 'noBatteryReply' : 'portOpenFailed'));
+    await disconnected();
+    assert.equal(requests('play').length, 0);
+
+    bridge.scenario = 'connected';
+    await connect({fromRun:true});
+    await footer(ui('battery'));
+    assert.equal(requests('play').length, 0, 'Connecting from Run only connects');
+    assert.match(await locator('connect').getAttribute('aria-label'), /93/);
+    assert.ok(await locator('stopRobot').isEnabled());
+    await layout();
+    await click('play');
+    await footer(ui('played'));
+    assert.ok(requests('play').at(-1).request.program);
+    assert.ok(requests('play').at(-1).result.size > 0);
+    await click('stopRobot');
+    await footer(ui('noLesson'));
+    assert.equal(requests('stop').at(-1).result.stopped, false);
+
+    await click('mapPorts');
+    await locator('scanPorts').click();
+    await settled();
+    assert.equal(await locator('wireScanInfo').innerText(), ui('wireScan'));
+    assert.equal(await locator('wireSockets').isVisible(), true);
+    const motors = page.locator('#wireFields select').filter({has:page.locator('option[value="A"]')});
+    assert.ok(await motors.count() >= 2);
+    await motors.nth(0).selectOption('B');
+    await motors.nth(1).selectOption('B');
+    assert.ok((await locator('wireStatus').innerText()).includes(ui('wireConflict', {port:'B'})));
+    await locator('closeWiring').click();
+
+    await click('recordings');
+    assert.ok(await locator('dataDialog').isVisible());
+    const saveCsv = page.locator('#savedRuns button:enabled');
+    const partialCsv = page.locator('#savedRuns button:disabled');
+    assert.equal(await saveCsv.innerText(), ui('captureSave'));
+    assert.equal(await partialCsv.innerText(), ui('capturePartial'));
+    await saveCsv.click();
+    await settled();
+    assert.equal(await locator('dataMessage').innerText(), ui('captureCopy', {rows:2}));
+    assert.equal(requests('exportCsv').at(-1).request.name, recording);
+    assert.equal(requests('exportCsv').at(-1).file, recordingData);
+    await locator('closeData').click();
+    await click('save');
+    assert.equal(requests('export').at(-1).request.name, requests('export')[0].request.name);
+
+    await click('python');
+    await typePython(page, "robot.motor_at('C', 1, 'seconds', 20)");
+    bridge.scenario = 'wiring';
+    await click('play');
+    const mismatch = requests('play').at(-1).result.mismatch;
+    assert.deepEqual(mismatch, {port:'C', allowed:[7, 8], found:126});
+    await footer(ui('wiringMismatch', {
+      port:'C', need:ui('devMotor'), found:ui('devEmpty'), hint:ui('devAt', {ports:'A, B, D'})
+    }));
+    await typePython(page, initial);
+    bridge.scenario = 'stop';
+    await locator('play').click();
+    const running = await waitForRequest('play', false);
+    assert.equal(running.request.source, initial);
+    assert.ok(await locator('stopRobot').isEnabled());
+    await click('stopRobot');
+    await footer(ui('robotStopped'));
+    assert.equal(requests('interrupt').at(-1).request.runId, running.request.runId);
+    assert.deepEqual(running.result, {stopped:true});
+    await layout();
+
+    bridge.scenario = 'drop';
+    await locator('play').click();
+    const lost = await waitForRequest('play', false);
+    await bridge.call({method:'release'}, bridge.scenario);
+    await settled();
+    await footer(ui('interrupted'));
+    assert.ok(lost.result?.error);
+    await disconnected();
+    await simulate();
+
+    assert.ok(bridge.requests.filter(entry => entry.request.method !== 'init' &&
+      entry.request.method !== 'release').every(entry => entry.request.lang === lang));
+    assert.deepEqual(browserErrors, []);
+    assert.deepEqual(network, []);
+  } finally {
+    await context.close();
+    bridge.close();
+  }
+}
+
+(async () => {
+  const browser = await chromium.launch({
+    ...(process.env.STUDIO_CHROMIUM ? {executablePath:process.env.STUDIO_CHROMIUM} : {channel:'chromium'}),
+    args:['--disable-background-networking']
+  });
+  try {
+    const selected = process.env.STUDIO_APP_CASE;
+    const cases = profiles.flatMap(profile => Object.keys(packs).map(lang => ({
+      profile, lang, name:profile.platform + ' ' + profile.layout + ' ' + lang
+    }))).filter(({name}) => !selected || name.includes(selected));
+    assert.ok(cases.length, 'No matching native editor cases');
+    const failures = [];
+    // Keep the browser responsive when several fresh contexts load Blockly and Monaco.
+    for (let offset = 0; offset < cases.length; offset += 3) {
+      await Promise.all(cases.slice(offset, offset + 3).map(async ({profile, lang, name}) => {
+        try {
+          await runCase(browser, profile, lang);
+          console.log('Passed ' + name);
+        } catch (error) {
+          failures.push(name);
+          console.error(name, error);
+        }
+      }));
+    }
+    assert.deepEqual(failures, [], 'Native editor cases that failed');
+  } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

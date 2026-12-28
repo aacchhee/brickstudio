@@ -15,6 +15,7 @@ public final class Channel {
     private final OutputStream output;
     private final Closeable owner;
     private final ScheduledExecutorService clock;
+    private boolean failed;
 
     Channel(InputStream input, OutputStream output, Closeable owner, ScheduledExecutorService clock) {
         this.input = new DataInputStream(input);
@@ -27,6 +28,8 @@ public final class Channel {
     public boolean stopRequested() { return stop.getAsBoolean(); }
 
     public int timeoutMillis() { return 5000; }
+
+    boolean failed() { return failed; }
 
     static void close(Closeable resource) {
         if (resource != null) {
@@ -53,16 +56,22 @@ public final class Channel {
     }
 
     public byte[] exchange(byte[] frame) throws IOException {
-        return timed(clock, owner, timeoutMillis(), () -> {
-            output.write(frame);
-            output.flush();
-            int size = input.readUnsignedByte() | (input.readUnsignedByte() << 8);
-            if (size < 3 || size > 1022) throw new IOException("Invalid EV3 frame size");
-            byte[] reply = new byte[size + 2];
-            reply[0] = (byte) size;
-            reply[1] = (byte) (size >>> 8);
-            input.readFully(reply, 2, size);
-            return reply;
-        });
+        if (failed) throw new IOException("EV3 connection lost");
+        try {
+            return timed(clock, owner, timeoutMillis(), () -> {
+                output.write(frame);
+                output.flush();
+                int size = input.readUnsignedByte() | (input.readUnsignedByte() << 8);
+                if (size < 3 || size > 1022) throw new IOException("Invalid EV3 frame size");
+                byte[] reply = new byte[size + 2];
+                reply[0] = (byte) size;
+                reply[1] = (byte) (size >>> 8);
+                input.readFully(reply, 2, size);
+                return reply;
+            });
+        } catch (IOException error) {
+            failed = true;
+            throw error;
+        }
     }
 }
