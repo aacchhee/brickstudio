@@ -95,12 +95,12 @@ A lesson that reads only once at startup will see the initial value. Use a wait 
 
 ## Block coverage and boundaries
 
-The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 118 operations, including convenience blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
+The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 120 operations, including convenience blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
 
 | Palette | Operations | Offline behavior |
 | --- | ---: | --- |
-| Motors | 12 | Timed or measured movement, turning to an angle, ports, direction, speed, power, stop settings, encoder reset and readings |
-| Movement | 11 | Wheel selection, steering and tank moves, start, stop, speed and braking |
+| Motors | 13 | Running until a condition, timed or measured movement, turning to an angle, ports, direction, speed, power, stop settings, encoder reset and readings |
+| Movement | 12 | Driving until a condition, wheel selection, steering and tank moves, start, stop, speed and braking |
 | Display | 8 | Temporary and persistent images, line or coordinate text, lines, dots, clear and status light |
 | Sound | 7 | Four local effect presets, timed and continuous tones, note names, stop and volume |
 | Events | 11 | Start, sensor and timer edges, conditions, receiving, sending and waiting for messages |
@@ -154,6 +154,15 @@ In a number field, type either `0.75` or `0,75` for three quarters of a second o
 **One full turn is 360°.** Choose degrees or turns before entering the amount. You can enter fractions, negative numbers or variables. Switching the unit or reference point keeps the number in the block. The EV3 program rounds the resulting target to the nearest whole degree. The simulator uses the fractional target during motion.
 
 In Python, `robot.motor_to('D', 360, 15)` runs motor D to 360° at 15% speed. `robot.motor_to('D', robot.degrees('D') + turns * 360, 15)` runs it by the number of turns stored in `turns`. When opened in blocks, an expression that adds an amount to the same motor’s counter selects **by**. Multiplying that amount by 360 selects turns.
+
+**Drive until** and **run motor … until** hold their own stop condition. They come first in their menus, under **Stops by itself**. Blocks that start a motor and let the program go on stand below, under the name of the block that stops them.
+
+- Drop any condition into the slot. An empty slot goes back to touch sensor 1.
+- If the condition is already true, nothing moves.
+- If it never comes true, the motors go on until **Stop** or **Back**. For a time limit use **reset timer** first and add **or timer > 10** to the condition.
+- Speed and steering are read again on the way. With a sensor in the steering slot, one block follows a line. The EV3 gets a new command only when a value changes.
+
+In Python they are `robot.drive_until(robot.color_is(3, 'black'), 0, 25)`, with the condition, steering and speed, and `robot.motor_until('A', robot.pressed(1), 25)`, with the motor, condition and speed. A line follower is `robot.drive_until(robot.pressed(1), (robot.reflection(3) - 40) * 0.6, 25)`. Steering has the same sign and range as in the block.
 
 **Steering** is a number without units. At positive speed, 0 drives straight, negative values turn left and positive values turn right. At −50 or +50 the inside wheel stops. At −100 or +100 the wheels turn in opposite directions and the robot spins in place. Speed is a separate percentage.
 
