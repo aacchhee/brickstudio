@@ -477,6 +477,42 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
   #piano button { min-height:38px }
 }
 
+/* Symbols on blocks, in menus and in the panel for direction and speed. */
+#canvas .symbol { fill:none; stroke:#1c2740; stroke-width:2.7; stroke-linecap:round; stroke-linejoin:round; pointer-events:none }
+#canvas .blocklyShadow:is(.lit_turn,.lit_pace,.lit_spin) .blocklyText { fill:#1c2740 }
+.colorName { display:flex; align-items:center; gap:8px }
+.symbolText { display:grid } .symbolText svg { width:26px; height:26px }
+#drive { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--size); display:flex; flex-wrap:wrap; justify-content:center; gap:8px 34px; padding:9px 12px 12px;
+  max-height:78%; overflow:auto; color:var(--ink); background:#fbf8fc; border-top:3px solid var(--tone); box-shadow:0 -8px 26px #22305622 }
+#drive[hidden] { display:none }
+#drive button { min-height:42px; min-width:0; padding:3px 9px }
+#drive button[aria-pressed=true] { color:white; background:var(--tone); border-color:var(--tone) }
+#drive .part { display:flex; flex-direction:column; gap:8px; width:410px; max-width:100% }
+#drive .typed { align-self:start; font-size:17px; font-weight:700; text-decoration:underline dotted; text-underline-offset:4px }
+#drive .paceTop { display:flex; align-items:center; gap:8px }
+#drive .done { position:absolute; top:9px; right:12px; color:white; background:var(--accent); border-color:var(--accent) }
+#drive .choices { display:flex; gap:5px }
+#drive .choices button { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:52px; padding:3px; font-size:13px; font-variant-numeric:tabular-nums }
+#drive .ways button { flex-direction:row; gap:7px; min-height:42px; font-size:15px }
+#drive .slide { width:100%; height:34px; margin:0; accent-color:var(--tone) }
+#drive .road { width:100%; height:clamp(92px,calc(24vh / var(--size)),190px); background:white; border:1px solid #dcd3e0; border-radius:12px; touch-action:none; cursor:grab }
+#drive .path { fill:none; stroke:var(--tone); stroke-width:5; stroke-linecap:round; stroke-linejoin:round }
+#drive .rut { fill:none; stroke:var(--tone); stroke-opacity:.3; stroke-width:4; stroke-dasharray:5 5 }
+#drive .grip { fill:var(--tone); fill-opacity:.18; stroke:var(--tone); stroke-width:2 }
+#drive .body { fill:#eef1f7; stroke:#33415f; stroke-width:2 }
+#drive .wheel { fill:#33415f }
+#drive .nose { fill:none; stroke:#33415f; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round }
+.tiny #drive { padding:7px 6px 9px; gap:6px }
+.tiny #drive .choices button { min-height:46px }
+.tiny #drive .done span { display:none }
+@media(max-height:480px) {
+  #drive { max-height:86%; gap:5px 12px; padding-block:5px 7px; flex-wrap:nowrap }
+  #drive .part { gap:4px }
+  #drive .road { height:84px }
+  #drive button,#drive .choices button { min-height:38px }
+  #drive .slide { height:26px }
+}
+
 #value { width:22rem; margin-top:8vh; color:var(--ink) }
 #value label { display:block; margin:0 0 9px; font-size:16px; font-weight:600 }
 #value form>div:not(.actions) { display:flex; gap:7px }

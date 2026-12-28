@@ -592,9 +592,9 @@ let browser, page, file;
     return {menu,chosen,same,words,emptied,pressed,moves:result.events.filter(e => e[1] === 'move').length,seconds:result.seconds};
   });
   assert.deepEqual(stops.menu[0].slice(0,2),['Stops by itself','ev_motor_until']);
-  assert.deepEqual(stops.menu[1],['Stops by itself','ev_drive_until','ev_drive','ev_move','ev_steer','ev_tank',
-    'Keeps driving until “stop moving”','ev_start_drive','ev_start_steer','ev_start_tank','ev_stop_moving',
-    'Settings','ev_move_speed','ev_wheels','ev_move_brake']);
+  assert.deepEqual(stops.menu[1],['Stops by itself','ev_drive_until','ev_drive','ev_tank',
+    'Keeps driving until “stop moving”','ev_start_drive','ev_start_tank','ev_stop_moving',
+    'Settings','ev_wheels','ev_move_brake']);
   assert.deepEqual(stops.chosen,['ev_drive_until','ev_pressed',true]);
   assert.ok(stops.same);
   assert.deepEqual(stops.words,['drive until (sensor 3 sees black) · speed 25 % · steering 0',

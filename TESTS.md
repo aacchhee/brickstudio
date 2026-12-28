@@ -12,6 +12,7 @@
 - [Brick Studio](tests) checks lessons, file exchange, indentation, text
   preservation, bytecode from blocks, diagnostics, Python, previews, practice
   and transport. Browser tests cover the editor, guide reader, custom blocks, the piano,
+  the panel for direction and speed,
   step reviews, AI feedback and the full offline website. Android runs channel tests and
   exercises embedded Python, WebView, file intents, pairing failures and Stop
   in an isolated API 35 emulator. It checks that Connect, port reads, Run

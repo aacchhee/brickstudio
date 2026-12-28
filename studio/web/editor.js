@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const panel = document.querySelector('aside');
 const samples = {
   touch:"if robot.pressed(1):\n    robot.write('Hello!', 1)\n    robot.beep(660, 0.2)\nelse:\n    robot.write('Try touch 1', 1)",
-  loops:"robot.move_speed(20)\nfor _ in range(3):\n    robot.move('forward', 1, 'seconds')\n    robot.steer(100, 0.5, 'rotations')",
+  loops:"for _ in range(3):\n    robot.drive(0, 1, 'seconds', 20)\n    robot.drive(100, 0.5, 'rotations', 20)",
   message:"with robot.start():\n    robot.broadcast_wait('go')\n    robot.led('green')\nwith robot.receive('go'):\n    robot.image('smile')\n    robot.beep(523, 0.15)"
 };
 let editor, files, problems, python = false, busy = false, ticket = 0, connected = null;
@@ -230,6 +230,7 @@ function showPanel(open) {
 }
 function switchTo(py) {
   Piano.close();
+  DrivePanel.close();
   python = py;
   $('canvas').hidden = py;
   $('surface').hidden = py;
@@ -514,6 +515,7 @@ async function start() {
     const snapshot = editor.snapshot(), zoom = editor.workspace.scale;
     const showing = panel.classList.contains('shown');
     Piano.close();
+    DrivePanel.close();
     removeZoom();
     editor.workspace.dispose();
     $('pan').hidden = true;
