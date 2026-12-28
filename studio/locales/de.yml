@@ -532,6 +532,7 @@ ui:
   reloadSerial: "Lade Brick Studio neu und wähle erneut „EV3 verbinden“. Studio speichert dein Programm vorher im Browser."
   blockedSerial: "Gehe online und öffne Brick Studio in einem eigenen Tab. Erlaube der Seite, Daten zu speichern. Versuche es dann erneut."
   switchBrick: "Verbindung mit einem anderen Stein wird hergestellt. Drücke am bisherigen EV3 die Zurück-Taste, um ihn zu stoppen."
+  previousBrick: "Drücke am bisherigen EV3 die Zurück-Taste, um ihn zu stoppen."
   openingPort: "Verbindung zum EV3 wird aufgebaut …"
   readingBattery: "Akkustand des EV3 wird geprüft …"
   disconnect: "Verbindung trennen"

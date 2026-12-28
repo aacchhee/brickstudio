@@ -459,7 +459,8 @@ public final class OfflineTest {
             choose(app, "First");
             footer(app, "battery");
             choose(app, "Next");
-            footer(app, "portScanFailed");
+            until(app, "!busy && document.querySelector('footer').textContent === " +
+                    "t('previousBrick') + ' ' + t('portScanFailed')");
             assertTrue(original.closed);
             assertTrue(badPorts.closed);
             assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled"));

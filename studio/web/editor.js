@@ -689,6 +689,7 @@ async function start() {
     }
     // Stop must never queue against a different brick while changing targets.
     const previous=connected;
+    const reminder=previous && !window.browserStudio ? t('previousBrick')+' ' : '';
     if (!window.browserStudio) {
       connected=null;
       renderConnection();
@@ -707,11 +708,14 @@ async function start() {
       if (error.key==='cancelled' && !window.browserStudio) {
         connected=previous;
         renderConnection();
+      } else if (reminder) {
+        status(reminder+error.message,true);
+        return;
       }
       throw error;
     }
     renderConnection();
-    status(t('battery'));
+    status((previous?.device===connected.device ? '' : reminder)+t('battery'));
   });
   for (const [method,done] of Object.entries({play:'played',upload:'uploaded',direct:'streamed'})) $(method).onclick = action(async () => {
     const start=stopCount, device=connected;

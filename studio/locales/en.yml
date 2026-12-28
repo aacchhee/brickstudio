@@ -532,6 +532,7 @@ ui:
   reloadSerial: "Reload Brick Studio, then choose Connect EV3 again. Studio will save your program here before reloading."
   blockedSerial: "Go online and open Brick Studio in its own tab. Allow the site to save data, then try again."
   switchBrick: "Connecting to another brick. Press Back on the previous EV3 to stop it."
+  previousBrick: "Press Back on the previous EV3 to stop it."
   openingPort: "Connecting to the EV3…"
   readingBattery: "Checking the EV3 battery…"
   disconnect: "Disconnect"

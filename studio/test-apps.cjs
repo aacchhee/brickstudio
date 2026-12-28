@@ -119,7 +119,7 @@ async function runCase(browser, profile, lang) {
     } else network.push(url);
     return route.abort();
   });
-  let holdPairing, heldReply, delayedLink;
+  let holdPairing, heldReply, delayedLink, stillRunning=false;
   await page.exposeFunction('workerResult',async (request,result)=>{
     bridge.requests.push({request,result,worker:true});
     if (request.method === heldReply?.method) await heldReply.wait;
@@ -130,6 +130,10 @@ async function runCase(browser, profile, lang) {
     if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,1);
     if (request.method === 'connect' && holdPairing) await holdPairing;
     const result = await bridge.call(request, bridge.scenario);
+    if (stillRunning && request.method==='play') {
+      assert.ok(JSON.parse(result).size>0);
+      return JSON.stringify({...JSON.parse(result),running:true});
+    }
     if (request.method === 'guideLink' && delayedLink) {
       await delayedLink;
       return JSON.stringify({error:'problem'});
@@ -647,6 +651,8 @@ async function runCase(browser, profile, lang) {
     if (await locator('close').isVisible()) await click('close');
     bridge.scenario = 'connected';
     await connect();
+    // Let the battery resize the toolbar and move Save to its final menu.
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
     const exportsBeforeStop=requests('export').length;
     await refusedStopDuring('wrap', await visible('save'));
     assert.equal(requests('export').length,exportsBeforeStop,'Save covered the Stop result');
@@ -665,6 +671,10 @@ async function runCase(browser, profile, lang) {
     bridge.scenario = 'connected';
     await connect();
     await footer(ui('battery'));
+    stillRunning=true;
+    await click('play');
+    await footer(ui('onRobot'));
+    stillRunning=false;
     // While a new target is being probed, Stop cannot be queued for that brick.
     const stops = requests('stop').length;
     let resume;
@@ -680,7 +690,7 @@ async function runCase(browser, profile, lang) {
       await switching;
     }
     assert.equal(requests('stop').length, stops);
-    await footer(ui(android ? 'allow' : 'portOpenFailed'));
+    await footer(ui('previousBrick')+' '+ui(android ? 'allow' : 'portOpenFailed'));
     await disconnected();
     const lastPlay = requests('play').length;
     await connect({fromRun:true});
