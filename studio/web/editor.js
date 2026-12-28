@@ -660,7 +660,14 @@ async function start() {
       status(t(previous ? 'switchBrick' : 'openingPort'));
     }
     try {
-      connected = await send('connect',{address:$('address').value});
+      const result = await send('connect',{address:$('address').value});
+      if (result.disconnected) {
+        connected = null;
+        renderConnection();
+        status(t('disconnected'));
+        return;
+      }
+      connected = result;
     } catch (error) {
       if (error.key==='cancelled' && !window.browserStudio) {
         connected=previous;

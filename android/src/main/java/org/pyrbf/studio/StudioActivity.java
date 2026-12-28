@@ -44,7 +44,10 @@ public final class StudioActivity extends Activity {
     private final java.util.concurrent.ScheduledExecutorService clock =
             Executors.newSingleThreadScheduledExecutor();
     private WebView view;
-    private volatile PairedBrick selected;
+    // The worker owns the connection. Each queued command captures the exact
+    // session, so a later choice of even the same brick cannot inherit a Run.
+    private record Session(PairedBrick device, Channel link) {}
+    private volatile Session selected;
     private volatile Closeable active;
     private volatile boolean closed;
     private volatile int interruptedRun;
@@ -213,12 +216,12 @@ public final class StudioActivity extends Activity {
                         case "upload":
                         case "direct":
                         case "play":
-                            PairedBrick device = selected;
-                            if (device == null) {
+                            Session session = selected;
+                            if (session == null) {
                                 fail(id, "chooseFirst");
                                 return;
                             }
-                            submit(id, raw, device, false);
+                            submit(id, raw, session);
                             break;
                         case "guide":
                             Uri guides = Uri.parse("https://aacchhee.github.io/brickstudio/editor/build.html").buildUpon()
@@ -239,16 +242,24 @@ public final class StudioActivity extends Activity {
                                     "exportCsv".equals(req.getString("method")) ? "text/csv" : pythonMimeType())
                                 .putExtra(Intent.EXTRA_TITLE, req.optString("name", "my_lesson.py")));
                             break;
-                        default: submit(id, raw, null, false);
+                        default: submit(id, raw, null);
                     }
                 } catch (Exception error) { fail(id, "problem"); }
             });
         }
     }
 
-    private void pairingFailed(int id, String message) {
+    private void disconnect() {
         selected = null;
-        fail(id, message);
+        Channel.close(active);
+        active = null;
+    }
+
+    private void pairingFailed(int id, String message) {
+        worker.execute(() -> {
+            disconnect();
+            fail(id, message);
+        });
     }
 
     private void connect(int id) {
@@ -281,10 +292,17 @@ public final class StudioActivity extends Activity {
                 var d = devices.get(i);
                 labels[i] = d.name() + "   ·   " + d.address().substring(12);
             }
-            new AlertDialog.Builder(this).setTitle(this.labels.optString("pair"))
-                .setItems(labels, (dialog, index) ->
-                    submit(id, "{\"method\":\"battery\",\"scan\":true}", devices.get(index), true))
-                .setOnCancelListener(dialog -> fail(id, "cancelled")).show();
+            var picker = new AlertDialog.Builder(this).setTitle(this.labels.optString("pair"))
+                .setItems(labels, (dialog, index) -> worker.execute(() -> probe(id, devices.get(index))))
+                .setOnCancelListener(dialog -> fail(id, "cancelled"));
+            if (selected != null) {
+                picker.setNegativeButton(this.labels.optString("disconnect"), (dialog, which) ->
+                    worker.execute(() -> {
+                        disconnect();
+                        reply(id, "{\"disconnected\":true}");
+                    }));
+            }
+            picker.show();
         } catch (SecurityException e) { pairingFailed(id, "allow"); }
     }
 
@@ -365,44 +383,83 @@ public final class StudioActivity extends Activity {
         } catch (RuntimeException e) { return ""; }
     }
 
-    private void submit(int id, String raw, PairedBrick device, boolean probe) {
+    private com.chaquo.python.PyObject api() {
+        synchronized (Python.class) {
+            if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
+        }
+        return Python.getInstance().getModule("studio.api");
+    }
+
+    private JSONObject request(String raw, Channel link) throws Exception {
+        int runId = new JSONObject(raw).optInt("runId");
+        link.stop = () -> runId != 0 && interruptedRun == runId;
+        var result = new JSONObject(api().callAttr("request_json", raw, link).toString());
+        if (link.failed() || result.optBoolean("transportError")) throw new IOException("Lost EV3 reply");
+        return result;
+    }
+
+    private void probe(int id, PairedBrick device) {
+        // Only an explicit, read-only Connect can replace a stale socket.
+        // Never reconnect and replay a lesson, an upload or a Stop.
+        boolean reuse = selected != null && selected.device().address().equals(device.address());
+        while (!closed) {
+            String failure = "portOpenFailed";
+            try {
+                Channel link;
+                if (reuse) {
+                    link = selected.link();
+                } else {
+                    disconnect();
+                    BrickSocket socket = device.socket().open();
+                    active = socket;
+                    if (closed) {
+                        disconnect();
+                        return;
+                    }
+                    Channel.timed(clock, socket, 12000, () -> { socket.connect(); return true; });
+                    link = new Channel(socket.input(), socket.output(), socket, clock);
+                }
+                failure = "noBatteryReply";
+                var result = request("{\"method\":\"battery\"}", link);
+                if (!result.has("battery")) throw new IOException("No battery reading");
+                failure = "portScanFailed";
+                var ports = request("{\"method\":\"ports\"}", link);
+                result.put("ports", ports.getJSONObject("ports"));
+                result.put("device", device.name());
+                selected = new Session(device, link);
+                reply(id, result.toString());
+                return;
+            } catch (SecurityException denied) {
+                disconnect();
+                fail(id, "allow");
+                return;
+            } catch (Exception error) {
+                disconnect();
+                if (!reuse) {
+                    fail(id, failure);
+                    return;
+                }
+                reuse = false;
+            }
+        }
+    }
+
+    private void submit(int id, String raw, Session session) {
         worker.execute(() -> {
-            if (device != null && !probe && selected != device) {
+            if (closed) return;
+            if (session != null && selected != session) {
                 fail(id, "interrupted");
                 return;
             }
             try {
-                synchronized (Python.class) {
-                    if (!Python.isStarted()) Python.start(new AndroidPlatform(getApplicationContext()));
+                if (session == null) {
+                    reply(id, api().callAttr("request_json", raw).toString());
+                } else {
+                    reply(id, request(raw, session.link()).toString());
                 }
-                var api = Python.getInstance().getModule("studio.api");
-                if (device == null) {
-                    reply(id, api.callAttr("request_json", raw).toString());
-                    return;
-                }
-                JSONObject result;
-                try (BrickSocket socket = device.socket().open()) {
-                    active = socket;
-                    if (closed) return;
-                    Channel.timed(clock, socket, 12000, () -> { socket.connect(); return true; });
-                    Channel link = new Channel(socket.input(), socket.output(), socket, clock);
-                    int runId = new JSONObject(raw).optInt("runId");
-                    link.stop = () -> runId != 0 && interruptedRun == runId;
-                    result = new JSONObject(api.callAttr("request_json", raw, link).toString());
-                    if (link.failed() || result.optBoolean("transportError") || (probe && !result.has("battery"))) {
-                        selected = null;
-                        fail(id, "interrupted");
-                        return;
-                    }
-                } finally { active = null; }
-                if (probe) {
-                    result.put("device", device.name());
-                    selected = device;
-                }
-                reply(id, result.toString());
             } catch (Exception error) {
-                if (device != null) selected = null;
-                fail(id, device == null ? "problem" : "interrupted");
+                if (session != null) disconnect();
+                fail(id, session == null ? "problem" : "interrupted");
             }
         });
     }

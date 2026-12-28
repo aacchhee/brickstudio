@@ -14,7 +14,9 @@
   and transport. Browser tests cover the editor, guide reader, custom blocks,
   step reviews, AI feedback and the full offline website. Android runs channel tests and
   exercises embedded Python, WebView, file intents, pairing failures and Stop
-  in an isolated API 35 emulator. The upgrade check verifies rejection of
+  in an isolated API 35 emulator. It checks that Connect, port reads, Run
+  and Stop reuse a verified socket, a dropped first Run is never retried,
+  and switching, disconnecting and closing release the socket. The upgrade check verifies rejection of
   the v0.2.1 certificate and saves a lesson across a same-signer update.
   Windows marks the ZIP and its single executable as Internet downloads and runs
   the extracted app as a fresh standard user in a path with spaces and Norwegian

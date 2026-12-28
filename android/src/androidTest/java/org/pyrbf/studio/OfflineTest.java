@@ -320,19 +320,114 @@ public final class OfflineTest {
             assertEquals("true", eval(app, "connected === null && $('scanPorts').disabled"));
 
             var lost = new BrickLink() {
-                @Override protected byte[] answer(byte[] frame) { return new byte[0]; }
+                int calls;
+                @Override protected byte[] answer(byte[] frame) throws IOException {
+                    // Battery and ports reply. The very first Run loses the link.
+                    if (++calls > 2) return new byte[0];
+                    return super.answer(frame);
+                }
             };
-            var sockets = List.of(new BrickLink(), lost).iterator();
+            var attempts = new java.util.concurrent.atomic.AtomicInteger();
+            var restored = new BrickLink();
             setBluetooth(app, true, true, new StudioActivity.PairedBrick(
-                    "Test EV3", "00:00:00:00:00:02", sockets::next));
+                    "Test EV3", "00:00:00:00:00:02", () -> switch (attempts.incrementAndGet()) {
+                        case 1 -> lost;
+                        case 2 -> throw new IOException("Bluetooth unavailable");
+                        default -> restored;
+                    }));
             choose(app, "Test EV3");
             until(app, "!busy && connected?.battery === 37");
-            eval(app, "$('readPorts').click()");
+            assertFalse(lost.closed);
+            eval(app, "$('play').click()");
             footer(app, "interrupted");
             assertTrue(lost.closed);
+            assertEquals(3, lost.calls);
+            assertEquals(1, attempts.get());
             assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled && $('physical').hidden"));
             eval(app, "send('stop').catch(e => window.nativeStopError = e.key)");
             until(app, "window.nativeStopError === 'chooseFirst'");
+            choose(app, "Test EV3");
+            footer(app, "portOpenFailed");
+            assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled"));
+            choose(app, "Test EV3");
+            footer(app, "battery");
+            assertEquals(3, attempts.get());
+            assertFalse(restored.closed);
+        }
+    }
+
+    @Test public void keepCheckedSocketUntilExplicitDisconnectOrFailure() throws Exception {
+        var first = new BrickLink() {
+            int packets;
+            volatile boolean stale;
+            @Override protected byte[] answer(byte[] frame) throws IOException {
+                packets++;
+                return stale ? new byte[0] : super.answer(frame);
+            }
+        };
+        var second = new BrickLink();
+        var last = new BrickLink();
+        try (var app = fresh()) {
+            var sockets = List.of(first, second, last).iterator();
+            setBluetooth(app, true, true, new StudioActivity.PairedBrick(
+                    "Test EV3", "00:00:00:00:00:02", sockets::next));
+            choose(app, "Test EV3");
+            footer(app, "battery");
+            eval(app, "$('readPorts').click()");
+            until(app, "!busy && connected?.battery === 37");
+            assertEquals(3, first.packets);
+            choose(app, "Test EV3");
+            footer(app, "battery");
+            assertEquals(5, first.packets);
+            assertFalse(first.closed);
+            first.stale = true;
+            choose(app, "Test EV3");
+            footer(app, "battery");
+            assertTrue(first.closed);
+            assertFalse(second.closed);
+            eval(app, "$('connect').click()");
+            var tapped = new java.util.concurrent.atomic.AtomicBoolean();
+            for (int i = 0; i < 60 && !tapped.get(); i++) {
+                app.onActivity(activity -> {
+                    for (var root : WindowInspector.getGlobalWindowViews()) {
+                        View button = root.findViewById(android.R.id.button2);
+                        if (button != null && button.isShown() && button.performClick()) {
+                            tapped.set(true);
+                            return;
+                        }
+                    }
+                });
+                Thread.sleep(100);
+            }
+            assertTrue(tapped.get());
+            footer(app, "disconnected");
+            assertTrue(second.closed);
+            assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled"));
+            choose(app, "Test EV3");
+            footer(app, "battery");
+            assertFalse(last.closed);
+        }
+        assertTrue(last.closed);
+    }
+
+    @Test public void portProbeFailureClosesSocketBeforeSwitching() throws Exception {
+        try (var app = fresh()) {
+            var badPorts = new BrickLink() {
+                @Override protected byte[] answer(byte[] frame) throws IOException {
+                    return frame[5] == 16 ? new byte[0] : super.answer(frame);
+                }
+            };
+            var original = new BrickLink();
+            setBluetooth(app, true, true,
+                    new StudioActivity.PairedBrick("First", "00:00:00:00:00:01", () -> original),
+                    new StudioActivity.PairedBrick("Next", "00:00:00:00:00:02", () -> badPorts));
+            choose(app, "First");
+            footer(app, "battery");
+            choose(app, "Next");
+            footer(app, "portScanFailed");
+            assertTrue(original.closed);
+            assertTrue(badPorts.closed);
+            assertEquals("true", eval(app, "connected === null && $('stopRobot').disabled"));
         }
     }
 
@@ -342,9 +437,10 @@ public final class OfflineTest {
             var resume = new CountDownLatch(1);
             var stopped = new CountDownLatch(1);
             var run = new BrickLink() {
-                int direct;
+                int direct, probes;
                 byte[] image;
                 @Override protected byte[] answer(byte[] frame) throws IOException {
+                    if (++probes <= 2) return super.answer(frame);
                     if (frame[4] == 1) {
                         byte op = frame[5];
                         return switch (op & 255) {
@@ -392,7 +488,7 @@ public final class OfflineTest {
                     };
                 }
             };
-            var sockets = List.of(new BrickLink(), run).iterator();
+            var sockets = List.of(run).iterator();
             setBluetooth(app, true, true, new StudioActivity.PairedBrick(
                     "Test EV3", "00:00:00:00:00:03", sockets::next));
             choose(app, "Test EV3");
@@ -407,7 +503,7 @@ public final class OfflineTest {
             }
             footer(app, "robotStopped");
             assertEquals(0, stopped.getCount());
-            assertTrue(run.closed);
+            assertFalse(run.closed);
             assertEquals("true", eval(app, "connected?.battery === 37 && !$('stopRobot').disabled"));
         }
     }

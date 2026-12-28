@@ -168,6 +168,9 @@ The Python method for a timed drive uses the opposite sign and twice the magnitu
 After **Connect EV3** (the brick symbol, which then shows the battery level), the physical buttons act immediately. The first two use
 `../prjs/PyRBF/Lesson.rbf` and can overwrite it. **Run from PC** only plays
 sounds and waits. Clear the path before running motors, and press **Back** on the EV3 to stop.
+
+On Android, **Connect EV3** keeps the verified Bluetooth connection open for reading ports, Run and Stop. Tap the battery and choose **Disconnect** before using another device. Disconnecting does not stop a running program. After a lost connection, press **Back** on the brick, then connect again. Connecting never repeats a Run.
+
 Use **Map ports** to check your wiring. A scan reads the sockets without driving motors or changing the lesson. Check left and right yourself. **Run on robot** checks the required devices again, including for cached programs. A mismatch stops transfer.
 Use **Stop robot** (the square marked **EV3** on small screens) for a Studio program. **End simulation** (×) stops only the local replay. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the
 [connection guide](classroom/README.md#connect-from-windows).
