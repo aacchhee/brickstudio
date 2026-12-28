@@ -38,7 +38,7 @@ The names below omit the `test_` prefix and `.py` suffix.
 | --- | --- |
 | EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
 | EV3 Models | `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `classroom_guides`, `community`, `device_profiles`, `ev3lessons`, `examples`, `fllcasts`, `guidance`, `methods`, `models`, `profiles`, `review`, `robotsquare`, `stack_audit`, `studio_waits` |
-| Brick Studio | `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `windows` |
+| Brick Studio | `capture`, `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `windows` |
 
 The model-specific device cases are in `device_profiles`. The catalogue
 image check moved from `loop_limits` to `catalogue_images`. Guide inventory
