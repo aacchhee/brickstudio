@@ -246,20 +246,25 @@ public final class StudioActivity extends Activity {
         }
     }
 
+    private void pairingFailed(int id, String message) {
+        selected = null;
+        fail(id, message);
+    }
+
     private void connect(int id) {
         if (!bluetooth.available()) {
-            fail(id, "pairFirst");
+            pairingFailed(id, "pairFirst");
         } else if (bluetooth.allowed()) {
             choose(id);
         } else if (permissionRequest != null) {
-            fail(id, "allow");
+            pairingFailed(id, "allow");
         } else {
             permissionRequest = id;
             try {
                 requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, CONNECT);
             } catch (RuntimeException error) {
                 permissionRequest = null;
-                fail(id, "allow");
+                pairingFailed(id, "allow");
             }
         }
     }
@@ -268,7 +273,7 @@ public final class StudioActivity extends Activity {
         try {
             var devices = bluetooth.paired();
             if (devices.isEmpty()) {
-                fail(id, "pairFirst");
+                pairingFailed(id, "pairFirst");
                 return;
             }
             String[] labels = new String[devices.size()];
@@ -280,7 +285,7 @@ public final class StudioActivity extends Activity {
                 .setItems(labels, (dialog, index) ->
                     submit(id, "{\"method\":\"battery\",\"scan\":true}", devices.get(index), true))
                 .setOnCancelListener(dialog -> fail(id, "cancelled")).show();
-        } catch (SecurityException e) { fail(id, "allow"); }
+        } catch (SecurityException e) { pairingFailed(id, "allow"); }
     }
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] grants) {
@@ -289,7 +294,7 @@ public final class StudioActivity extends Activity {
         int id = permissionRequest;
         permissionRequest = null;
         if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) choose(id);
-        else fail(id, "allow");
+        else pairingFailed(id, "allow");
     }
 
     private void pickFile(int id, int code, String source, Intent intent) {

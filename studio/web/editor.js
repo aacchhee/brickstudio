@@ -21,11 +21,6 @@ async function send(method, args={}) {
   const data = JSON.parse(response);
   if (data.ports && connected) showPorts(data.ports);
   if ('error' in data) {
-    // A failed pairing must not leave Run targeting the previous brick.
-    if (method==='connect' && !window.browserStudio && data.error!=='cancelled') {
-      connected=null;
-      renderConnection();
-    }
     if (data.transportError || data.error==='interrupted') {
       lostConnection();
       throw Error(t(method==='connect'?'noBatteryReply':'interrupted'));
@@ -638,7 +633,22 @@ async function start() {
       $('pair').showModal();
       if (await answer !== 'ok') return;
     }
-    connected = await send('connect',{address:$('address').value});
+    // Stop must never queue against a different brick while changing targets.
+    const previous=connected;
+    if (!window.browserStudio) {
+      connected=null;
+      renderConnection();
+      status(t(previous ? 'switchBrick' : 'openingPort'));
+    }
+    try {
+      connected = await send('connect',{address:$('address').value});
+    } catch (error) {
+      if (error.key==='cancelled' && !window.browserStudio) {
+        connected=previous;
+        renderConnection();
+      }
+      throw error;
+    }
     renderConnection();
     status(t('battery'));
   });

@@ -103,6 +103,13 @@ jobs:
         with:
           version: "1.9.35"
       - run: npm --prefix studio run build
+      - name: Create an isolated test signer for the emulator
+        run: |
+          set -eu
+          umask 077
+          echo "STUDIO_TEST_STORE=$RUNNER_TEMP/test.p12" >> "$GITHUB_ENV"
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -alias androiddebugkey \
+            -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 30 -dname "CN=Android Debug"
       - run: gradle -p android --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease
       - run: bash tools/sign-android.sh test
       - name: Check the Android package contains the local editor only
@@ -141,14 +148,18 @@ jobs:
           gradle -p android --no-daemon connectedDebugAndroidTest || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
       - run: node studio/test-apps.cjs
+      - name: Require the release version before signing a tag
+        if: github.event_name == 'push'
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
       - name: Sign with the permanent Android key
-        if: github.ref_type == 'tag' || inputs.sign
+        if: github.event_name == 'push' || inputs.sign
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: bash tools/sign-android.sh release
       - name: Use a temporary test certificate for an unsigned request
-        if: github.ref_type != 'tag' && !inputs.sign
+        if: github.event_name == 'workflow_dispatch' && !inputs.sign
         run: cp "$RUNNER_TEMP/test-release.apk" BrickStudio-Android-test.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -172,7 +183,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$GITHUB_REF_NAME" = "v$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
           gh run download "$GITHUB_RUN_ID" --name BrickStudio-Windows
           gh run download "$GITHUB_RUN_ID" --name BrickStudio-Android --dir apk
           mv apk/BrickStudio-Android.apk .

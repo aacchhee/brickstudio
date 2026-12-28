@@ -8,7 +8,7 @@ test "${#unsigned[@]}" = 1
 "$sdk/zipalign" -c 4 "${unsigned[0]}"
 if [[ $1 == test ]]; then
     target="$RUNNER_TEMP/test-release.apk"
-    file="$HOME/.android/debug.keystore"
+    file="$STUDIO_TEST_STORE"
     alias=androiddebugkey
     export ANDROID_KEYSTORE_PASSWORD=android
 elif [[ $1 == release ]]; then

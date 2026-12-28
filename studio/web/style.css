@@ -321,7 +321,7 @@ header #sample { field-sizing:content; max-width:13rem }
 /* Keep the connected battery within its button when Stop shares the phone row. */
 .android-app.tight #connect { width:40px; padding-inline:0 }
 .android-app.tight #brickGauge { width:28px }
-@media (max-width:340px) {
+@media (max-width:345px) {
   .android-app.tight #runtime.ready { display:none }
   .android-app.tight :is(header,#robot) { gap:2px }
   .android-app.tight :is(#menu,#simulate,#compile,#play,#stopRobot) { width:37px }

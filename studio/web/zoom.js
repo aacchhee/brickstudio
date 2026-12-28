@@ -83,6 +83,8 @@ function installZoom(editor) {
   const fitting = new ResizeObserver(() => fitBar(root.classList.contains('narrow')));
   for (const id of ['robot','runtime']) fitting.observe($(id));
   function layout() {
+    // In the apps leave enough room for Stop at every editor zoom level.
+    if (!window.browserStudio) bar.style.zoom = Math.min(scale, Math.max(1, innerWidth / 360));
     // The virtual brick stands beside the code wherever both fit. Elsewhere a simulation opens it.
     const drawer = innerWidth/scale < 900;
     if (drawer && !root.classList.contains('drawer')) showPanel(false);

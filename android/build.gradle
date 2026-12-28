@@ -15,10 +15,20 @@ android {
         versionName '1.0.0'
         ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
     }
+    // Only the workflow's disposable upgrade fixture uses this key and version.
+    if (System.getenv('STUDIO_TEST_STORE')) {
+        signingConfigs.debug.storeFile = file(System.getenv('STUDIO_TEST_STORE'))
+    }
     sourceSets.main.assets.srcDirs = ['../studio/dist/native-editor']
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+if (System.getenv('STUDIO_TEST_STORE')) {
+    androidComponents.onVariants(androidComponents.selector().withBuildType('debug')) { variant ->
+        variant.outputs.each { it.versionCode.set(3) }
     }
 }
 

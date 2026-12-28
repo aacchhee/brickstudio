@@ -95,7 +95,12 @@ async function runCase(browser, profile, lang) {
   });
   // Fail closed even when a browser configuration handles offline mode differently.
   await context.route(/^https?:/, route => route.abort());
-  await page.exposeFunction('nativeCall', raw => bridge.call(JSON.parse(raw), bridge.scenario));
+  let holdPairing;
+  await page.exposeFunction('nativeCall', async raw => {
+    const request = JSON.parse(raw);
+    if (request.method === 'connect' && holdPairing) await holdPairing;
+    return bridge.call(request, bridge.scenario);
+  });
   await page.addInitScript(android => {
     if (android) window.mobile = {request(id, raw) {
       window.nativeCall(raw).then(response => window.complete(id, response));
@@ -290,6 +295,21 @@ async function runCase(browser, profile, lang) {
     assert.match(await locator('connect').getAttribute('aria-label'), /93/);
     assert.ok(await locator('stopRobot').isEnabled());
     await layout();
+    if (android && viewport.width === 390) {
+      for (const width of [320, 341, 350, 390]) {
+        await page.setViewportSize({width, height:viewport.height});
+        await page.waitForFunction(w => innerWidth === w, width);
+        await layout();
+      }
+    }
+    for (const zoom of ['150%', '300%', '100%']) {
+      await page.evaluate(zoom => {
+        if (zoom === '100%') $('scale').click();
+        else for (let i=0; i<6 && $('scale').textContent !== zoom; ++i) $('larger').click();
+      }, zoom);
+      assert.equal(await locator('scale').innerText(), zoom);
+      await layout();
+    }
     await click('play');
     await footer(ui('played'));
     assert.ok(requests('play').at(-1).request.program);
@@ -362,8 +382,21 @@ async function runCase(browser, profile, lang) {
     bridge.scenario = 'connected';
     await connect();
     await footer(ui('battery'));
+    // While a new target is being probed, Stop cannot be queued for that brick.
+    const stops = requests('stop').length;
+    let resume;
+    holdPairing = new Promise(resolve => { resume = resolve; });
     bridge.scenario = android ? 'denied' : 'noBluetooth';
-    await connect();
+    const switching = connect();
+    try {
+      await page.waitForFunction(() => busy && !connected && $('stopRobot').disabled);
+      await footer(ui('switchBrick'));
+      await page.evaluate(() => $('stopRobot').click());
+    } finally {
+      resume();
+      await switching;
+    }
+    assert.equal(requests('stop').length, stops);
     await footer(ui(android ? 'allow' : 'portOpenFailed'));
     await disconnected();
     const lastPlay = requests('play').length;

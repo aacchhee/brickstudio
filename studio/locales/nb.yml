@@ -455,6 +455,7 @@ ui:
   prepareSerial: "Hold fanen åpen og bli på nett. Når Studio er klart, vises en knapp for å laste siden på nytt."
   reloadSerial: "Last Brick Studio på nytt og velg «Koble til EV3» igjen. Studio lagrer programmet i nettleseren først."
   blockedSerial: "Koble til internett og åpne Brick Studio i en egen fane. La nettstedet lagre data og prøv igjen."
+  switchBrick: "Kobler til en annen kloss. Trykk på Tilbake på den forrige EV3-klossen for å stoppe den."
   openingPort: "Kobler til EV3 …"
   readingBattery: "Sjekker batteriet på EV3 …"
   portOpenFailed: "Sjekk at EV3 er på. Koble den fra andre apper eller datamaskiner og prøv igjen."
