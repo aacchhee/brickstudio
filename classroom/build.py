@@ -110,6 +110,9 @@ def offline():
                  and (not p.is_relative_to(legacy) or p in thumbnails
                       or p.relative_to(legacy).parts[0] in rebuilt)]
     (editor / "guide-resources.json").write_text(json.dumps(resources), encoding="utf-8")
+    # The download button says how much it fetches before anyone presses it.
+    size = sum((editor / name).stat().st_size for name in resources)
+    (editor / "guide-resources-size.json").write_text(str(size), encoding="utf-8")
     assets = sorted(f for f in SITE.rglob("*") if f.is_file() and f != target)
     version = sha256(sw.encode())
     for asset in assets:

@@ -74,7 +74,7 @@ Stay connected. After an interruption check the EV3 before trying again.
 
 Use **Sets** to find a build for the equipment you have. **Core 45544 + extras** and **Home 31313 + extras** include builds that need just a few additional parts. For example, both sets contain a colour sensor. If the guide calls for one more, a spare or borrowed sensor works. A second EV3 brick counts as an additional set, even when it controls the robot remotely.
 
-The first step names the **Base set** or **Base sets** for your version. When the guide says “+ the parts below”, add the quantities under **Motors and sensors**, **Frame**, **Wheels** and any special assemblies. Options and substitutes are listed separately. Open **Part details** where available for more information. Changing guides leaves your code and actual wiring choices alone.
+Every guide opens on **0 · Overview**. It shows the finished robot, what it can do, how hard it is to build and the **Base set** or **Base sets** for your version. Press **Start building** for step 1. When the guide says “+ the parts below”, add the quantities under **Motors and sensors**, **Frame**, **Wheels** and any special assemblies. Options and substitutes are listed separately. Open **Part details** where available for more information. Changing guides leaves your code and actual wiring choices alone.
 
 Tap an underlined part number to open a picture card. **Found in** lists all standard EV3 sets known to contain that part. For example, tap **95650** to see the colour sensor and its two sets. Optional motors and sensors also have clickable numbers in the suggested port list. Looking at a part leaves the program and wiring unchanged. A number in a black square gives the length of a beam or axle. Close the card to keep building at the same step. The pictures in these cards work offline.
 
@@ -157,7 +157,7 @@ The build uses the current CTM Assessment bundle and records its archive digest.
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 43a7d29c31dbd335620192a1a9113690809e1b6b
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git b895259e22612c5c7b5b7f01bbca7b45ad384651
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
