@@ -360,7 +360,9 @@ async function runCase(browser, profile, lang) {
     assert.equal(requests('guideLink').length, 0);
     await reader.locator('[data-id=discovery]').first().dispatchEvent('click');
     const startBuild=reader.locator('#startBuild');
-    if (await startBuild.isVisible()) await startBuild.click();
+    await startBuild.waitFor({state:'visible'});
+    assert.equal(await page.locator('#book>p').evaluate(el=>getComputedStyle(el).position),'absolute');
+    await startBuild.click();
     const stepNumber=reader.locator('#stepNumber');
     const initialStep=await stepNumber.inputValue();
     await reader.locator('#stepNext').click();

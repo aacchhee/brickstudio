@@ -7,7 +7,9 @@
 #guideStop::before { content:"■ "; }
 #retryDrawings { margin-left:auto; color:#5e3b00; background:#ffdf9e; white-space:normal }
 #book iframe { border:0; width:100%; min-height:0; flex:1 }
-#book>p { margin:24px; color:var(--ink); font-weight:600 }
+/* Keep the frame at its final height while the reader measures the viewport. */
+#book>p { position:absolute; top:50%; align-self:center; pointer-events:none;
+  margin:24px; color:var(--ink); font-weight:600 }
 #manageGuides { margin-left:auto; background:#fff; color:var(--ink) }
 #book>div button { min-height:44px; white-space:normal; overflow-wrap:anywhere }
 .guideUpdate::after { content:" ↓"; color:#196550; font-weight:bold }
