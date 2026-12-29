@@ -925,6 +925,7 @@ ui:
   wireExport: "Python für EV3 Models"
   wirePython: "Für ein externes Python-Programm mit dem Paket EV3 Models. Programme in Brick Studio haben eigene Anschlusseinstellungen."
   stopRobot: "Roboter stoppen"
+  stopShort: "Stopp"
   stopping: "Roboter wird gestoppt … Bewegt er sich weiter, drücke am EV3 die Zurück-Taste."
   robotStopped: "Programm auf dem EV3 gestoppt."
   noLesson: "Auf dem EV3 läuft kein Studio-Programm."

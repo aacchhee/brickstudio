@@ -20,6 +20,10 @@ function labelBin() {
   hint.textContent = t('bin');
   bin.prepend(hint);
 }
+// The bar has room for a short word. Beside End simulation it names the robot.
+function nameBarStop() {
+  $('stopRobot').querySelector('span').textContent=t(playing ? 'stopRobot' : 'stopShort');
+}
 function localize(id) {
   language = id;
   document.documentElement.lang = id;
@@ -46,6 +50,7 @@ function localize(id) {
     button.querySelector('span').textContent=t('stopRobot');
     button.title=button.ariaLabel=t('stopRobot');
   }
+  nameBarStop();
   $('compile').title=t('compileHelp');
   // Small screens show short words or symbols. Screen readers always get the full ones.
   $('play').dataset.short=t('playShort');

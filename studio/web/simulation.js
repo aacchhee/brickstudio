@@ -36,6 +36,7 @@ function runState(on,badge) {
   button.querySelector('span').textContent=label;
   button.title=label;
   button.setAttribute('aria-label',label);
+  nameBarStop();
 }
 function stopReplay() {
   if (!playing) return;

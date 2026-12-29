@@ -206,7 +206,7 @@ On Windows, choose your paired EV3 by name and check the ID if several have the 
 On Windows and Android, **Connect EV3** keeps the verified Bluetooth connection open for reading ports, Run and Stop. Tap the battery and choose **Disconnect** before using another device. Disconnecting does not stop a running program. After a lost connection, press **Back** on the brick, then connect again. Connecting never repeats a Run.
 
 Use **Map ports** to check your wiring. A scan reads the sockets without driving motors or changing the lesson. Check left and right yourself. **Run on robot** checks the required devices again, including for cached programs. A mismatch stops transfer.
-Use **Stop robot** (the square marked **EV3** on small screens) for a Studio program. **End simulation** (×) stops only the local replay. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the
+Use **Stop robot** for a Studio program. The top bar shows **Stop**, or a square marked **EV3** on small screens. **End simulation** (×) stops only the local replay. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the
 [connection guide](classroom/README.md#connect-from-windows).
 
 ### How long can a loop run?
