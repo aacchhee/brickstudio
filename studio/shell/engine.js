@@ -35,22 +35,50 @@ function compilerWorker() {
 (() => {
   const updates = window.studioUpdates;
   let current, worker, started=false, recovering=false;
-  async function recover() {
+  // The editor and its translations may be what failed. These words stand here.
+  const failure = {
+    en:['Brick Studio did not start this time.','Try again'],
+    nb:['Brick Studio startet ikke denne gangen.','Prøv igjen'],
+    de:['Brick Studio ist dieses Mal nicht gestartet.','Noch einmal versuchen'],
+    ru:['В этот раз Brick Studio не запустилась.','Попробовать ещё раз']
+  };
+  function explain() {
+    let language='en';
+    try {
+      const saved=localStorage.getItem('lesson-language');
+      if (Object.hasOwn(failure,saved)) language=saved;
+    } catch {}
+    const [sentence,again]=failure[language];
+    for (const style of document.querySelectorAll('style,link[rel=stylesheet]')) style.remove();
+    document.documentElement.lang=language;
+    const p=document.createElement('p'), button=document.createElement('button');
+    p.setAttribute('role','alert');
+    p.textContent=sentence;
+    button.textContent=again;
+    button.style.cssText='font:inherit;min-height:48px;padding:0 24px';
+    button.onclick=()=>location.reload();
+    document.body.style.cssText='margin:0;padding:32px;background:#172541;color:white;font:18px system-ui';
+    document.body.replaceChildren(p,button);
+  }
+  async function recover(tooSlow) {
     if (started || recovering) return;
     recovering=true;
+    clearTimeout(timeout);
     worker?.terminate();
     if (current?.slot) {
-      try { await updates.reject(current); location.reload(); return; } catch {}
+      try {
+        // A fault rejects the copy at once. A slow start does on the second in a row.
+        const dropped=tooSlow ? await updates.slow(current) : (await updates.reject(current), true);
+        if (dropped) { location.reload(); return; }
+      } catch {}
     }
-    const p=document.createElement('p');
-    p.textContent='Brick Studio · WebAssembly / WebView';
-    document.body.replaceChildren(p);
+    explain();
   }
   // A failed candidate must not replace a working offline installation.
-  const timeout=setTimeout(recover,45000);
+  const timeout=setTimeout(()=>recover(true),45000);
   window.addEventListener('error', event=>{ if (event.error && !started) recover(); });
   async function boot() {
-    current=await updates.select();
+    current=await updates.start();
     if (recovering) return;
     const read=name=>updates.bytes(current,name);
     const text=name=>new TextDecoder().decode(read(name));
@@ -137,7 +165,7 @@ function compilerWorker() {
         document.documentElement.dataset.engine='wasm';
         window.studioRefresh=updates.accept(current).catch(()=>{ /* Stay on this version offline. */ });
       },
-      failed:recover
+      failed:()=>recover()
     };
     const html=new DOMParser().parseFromString(text('index.html'),'text/html');
     for (const link of html.querySelectorAll('link[rel=stylesheet]')) {
@@ -154,5 +182,5 @@ function compilerWorker() {
     }
     await ready;
   }
-  boot().catch(recover);
+  boot().catch(()=>recover());
 })();

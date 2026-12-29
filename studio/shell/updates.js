@@ -5,6 +5,9 @@ window.studioUpdates = (() => {
   const origin = 'https://aacchhee.github.io/brickstudio/app-v1/';
   const {manifest:installed,data} = window.studioSeed;
   const names = Object.keys(installed.files);
+  // Starts of one stored copy that may end without acceptance. An active copy
+  // has worked before, so closing the app early must not lose it so soon.
+  const tries = {pending:2,active:5};
   const decode = name => {
     const raw = atob(data[name]);
     const result = new Uint8Array(raw.length);
@@ -52,9 +55,21 @@ window.studioUpdates = (() => {
   // same write transaction as the change, after any downloads or boot tests.
   function change(action) {
     return store(s=>{
-      const pending=s.get('pending'), active=s.get('active'), rejected=s.get('rejected');
-      rejected.onsuccess=()=>action(s,pending.result,active.result,rejected.result);
+      const pending=s.get('pending'), active=s.get('active'), trial=s.get('trial'), rejected=s.get('rejected');
+      // Older records hold one rejected copy instead of a list.
+      rejected.onsuccess=()=>action(s,pending.result,active.result,[].concat(rejected.result||[]),trial.result);
     });
+  }
+  // The starts of one copy since its last good one. There is no note yet for a
+  // copy stored by an earlier app.
+  function counted(trial,record) {
+    return trial?.seed===seedId && trial.id===record.id ? trial : {seed:seedId,id:record.id,starts:0,slow:0};
+  }
+  // Remember every rejected copy, so that a second one does not bring back the first.
+  function discard(s,record,rejected) {
+    s.delete(record.slot);
+    s.delete('trial');
+    s.put([...rejected.filter(id=>id!==record.id),record.id],'rejected');
   }
   function version(record) {
     return record?.seed===seedId && Number.isSafeInteger(record.manifest?.revision)
@@ -125,7 +140,11 @@ window.studioUpdates = (() => {
       const id=validate(manifest);
       // Even identical bytes advance the publication revision. Otherwise
       // a delayed older manifest with different bytes could supersede it.
-      if (manifest.revision<=current.manifest.revision || id===await store(s=>s.get('rejected'))) return;
+      if (manifest.revision<=current.manifest.revision ||
+          [].concat(await store(s=>s.get('rejected'))||[]).includes(id)) return;
+      // A full store can leave an older copy running. Do not fetch again what is kept.
+      for (const slot of ['pending','active'])
+        if (manifest.revision<=version(await store(s=>s.get(slot)))) return;
       const changes={};
       for (const name of names) {
         const [digest,size]=manifest.files[name];
@@ -136,7 +155,7 @@ window.studioUpdates = (() => {
       const pending={seed:seedId,manifest,changes,writeId:crypto.randomUUID()};
       await verify(pending);
       await change((s,queued,active,rejected)=>{
-        if (manifest.revision>Math.max(version(queued),version(active)) && rejected!==id)
+        if (manifest.revision>Math.max(version(queued),version(active)) && !rejected.includes(id))
           s.put(pending,'pending');
       });
     } finally { clearTimeout(timer); }
@@ -148,21 +167,67 @@ window.studioUpdates = (() => {
       return {...candidate,slot:'pending'};
     return active ? {...active,slot:'active'} : local;
   }
+  // A start that hangs cannot report itself. Write it down before any of the
+  // copy runs. Without room for that note only the installed copy is safe.
+  async function start() {
+    // At most the pending copy, then the active one, then the installed one.
+    for (let round=0;round<3;round++) {
+      const record=await select();
+      if (!record.slot) return record;
+      let counts=false;
+      try {
+        await change((s,queued,active,rejected,trial)=>{
+          if (!same(record.slot==='pending'?queued:active,record)) return;
+          const note=counted(trial,record);
+          if (note.starts>=tries[record.slot]) return discard(s,record,rejected);
+          s.put({...note,starts:note.starts+1},'trial');
+          counts=true;
+        });
+      } catch { break; }
+      if (counts) return record;
+    }
+    return local;
+  }
   async function accept(record) {
-    if (record.slot==='pending') await change((s,queued,active)=>{
-      if (!same(queued,record) || version(active)>=record.manifest.revision) return;
-      s.put({manifest:record.manifest,changes:record.changes,seed:seedId,writeId:crypto.randomUUID()},'active');
-      s.delete('rejected');
-      s.delete('pending');
-    });
+    if (record.slot) {
+      // A good start clears the count, also when there is no room to keep the copy.
+      try {
+        await change((s,queued,active,rejected,trial)=>{
+          if (trial?.id===record.id) s.delete('trial');
+        });
+      } catch { /* Continue with the update. */ }
+      await change((s,queued,active,rejected)=>{
+        const waiting=record.slot==='pending' && same(queued,record);
+        // Another window may have given up on this copy while it was starting here.
+        const doubted=rejected.includes(record.id);
+        if (!waiting && !doubted || version(active)>=record.manifest.revision) return;
+        s.put({manifest:record.manifest,changes:record.changes,seed:seedId,writeId:crypto.randomUUID()},'active');
+        if (waiting) {
+          s.delete('rejected');
+          s.delete('pending');
+        } else s.put(rejected.filter(id=>id!==record.id),'rejected');
+      });
+    }
     await refresh(record);
   }
   async function reject(record) {
-    await change((s,queued,active)=>{
-      if (!same(record.slot==='pending'?queued:active,record)) return;
-      s.delete(record.slot);
-      s.put(record.id,'rejected');
+    await change((s,queued,active,rejected)=>{
+      if (same(record.slot==='pending'?queued:active,record)) discard(s,record,rejected);
     });
   }
-  return {select,bytes,accept,reject,local};
+  // A start ran out of time. A slow device can do that to a good copy, so only
+  // the second one in a row rejects it. Returns whether it did.
+  async function slow(record) {
+    let dropped=false;
+    await change((s,queued,active,rejected,trial)=>{
+      if (!same(record.slot==='pending'?queued:active,record)) return;
+      const note=counted(trial,record);
+      if (note.slow) {
+        discard(s,record,rejected);
+        dropped=true;
+      } else s.put({...note,slow:1},'trial');
+    });
+    return dropped;
+  }
+  return {select,start,bytes,accept,reject,slow,local};
 })();
