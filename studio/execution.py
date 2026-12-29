@@ -11,7 +11,7 @@ PLAN_VERSION = 1
 
 def prepare(robot, image, required, tones, capture):
     # Keep native Bluetooth synchronous and interruptible. The worker supplies the
-    # same operands as Robot.run_live and NativeLesson.run_live in ev3-libs 1.2.0.
+    # same operands as Robot.run_live and NativeLesson.run_live in ev3-libs.
     plan = dict(version=PLAN_VERSION, image=b64encode(image).decode("ascii"), digest=sha256(image).hexdigest(),
                 devices=required.devices, pairs=sorted(required.pairs), mask=robot.motor_mask,
                 tones=tones)

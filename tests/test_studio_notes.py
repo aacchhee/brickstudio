@@ -87,6 +87,27 @@ class Tempo(unittest.TestCase):
         self.assertEqual(problems(source), [])
         self.assertTrue(Lesson(from_python(source)).compile())
 
+    def test_event_conditions_see_the_initial_tempo(self):
+        for prefix, beat in (("", .5), ("tempo_bpm = 60\n", 1)):
+            source = prefix + """with robot.when_timer(60 / tempo_bpm):
+    robot.note('A4', 30 / tempo_bpm)"""
+            self.assertEqual(problems(source), [])
+            lesson = Lesson(from_python(source))
+            self.assertTrue(lesson.compile())
+            tones = [e for e in lesson.simulate()["events"] if e[1] == "tone"]
+            self.assertEqual(len(tones), 1)
+            self.assertAlmostEqual(tones[0][0], beat, delta=.021)
+            self.assertEqual(tones[0][3], beat / 2)
+
+    def test_event_only_lesson_can_change_tuning_after_the_first_beat(self):
+        source = """with robot.when(True):
+    robot.note('A4', 60 / tempo_bpm)
+    a4_hz = 494
+    robot.note('A4', 60 / tempo_bpm)"""
+        self.assertEqual(problems(source), [])
+        self.assertTrue(Lesson(from_python(source)).compile())
+        self.assertEqual(tones(source), [440, 494])
+
     def test_seconds_and_parameter_names_are_left_alone(self):
         self.assertEqual(problems("robot.wait(tempo_bpm)"), [(1, "Unset")])
         source = "def pause(beats, tempo_bpm):\n    robot.wait(beats / tempo_bpm)\npause(60, 60)"

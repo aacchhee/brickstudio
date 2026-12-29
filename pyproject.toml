@@ -11,7 +11,7 @@ requires-python = ">=3.10"
 authors = [{name = "Andrey Chesnokov"}]
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE", "NOTICE", "ev3-dc-notice.txt", "GPL-3.0.txt"]
-dependencies = ["ev3-libs==1.2.0"]
+dependencies = ["ev3-libs==1.2.1"]
 
 [project.optional-dependencies]
 windows = ["pywebview==6.1"]

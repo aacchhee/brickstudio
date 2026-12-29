@@ -109,7 +109,7 @@ def numbered(program):
     tunings = [b["args"][1] if b["op"] == "set" else None for b in every(program)
                if b["op"] in ("set", "change") and b["args"][0] == TUNING]
     start = next((s for s in program if s["op"] == "start"), None)
-    initial = bool(tunings) and start is not None and needs_default(start, TUNING)
+    initial = bool(tunings) and (start is None or needs_default(start, TUNING))
     if initial:
         tunings.append(440)
     fixed = [hz for hz in tunings if type(hz) in (int, float)]
@@ -135,12 +135,13 @@ def numbered(program):
         return dict(block, op="beep", args=[hz, seconds])
     stacks = [changed(stack, change) for stack in program]
     start = next((s for s in stacks if s["op"] == "start"), None)
+    beats = any(uses_beats(s) for s in program)
+    if start is None and (initial or beats):
+        # An event-only lesson also needs the initial tuning and tempo.
+        start = node("start", body=[])
+        stacks.insert(0, start)
     if initial:
         start["body"].insert(0, node("set", TUNING, 440))
-    if any(uses_beats(s) for s in program):
-        if start is None:  # A lesson can contain only event handlers.
-            start = node("start", body=[])
-            stacks.insert(0, start)
-        if needs_default(start, TEMPO):
-            start["body"].insert(0, node("set", TEMPO, 120))
+    if beats and needs_default(start, TEMPO):
+        start["body"].insert(0, node("set", TEMPO, 120))
     return stacks
