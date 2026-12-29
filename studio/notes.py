@@ -8,7 +8,7 @@ Notes and rests measured in beats start at 120 BPM.
 
 import re
 
-from ev3libs.language import event_initializers, every, parameters
+from ev3libs.language import SourceProgram, event_initializers, every, parameters
 from ev3libs.loops import THINKING, steps
 from ev3libs.reader import node
 
@@ -205,4 +205,6 @@ def numbered(program):
         start["body"].insert(0, node("set", TUNING, 440))
     if beats:
         start["body"].insert(0, node("set", TEMPO, 120))
+    if isinstance(program, SourceProgram):
+        return SourceProgram(stacks, program.source, program.shared)
     return stacks

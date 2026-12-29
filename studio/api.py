@@ -131,6 +131,9 @@ def respond(request, brick=None, *, should_stop=None):
         return {"source": (wrap if method == "wrap" else unwrap)(request["source"])}
     plan = request.get("compiled") if method in ("play", "upload", "direct") else None
     project = None if plan is not None else lesson(request)
+    if method == "recordable":
+        from ev3libs.capture import MAX_VARIABLES, recordable
+        return dict(variables=recordable(project.program), limit=MAX_VARIABLES)
     if method == "convert":
         previous = request.get("previous")
         missing = python_only(project.program)
@@ -159,18 +162,23 @@ def respond(request, brick=None, *, should_stop=None):
             return {"problem": refused(error)}
     if method in ("compile", "play", "upload", "direct", "download", "practice"):
         capture = None
+        only = False
         if "capture" in request:
             if method not in ("play", "compile"):
                 raise ValueError("captureChannels")
             from ev3libs.capture import Capture
             options = request["capture"]
-            capture = Capture(options["channels"], options["period"], options["seconds"])
+            capture = Capture(options["channels"], options["period"], options["seconds"],
+                              variables=options.get("variables", []), events=options.get("events", False))
+            only = options.get("only", False)
+            if type(only) is not bool or (only and (capture.variables or capture.events)):
+                raise ValueError("captureVariables")
         if plan is not None:
             from .execution import Prepared
-            robot = Prepared(plan, capture)
+            robot = Prepared(plan, capture, only=only)
             image, required = robot.image, robot.required
         elif capture:
-            if options.get("only") is True:
+            if only:
                 from .recording import Recorder
                 robot = Recorder(capture)
             else:
@@ -243,7 +251,7 @@ def respond(request, brick=None, *, should_stop=None):
         extra = {}
         if method == "compile" and request.get("prepare"):
             from .execution import prepare
-            extra["compiled"] = prepare(robot, image, required, tones, capture)
+            extra["compiled"] = prepare(robot, image, required, tones, capture, only=only)
         return dict(size=len(image), digest=sha256(image).hexdigest(),
                     steps=robot.steps(lang=lang) if plan is None else [], **extra,
                     mask=robot.motor_mask, tones=tones, running=running,

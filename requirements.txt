@@ -1,1 +1,1 @@
-ev3-libs @ git+https://github.com/aacchhee/ev3-libs.git@81aae6d66036e8db2256466de3a86a482bd9ba56
+ev3-libs @ git+https://github.com/aacchhee/ev3-libs.git@03517a5821dc565b65a28e9367915fe0107c456e

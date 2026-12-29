@@ -20,7 +20,7 @@ PALETTE = {
     "Sound": "sound start_sound beep start_beep stop_sounds volume note",
     "Events": (
         "start when_color when_touch when_distance when_angle when_button when receive "
-        "broadcast broadcast_wait when_timer"
+        "broadcast broadcast_wait mark when_timer"
     ),
     "Control": "wait wait_until repeat forever until if if_else stop stop_others",
     "Sensors": (

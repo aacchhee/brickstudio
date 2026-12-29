@@ -151,7 +151,7 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     assert.equal(await updated(),true);
-    assert.deepEqual(probes,[{execution:1}]);
+    assert.deepEqual(probes,[{execution:3}]);
     feed.manifest={...seed,revision:seed.revision+1};
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.revision),next.revision);
