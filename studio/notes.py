@@ -90,10 +90,12 @@ def needs_default(program, name):
         return True
     if any(s["op"].startswith("when") for s in program):
         # A condition can read either setting before the Start stack runs.
-        return not any(b["args"][0] == name for b in prefix)
+        return not any(b["op"] == "set" and b["args"][0] == name for b in prefix)
     for block in start["body"]:
-        # A calculation can read a setting even as it assigns the new value.
-        if any(isinstance(arg, dict) for arg in block["args"]):
+        # Only a reference or a function call can read the old setting.
+        # An unrelated calculation must not make a later invalid tuning valid.
+        if any(v["op"] == "result" or (v["op"] == "variable" and v["args"][0] == name)
+               for v in every([block])):
             return True
         if block["op"] == "set" and block["args"][0] == name:
             return False

@@ -148,6 +148,12 @@ class Tuning(unittest.TestCase):
     def test_beeps_stay(self):
         self.assertEqual(tones("a4_hz = 880\nrobot.beep(523, 0.1)"), [523])
 
+    def test_unrelated_calculation_does_not_hide_an_invalid_tuning(self):
+        source = "x = robot.timer()\na4_hz = 100\nrobot.note('A4', 1)"
+        self.assertEqual(problems(source), [(3, "Tone")])
+        with self.assertRaisesRegex(ValueError, "250 to 10000"):
+            Lesson(from_python(source)).compile()
+
     def test_tuning_before_a_calculation_or_first_event(self):
         self.assertEqual(tones("a4_hz = a4_hz * 2\nrobot.note('A4', 1)"), [880])
         source = """def beat():
