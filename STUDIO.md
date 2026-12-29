@@ -308,7 +308,7 @@ Each start is noted before any code of the copy runs. The note goes away five se
 | Another window is still starting | Waits. This window opens the active or installed copy | Opens and is not counted | Opens and is not counted |
 | No room for the note | Waits | Opens. If that start does not end well, the installed copy is next | Opens |
 | No store, or no answer in 6 seconds | Waits | Waits | Opens |
-| Record damaged or unreadable | Removed. Later versions get in | Removed. Later versions get in | |
+| Record damaged or unreadable | Removed or ignored. Later versions get in | Removed or ignored. Later versions get in | |
 | Newer publication | Is replaced | Stays until the new copy has proved itself | Stays |
 | Equal or older publication, or offline | Opens as before | Opens as before | Opens as before |
 | New installed app | Not used any more | Not used any more | The new one opens |

@@ -42,7 +42,7 @@ function upgradeWorkspace(data,portMenu) {
     if (shadow) {
       plain(shadow,['type','id','fields']);
       plain(shadow.fields || {},['VALUE']);
-      if (shadow.type!=='lit_string' || typeof shadow.fields?.VALUE!=='string')
+      if (shadow.type!=='lit_string' || shadow.fields?.VALUE!=='Hi')
         throw Error('Unknown argument placeholder');
     }
     if (empty) {

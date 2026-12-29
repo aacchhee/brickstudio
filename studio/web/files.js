@@ -23,12 +23,13 @@ function programsIn(text,earlier) {
     return {name:tab.name,dirty:tab.dirty,current:i===current,state:{python,code,blocks}};
   });
 }
+const hasPrograms = text => /"(state|blocks|code)"\s*:/.test(text);
 // Return the stored programs that this copy reads completely. Put each other one aside, unchanged
 // and under a key of its own. The apps do the same with a lesson that stops their editor, see engine.js.
 // Without room for that this throws, and the stored lesson stays where it is.
 function sortPrograms(reads) {
   const text = localStorage.getItem('lesson-v1');
-  if (text === null) return [];
+  const earlier = localStorage.getItem('lesson-tabs');
   const putAside = value => {
     let number = 1;
     for (let kept; (kept = localStorage.getItem('lesson-aside-'+number)) !== null; number++) if (kept === value) return;
@@ -36,9 +37,15 @@ function sortPrograms(reads) {
   };
   let programs = [];
   try {
-    try { programs = programsIn(text,JSON.parse(localStorage.getItem('lesson-tabs'))); }
-    catch { programs = programsIn(text); }
-  } catch { putAside(text); }
+    programs = programsIn(text,JSON.parse(earlier));
+  } catch {
+    // A broken tab list from the two-key format can hold its own programs.
+    // Offer those bytes too, even if the open lesson is missing or still works.
+    if (hasPrograms(earlier)) putAside(earlier);
+    if (text===null) return [];
+    try { programs = programsIn(text); }
+    catch { putAside(text); }
+  }
   programs = programs.filter(({name,dirty,state}) => {
     const fits = reads(state.blocks);
     if (!fits) putAside(programs.length===1 && !localStorage.getItem('lesson-tabs') ?
@@ -54,7 +61,10 @@ function installKept({stuck, reads, open, save}) {
   let rows = [];
   try {
     const keys = Object.keys(localStorage).filter(key => /^lesson-aside-\d+$/.test(key)).sort();
-    if (stuck) keys.push('lesson-v1');
+    if (stuck) {
+      if (localStorage.getItem('lesson-v1')!==null) keys.push('lesson-v1');
+      if (hasPrograms(localStorage.getItem('lesson-tabs'))) keys.push('lesson-tabs');
+    }
     rows = keys.map(key => {
       const text = localStorage.getItem(key);
       let programs = [], fits = false;

@@ -998,6 +998,10 @@ async function checkLessons(browser,only=[]) {
           inputs:{A1:{block:{type:'ev_args',fields:{FUTURE:'new'}}}}}); }),
         placeholder:change(data=>{ data.blocks.blocks.push({type:'ev_call',fields:{A0:'hello'},
           inputs:{A1:{shadow:{type:'lit_string',fields:{VALUE:'Hi',FUTURE:0}},block:{type:'ev_args'}}}}); }),
+        custom:change(data=>{ data.blocks.blocks.push({type:'ev_call',fields:{A0:'hello'},
+          inputs:{A1:{shadow:{type:'lit_string',fields:{VALUE:'my work'}},block:{type:'ev_args'}}}}); }),
+        noParams:change(data=>{ data.blocks.blocks.push({type:'ev_define',fields:{A0:'hello',A1:''}},
+          {type:'ev_call',fields:{A0:'hello'},inputs:{A1:{shadow:{type:'lit_string',fields:{VALUE:'my work'}}}}}); }),
         state:change(data=>{ motor(data).extraState={future:1}; }),
         part:change(data=>{ data.future={}; }),
         damage:{blocks:5}
@@ -1033,6 +1037,12 @@ async function checkLessons(browser,only=[]) {
     },
     async 'a damaged background tab or a future format keeps every character'() {
       const tabs={current:0,list:[{name:'a.py'},{name:'b.py',state:{python:true,code:'robot.wait(5)',blocks:null}}]};
+      const earlier=JSON.stringify(tabs);
+      await begin({'lesson-v1':lesson(blocks,{code:'kept'}),'lesson-tabs':earlier});
+      assert.deepEqual(Object.values(await aside()),[earlier]);
+      await page.click('#kept .act');
+      await page.waitForSelector('#kept',{state:'hidden'});
+      assert.equal(await page.evaluate(()=>sent.at(-1).source),earlier);
       for (const text of [lesson(blocks,{tabs}),lesson(blocks,{future:5}),lesson([]),
         lesson(change(data=>{ data.blocks.languageVersion=99; })),
         lesson(change(data=>{ motor(data).fields.UNKNOWN=0; })),
