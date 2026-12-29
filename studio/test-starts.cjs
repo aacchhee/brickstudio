@@ -121,7 +121,13 @@ function prepare() {
   if (has('failed-locks')) navigator.locks.request=async()=>{ throw Error('Unavailable'); };
   if (has('late-locks')) {
     const request=navigator.locks.request.bind(navigator.locks);
-    navigator.locks.request=(...args)=>new Promise(resolve=>{ window.grant=()=>resolve(request(...args)); });
+    navigator.locks.request=(...args)=>new Promise(resolve=>{
+      window.grant=()=>{
+        const released=request(...args);
+        resolve(released);
+        return released;
+      };
+    });
   }
   // Look at the records themselves and change them, as another window can.
   window.store=action=>new Promise((resolve,reject)=>{
@@ -605,7 +611,7 @@ async function checkRules(browser) {
       }
       // A delayed grant must not hold the lock after startup has finished.
       assert.deepEqual(await page.evaluate(async()=>{
-        grant();
+        await grant();
         return (await navigator.locks.query()).held.map(lock=>lock.name);
       }),[]);
       // Without the API every window counts.
