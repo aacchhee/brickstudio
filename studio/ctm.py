@@ -56,13 +56,16 @@ def provider_copy(assets):
         assets[name] = text.encode("utf-8")
 
 
-def main(dist):
+def bundle_bytes():
     local = os.environ.get("CTM_BUNDLE")
     if local:
-        data = Path(local).read_bytes()
-    else:
-        with urlopen(URL, timeout=90) as response:
-            data = response.read()
+        return Path(local).read_bytes()
+    with urlopen(URL, timeout=90) as response:
+        return response.read()
+
+
+def main(dist):
+    data = bundle_bytes()
     target = Path(dist, "feedback")
     target.mkdir(parents=True, exist_ok=True)
     with ZipFile(BytesIO(data)) as bundle:
@@ -70,7 +73,7 @@ def main(dist):
     provider_copy(assets)
     for name, body in assets.items():
         (target / name).write_bytes(body)
-    print("AI feedback from", local or URL)
+    print("AI feedback from", os.environ.get("CTM_BUNDLE") or URL)
 
 
 if __name__ == "__main__":

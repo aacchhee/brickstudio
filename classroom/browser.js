@@ -54,26 +54,15 @@ window.browserStudio = true;
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  function open() {
+  // Keep the browser's existing input until the shared bundle ships its picker.
+  function pick({accept,multiple}) {
     return new Promise(resolve=>{
       const input=document.createElement('input');
       input.type='file';
-      input.accept='.py,text/plain';
-      input.oncancel=()=>resolve({error:'cancelled'});
-      input.onchange=async()=>{
-        const file=input.files[0];
-        if (!file) return resolve({error:'cancelled'});
-        if (!/\.py$/i.test(file.name)) return resolve({error:'file'});
-        try {
-          const prefix=await file.slice(0,4096).text();
-          if (foreignLesson(prefix)) return resolve({error:'notPython'});
-          const limit=/^\s*\{/.test(prefix) ? 5*1024*1024 : 40000;
-          if (file.size>4*limit+3) return resolve({error:'tooLarge'});
-          const source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
-          if (foreignLesson(source)) return resolve({error:'notPython'});
-          resolve(source.length>limit && Array.from(source).length>limit?{error:'tooLarge'}:{source,name:file.name});
-        } catch {resolve({error:'file'});}
-      };
+      input.accept=accept;
+      input.multiple=multiple;
+      input.oncancel=()=>resolve([]);
+      input.onchange=()=>resolve(Array.from(input.files));
       input.click();
     });
   }
@@ -141,7 +130,7 @@ window.browserStudio = true;
       }
       return '{}';
     }
-    if (req.method==='open') return JSON.stringify(await open());
+    if (req.method==='open') return JSON.stringify(await openPythonLesson({pick}));
     if (req.method==='export' || req.method==='exportCsv') {
       download(req.source,req.name || 'my_lesson.py');
       return '{}';
@@ -196,3 +185,21 @@ window.browserStudio = true;
     lostConnection();
   });
 })();
+
+// Selection happens synchronously inside the click. Studio owns all file checks.
+async function openPythonLesson(picker) {
+  try {
+    const [file]=await picker.pick({accept:'.py,text/plain',multiple:false});
+    if (!file) return {error:'cancelled'};
+    if (!/\.py$/i.test(file.name)) return {error:'file'};
+    const prefix=await file.slice(0,4096).text();
+    if (foreignLesson(prefix)) return {error:'notPython'};
+    const limit=/^\s*\{/.test(prefix) ? 5*1024*1024 : 40000;
+    if (file.size>4*limit+3) return {error:'tooLarge'};
+    const source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+    if (foreignLesson(source)) return {error:'notPython'};
+    return source.length>limit && Array.from(source).length>limit ? {error:'tooLarge'} : {source,name:file.name};
+  } catch {
+    return {error:'file'};
+  }
+}

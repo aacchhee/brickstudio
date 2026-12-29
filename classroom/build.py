@@ -7,17 +7,15 @@ import os
 import re
 from pathlib import Path
 import shutil
-from urllib.request import urlopen
 from zipfile import ZipFile
 
 from app_bundle import compiler_archive, RUNTIME, FEED
-from studio.ctm import FEEDBACK, upstream_brand
+from studio.ctm import FEEDBACK, bundle_bytes, upstream_brand
 
 from quarto_build import BUILD, ROOT, SOURCE, render
 
 PROJECT = BUILD / "quarto"
 SITE = PROJECT / "_site"
-CTM = "https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip"
 
 
 def setup():
@@ -63,8 +61,7 @@ def vendor():
 
 
 def vendor_ctm():
-    with urlopen(CTM, timeout=90) as response:
-        archive = response.read()
+    archive = bundle_bytes()
     with ZipFile(BytesIO(archive)) as bundle:
         libs = "_extensions/ctm-libs/"
         assets = {

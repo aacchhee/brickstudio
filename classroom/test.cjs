@@ -646,6 +646,28 @@ async function checkTabletGuide(page,root) {
     assert.match(await status(),/Check port A\..*needs a motor.*found an empty port.*Found a match on B, C.*Move the cable or change the port/);
     assert.deepEqual(await app.evaluate(()=>[link.starts,link.writes]),[4,4]);
     await app.evaluate(value=>{$('code').value=value;},lesson);
+    // Exercise the same open path with a standalone CTM-compatible picker.
+    const selections=await app.evaluate(async()=>{
+      const args=[];
+      const file=new File(['x = 3'], 'lesson.PY');
+      const picker={pick(options) {
+        args.push(options);
+        return Promise.resolve([file]);
+      }};
+      const first=openPythonLesson(picker);
+      const synchronous=args.length===1;
+      const choose=(...files)=>openPythonLesson({pick:async()=>files});
+      return {synchronous,args,first:await first,repeat:await openPythonLesson(picker),
+        cancel:await choose(),failure:await openPythonLesson({pick:async()=>{throw Error('selection');}}),
+        suffix:await choose(new File(['x'], 'x.txt')),
+        encoding:await choose(new File([new Uint8Array([255])], 'x.py')),
+        foreign:await choose(new File(['%PDF-',new Uint8Array([255])], 'x.py')),
+        long:await choose(new File(['x'.repeat(40001)], 'x.py'))};
+    });
+    const options={accept:'.py,text/plain',multiple:false}, selectedLesson={name:'lesson.PY',source:'x = 3'};
+    assert.deepEqual(selections,{synchronous:true,args:[options,options],first:selectedLesson,repeat:selectedLesson,
+      cancel:{error:'cancelled'},failure:{error:'file'},suffix:{error:'file'},encoding:{error:'file'},
+      foreign:{error:'notPython'},long:{error:'tooLarge'}});
     const sample='# \u00e5 \u00fc \u0434\n'+lesson;
     const file=Buffer.from(sample);
     const chooser=page.waitForEvent('filechooser');

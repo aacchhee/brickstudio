@@ -181,9 +181,11 @@ Students use the URL directly. They need no GitHub account, local
 Python installation or brick. Student files and imported books stay on
 the device. The information menu links to the deployed source, licences and changes.
 
-Each web build fetches the latest published
+By default the web build fetches the latest published
 [CTM Assessment](https://github.com/Erasmus-CTM/ctm-assessment) bundle and logs its
-SHA-256. The site includes the bundle's source manifest and licences. The build
+SHA-256. To use a local archive for both builds, set `CTM_BUNDLE` to the
+absolute path of `ctm-assessment.zip` before running `npm --prefix studio run build`
+and `python classroom/build.py`. The site includes the bundle's source manifest and licences. The build
 checks the isolation worker's compatibility before adding a versioned offline
 cache. The Studio iframe runs one Pyodide worker with the editor's checked
 JSON methods. It parses student lessons as data. Browser serial I/O stays on
