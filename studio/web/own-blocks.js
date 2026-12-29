@@ -31,10 +31,28 @@ function upgradeWorkspace(data,portMenu) {
   // Use the same JSON format as the lesson store. Some engines exhaust
   // the structured-clone stack on long chains of consecutive blocks.
   const copy = JSON.parse(JSON.stringify(data)), known = {};
-  const parts = b => b.type === 'ev_args' ? ['A0','A1'].flatMap(key => {
-    const inner = b.inputs?.[key];
-    return inner?.block?.type === 'ev_args' ? parts(inner.block) : [inner || {}];
-  }) : null;
+  // Only flatten the plain pairs used by the earlier editor. Anything else
+  // must stay in the original file, including a covered input we cannot read.
+  function plain(value,keys) {
+    if (Object.keys(value).some(key=>!keys.includes(key))) throw Error('Unknown argument data');
+  }
+  function parts(input,empty=false) {
+    const {block,shadow}=input;
+    if (!empty && block?.type!=='ev_args') return [input];
+    if (shadow) {
+      plain(shadow,['type','id','fields']);
+      plain(shadow.fields || {},['VALUE']);
+      if (shadow.type!=='lit_string' || typeof shadow.fields?.VALUE!=='string')
+        throw Error('Unknown argument placeholder');
+    }
+    if (empty) {
+      if (block) throw Error('Unexpected argument');
+      return [];
+    }
+    plain(block,['type','id','inputs']);
+    plain(block.inputs || {},['A0','A1']);
+    return ['A0','A1'].flatMap(key=>parts(block.inputs?.[key] || {}));
+  }
   everyBlock(copy,b => {
     portMenu(b);
     if (b.type !== 'ev_define') return;
@@ -47,7 +65,7 @@ function upgradeWorkspace(data,portMenu) {
   everyBlock(copy,b => {
     if (b.type !== 'ev_call' || b.extraState) return;
     const name = b.fields?.A0 || 'greet', input = b.inputs?.A1 || {}, params = known[name];
-    const slots = params && !params.length ? [] : (input.block && parts(input.block)) || [input];
+    const slots = parts(input,params?.length===0);
     b.extraState = {name, params:slots.map((_,i) => params?.[i] || '')};
     b.inputs = Object.fromEntries(slots.map((slot,i) => ['V'+i,slot]));
     delete b.fields;

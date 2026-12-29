@@ -7,7 +7,7 @@ const {setTimeout:sleep}=require('node:timers/promises');
 const {createHash}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const origin='https://aacchhee.github.io/brickstudio/app-v1/';
-const app=path.join(__dirname,'dist/native-editor');
+const app=process.env.STUDIO_EXTRACTED || path.join(__dirname,'dist/native-editor');
 const file=pathToFileURL(path.join(app,'index.html')).href;
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const seed=JSON.parse(fs.readFileSync(path.join(app,'seed.js'),'utf8').slice('window.studioSeed='.length).replace(/;\s*$/,''));
@@ -994,6 +994,10 @@ async function checkLessons(browser,only=[]) {
         connection:change(data=>{ motor(data).inputs.A1.future='new'; }),
         envelope:change(data=>{ data.blocks.future='new'; }),
         legacy:change(data=>{ data.blocks.blocks.push({type:'ev_call',fields:{A0:'hello',FUTURE:'new'}}); }),
+        pair:change(data=>{ data.blocks.blocks.push({type:'ev_call',fields:{A0:'hello'},
+          inputs:{A1:{block:{type:'ev_args',fields:{FUTURE:'new'}}}}}); }),
+        placeholder:change(data=>{ data.blocks.blocks.push({type:'ev_call',fields:{A0:'hello'},
+          inputs:{A1:{shadow:{type:'lit_string',fields:{VALUE:'Hi',FUTURE:0}},block:{type:'ev_args'}}}}); }),
         state:change(data=>{ motor(data).extraState={future:1}; }),
         part:change(data=>{ data.future={}; }),
         damage:{blocks:5}
