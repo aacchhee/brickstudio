@@ -841,6 +841,21 @@ async function checkStarts(only=[]) {
       assert.deepEqual(await launch(),[3,lesson]);
       assert.deepEqual(await records(page),{active:3,rejected:1});
     },
+    async 'a second window cannot put a lesson aside for a start still in progress'() {
+      await page.evaluate(()=>store(put=>{
+        const id=studioUpdates.local.id;
+        put({seed:id,id,starts:4},'trial');
+      }));
+      await page.goto(at(file,'slow'));
+      await page.waitForFunction(()=>window.stalled);
+      assert.deepEqual(await records(page),{starts:5});
+      const other=await context.newPage();
+      try {
+        assert.deepEqual(await launch('',other),[0,lesson]);
+        assert.equal(await other.evaluate(()=>localStorage.getItem('lesson-aside-1')),null);
+        assert.deepEqual(await records(other),{starts:5});
+      } finally { await other.close(); }
+    },
     async 'one slow start in each of two windows is not two in a row'() {
       await proved(2);
       await offer(3);

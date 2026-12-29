@@ -63,6 +63,8 @@ function compilerWorker() {
   // Whatever a saved lesson holds, the installed copy has to open. Keep the lesson unchanged
   // under a key of its own. The editor finds it there and offers it again, see files.js.
   function putAside() {
+    // The count belongs to the window still starting. Its latest try may succeed.
+    if (current.secondary) return false;
     try {
       const lesson=localStorage.getItem('lesson-v1');
       if (!lesson) return false;

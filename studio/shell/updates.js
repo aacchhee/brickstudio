@@ -232,7 +232,7 @@ window.studioUpdates = (() => {
     if (!await database) return local;
     try {
       // While one window tries a new copy, a second one opens a copy that has worked before.
-      if (!await alone) return await select(['active']);
+      if (!await alone) return {...await select(['active']),secondary:true};
       // A short note from a full store still counts when space has returned.
       if (localStorage.getItem('start-unfinished')) return local;
       let record=await select(['pending','active'],true);

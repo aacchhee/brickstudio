@@ -297,7 +297,7 @@ Each start checks the app manifest at `https://aacchhee.github.io/brickstudio/ap
 
 The app can hold three copies. The installed copy came with the app. The active copy is a downloaded one that has proved itself. A new copy waits for its first start. The newest one opens. [updates.js](studio/shell/updates.js) chooses it and [engine.js](studio/shell/engine.js) runs it. An update cannot repair these two files, so keep their rules few.
 
-Each start is noted before any code of the copy runs. The note goes away five seconds after the editor is ready, and not before the check for updates has ended. A copy that hangs earlier has not proved itself and cannot keep a corrected one out. After a start that did not end well, the app first looks for a newer version. It waits up to 10 seconds, and up to a minute after two such starts.
+Each start is noted before any code of the copy runs. The note goes away five seconds after the editor is ready, and not before the check for updates has ended. A copy that hangs earlier has not proved itself and cannot keep a corrected one out. Before retrying a copy that failed to start, the app first looks for a newer version. When it has used up its tries, the fallback opens and checks for updates in the background. It waits up to 10 seconds, and up to a minute after two such starts.
 
 | What happens | New copy | Active copy | Installed copy |
 | --- | --- | --- | --- |
