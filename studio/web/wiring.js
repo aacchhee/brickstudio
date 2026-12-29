@@ -112,7 +112,7 @@ function setupWiring() {
     } catch {
       detected=null;
       manual.hidden=true;
-      scanInfo.textContent=t('wireFailed');
+      scanInfo.textContent=t(connected?'wireFailed':'interrupted');
     }
     update();
   });
@@ -149,7 +149,7 @@ function setupWiring() {
   };
   $('closeWiring').onclick=()=>dialog.close();
   $('mapPorts').onclick=$('mapPhysicalPorts').onclick=()=>{
-    if (busy || dialog.open) return;
+    if (busy || stopping || dialog.open) return;
     const previous=model.value;
     const index=Object.keys(Languages.names).indexOf(language);
     const options=PortProfiles.map(item=>new Option(item.names[index],item.id));

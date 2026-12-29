@@ -12,7 +12,6 @@ const proc = spawn(fs.existsSync(venv) ? venv : 'python', ['-u', '-c',
   {cwd:'..', stdio:['pipe','pipe','inherit'], env:{...process.env, PYTHONIOENCODING:'utf-8'}});
 const waiting = [];
 const methods = [];
-const guideLanguages = [];
 createInterface({input:proc.stdout}).on('line',line => waiting.shift()(line));
 let browser, page, file;
 (async () => {
@@ -31,7 +30,6 @@ let browser, page, file;
   await page.exposeFunction('nativeRequest', raw => {
     const req = JSON.parse(raw);
     methods.push(req.method);
-    if (req.method === 'guide') { guideLanguages.push(req.language); return '{}'; }
     if (req.method === 'export') { file = req.source; return '{}'; }
     if (req.method === 'open') return JSON.stringify({source:file});
     assert.ok(['init','check','problems','convert','wrap','unwrap','compile','simulate','practice'].includes(req.method));
@@ -81,10 +79,6 @@ let browser, page, file;
   await click('compile');
   assert.match(await status(),/84 bytes/);
   await page.screenshot({path:'desktop.png'});
-  const beforeGuide = await page.evaluate(()=>JSON.stringify(editor.read()));
-  await click('guides');
-  assert.deepEqual(guideLanguages,['en']);
-  assert.equal(await page.evaluate(()=>JSON.stringify(editor.read())),beforeGuide);
   const book = await context.newPage();
   try {
     await book.goto(pathToFileURL(path.resolve('dist/editor/build.html')).href);
@@ -709,6 +703,23 @@ let browser, page, file;
     count += await sweep();
   }
   assert.equal(count,480);
+  // A Python file cannot preserve a loose stack. Even the starter tab must survive New.
+  await page.evaluate(() => localStorage.clear());
+  await page.reload();
+  await page.waitForSelector('#play:enabled');
+  await page.evaluate(() => {
+    const block = editor.workspace.newBlock('ev_wait');
+    block.initSvg(); block.render(); block.moveBy(420,40);
+  });
+  await page.click('#python');
+  await page.click('#mismatchSkip');
+  await done();
+  await click('save');
+  assert.equal(await status(),await page.evaluate(() => t('savedLoose')));
+  await click('new');
+  assert.deepEqual(await tabs(),['• my_lesson.py','my_lesson_2.py']);
+  await page.locator('.tab button').first().click();
+  assert.equal(await page.evaluate(() => editor.loose().length),1);
   assert.deepEqual(errors,[]);
   console.log(count+' blocks round-tripped. Desktop, tablet and phone passed offline.');
 })().catch(async error => {

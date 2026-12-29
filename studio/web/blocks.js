@@ -116,6 +116,46 @@ function createEditor(commands, groups) {
     };
     this.setOnChange(show);
   });
+  // Blockly normally aims the left connector, which can be a long way
+  // from the finger holding a comparison. Aim at the whole placeholder.
+  // Keep Blockly in charge of preview, replacement, undo and cancellation.
+  if (!B.Extensions.isRegistered('condition_drop')) B.Extensions.register('condition_drop',function() {
+    if (!this.getDragStrategy) return;
+    const base=this.getDragStrategy();
+    // Dragging by one of the numbers forwards the position without its
+    // pointer event. Keep that pointer only for the lifetime of this drag.
+    let targets=[], pointer;
+    const track=e=>{ if (e.pointerId===pointer?.pointerId) pointer=e; };
+    const clear=()=>{
+      window.removeEventListener('pointermove',track,true);
+      targets=[];
+      pointer=null;
+    };
+    this.setDragStrategy({
+      isMovable:()=>base.isMovable(),
+      startDrag:event=>{
+        base.startDrag(event);
+        pointer=event;
+        window.addEventListener('pointermove',track,true);
+        targets=this.workspace.getAllBlocks(false).filter(b=>b.isShadow() &&
+          ['lit_boolean','ev_pressed'].includes(b.type) && b.getRootBlock()!==this);
+      },
+      drag:(position,event=pointer)=>{
+        if (event) for (const target of targets) {
+          if (target.isDisposed()) continue;
+          const r=target.getSvgRoot().getBoundingClientRect();
+          if (!r.width || event.clientX<r.left || event.clientX>r.right ||
+              event.clientY<r.top-5 || event.clientY>r.bottom+5) continue;
+          const at=target.getRelativeToSurfaceXY();
+          position=new B.utils.Coordinate(at.x,at.y+(target.height-this.height)/2);
+          break;
+        }
+        base.drag(position,event);
+      },
+      endDrag:event=>{ clear(); base.endDrag(event); },
+      revertDrag:()=>{ clear(); base.revertDrag(); }
+    });
+  });
   // A step that ends on a condition always shows one, also when the student takes it out again.
   const untils = ['drive_until','motor_until','wait_until'];
   const touched = {type:'ev_pressed', fields:{A1:'pressed'},
@@ -177,6 +217,7 @@ function createEditor(commands, groups) {
       Symbols.place(def,op);
       def.extensions = [...(def.extensions || []),'full_sentence'];
     }
+    if (kind === "bool") def.extensions = [...(def.extensions || []),"condition_drop"];
     definitions.push(def);
     const argsDefault = Object.values(args).map(x => Array.isArray(x) ? x[0] : isName(x) ? x.slice(1) : x);
     if (op === 'rhythm' || op === 'rest') argsDefault[argsDefault.length-1] = 'quarter';

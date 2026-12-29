@@ -2,7 +2,7 @@
 import json
 import struct
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from lesson import lesson
 from studio.api import CHIME, request_json
@@ -82,6 +82,24 @@ class StudioLink(unittest.TestCase):
         self.assertEqual(result, {"stopped": True})
         self.assertEqual([f[5] for f in link.commands if f[4] == 0], [1, 1, 1, 8, 8, 0, 6])
 
+    def test_failed_idle_confirmation_is_not_a_rejected_run(self):
+        for refused in (False, True):
+            link = MemoryChannel(IDLE, IDLE, RUNNING, ACTIVE, ACTIVE, b"", b"")
+            link.stopRequested = lambda: sum(f[4] == 0 for f in link.commands) >= 4
+            exchange = link.exchange
+
+            def refuse_idle(frame):
+                if refused and frame[4:6] == bytes([0, 6]):
+                    return b"\x03\x00" + frame[2:4] + b"\x04"
+                return exchange(frame)
+
+            link.exchange = refuse_idle
+            result = json.loads(request_json(json.dumps(dict(method="play", program=CHIME)), link))
+            if refused:
+                self.assertEqual(result, {"error": "stopFailed"})
+            else:
+                self.assertTrue(result["transportError"])
+
     def test_stop_before_launch_never_writes_or_starts(self):
         for state in (STOPPED, RUNNING + bytes(7)):
             link = MemoryChannel(state)
@@ -101,13 +119,14 @@ class StudioLink(unittest.TestCase):
     def test_windows_interrupt_bypasses_device_lock_and_only_targets_one_play(self):
         bridge = Bridge()
         bridge._device = "AA:BB:CC:DD:EE:FF"
-        with patch("studio.windows.open_bluetooth"), patch("studio.windows.respond", return_value={}) as respond:
+        bridge._channel = Mock()
+        with patch("studio.windows.respond", return_value={}) as respond:
             with bridge._lock:
                 self.assertEqual(bridge.request('{"method":"interrupt","runId":1}'), "{}")
             for run_id in (1, 2):
                 bridge.request(json.dumps(dict(method="play", program=CHIME, runId=run_id)))
                 self.assertEqual(respond.call_args.kwargs["should_stop"](), run_id == 1)
-        with patch("studio.windows.open_bluetooth", side_effect=ConnectionError):
+        with patch("studio.windows.respond", side_effect=ConnectionError):
             result = json.loads(bridge.request('{"method":"stop"}'))
             self.assertEqual(result, {"error": "interrupted"})
             self.assertIsNone(bridge._device)
@@ -131,6 +150,21 @@ class StudioLink(unittest.TestCase):
         self.assertEqual([f[7:] for f in link.commands if f[5:7] == b"\0\0"],
                          [ev.opSound + ev.TONE + ev.LCX(20) + ev.LCX(hz) + ev.LCX(ms)
                           for hz, ms in [(523, 150), (784, 250)]])
+
+    def test_direct_stop_silences_the_first_tone_and_skips_the_next(self):
+        from ev3libs.testing import ev
+        for slot in (IDLE, RUNNING):
+            link = MemoryChannel(IDLE, IDLE, b"", slot, b"")
+            link.stopRequested = lambda: len(link.commands) >= 3
+            result = json.loads(request_json(json.dumps(dict(method="direct", program=CHIME)), link))
+            sounds = [f[7:] for f in link.commands if f[5:7] == b"\0\0"]
+            self.assertTrue(sounds[0].startswith(ev.opSound + ev.TONE))
+            if slot == IDLE:
+                self.assertEqual(sounds[1:], [ev.opSound + ev.BREAK])
+                self.assertEqual(result, {"stopped": True})
+            else:
+                self.assertEqual(len(sounds), 1)
+                self.assertIn("error", result)
 
     def test_active_user_slot_prevents_transmission(self):
         for method, replies in (("upload", [RUNNING]), ("play", [RUNNING, RUNNING + bytes(7)]),
@@ -172,16 +206,18 @@ class StudioLink(unittest.TestCase):
     def test_windows_explicit_commands_need_no_overwrite_dialog(self):
         bridge = Bridge()
         bridge._device = "AA:BB:CC:DD:EE:FF"
-        with patch("ev3libs.transport.ev.FileSystem") as connect, patch("studio.windows.respond", return_value={}) as respond:
+        bridge._channel = Mock()
+        with patch("studio.windows.BluetoothChannel") as connect, patch("studio.windows.respond", return_value={}) as respond:
             for method in ("upload", "play", "direct", "play"):
                 request = {"method": method, "program": CHIME}
                 self.assertEqual(json.loads(bridge.request(json.dumps(request))), {})
-                respond.assert_called_with(request, connect.return_value.__enter__.return_value)
-            self.assertEqual(connect.call_count, 4)
+                self.assertEqual(respond.call_args.args[0], request)
+                self.assertIs(respond.call_args.args[1]._physical_ev3.channel, bridge._channel)
+            connect.assert_not_called()
 
     def test_windows_no_connection_when_editing_or_cancelling(self):
         bridge = Bridge()
-        with patch("ev3libs.transport.ev.FileSystem") as connect:
+        with patch("studio.windows.BluetoothChannel") as connect:
             result = json.loads(bridge.request(json.dumps(dict(method="compile", program=CHIME))))
             self.assertEqual(result["size"], 84)
             self.assertIn("error", bridge.request('{"method":"play"}'))
@@ -190,13 +226,15 @@ class StudioLink(unittest.TestCase):
         with self.assertRaises(ValueError):
             address("not a brick")
 
-    def test_windows_guides_open_the_classroom_with_the_editor_language(self):
+    def test_windows_opens_only_explicit_https_guide_links(self):
         bridge = Bridge()
         with patch("webbrowser.open", return_value=True) as launch:
-            result = bridge.request('{"method":"guide","language":"nb"}')
+            for url in ("file:///lesson.py", "http://example.org", "https://name@example.org", "https:///bad"):
+                result = bridge.request(json.dumps({"method": "guideLink", "href": url}))
+                self.assertIn("error", json.loads(result))
+            result = bridge.request('{"method":"guideLink","href":"https://example.org/source"}')
         self.assertEqual(json.loads(result), {})
-        launch.assert_called_once_with(
-            "https://aacchhee.github.io/brickstudio/editor/build.html?view=guides&lang=nb")
+        launch.assert_called_once_with("https://example.org/source")
 
 
 class PortCheck(unittest.TestCase):

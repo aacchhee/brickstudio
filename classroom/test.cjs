@@ -24,7 +24,16 @@ function fakeBluetooth() {
       }
       else if (size===0 && frame[7]===0x94 && frame[8]===1) {
         if (state.refuseTone) body=[4];
-        else {state.tones++;body=[2];}
+        else {
+          state.tones++;
+          state.holdingReply=state.holdTone;
+          state.holdTone=false;
+          body=[2];
+        }
+      }
+      else if (size===0 && frame[7]===0x94 && frame[8]===0) {
+        state.silenced=true;
+        body=[2];
       }
       else if (size===0 && frame[7]===0x02) {
         const stop=[0x02,1,0xa3,0,15,0,0x94,0]; // Stop user slot, four motors and sound.
@@ -135,6 +144,13 @@ function rover(id) {
         .map(([,text,lang])=>[lang,text.replace(/<br>/g,'').replace(/\s+/g,'')]))
     }))
   }));
+}
+
+// The card opens the version that has come furthest. These checks read the author's own pages.
+async function openOriginal(book) {
+  await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+  await book.locator('#variantsTab').click();
+  await book.locator('[data-version="simple-sugo"]').click();
 }
 
 // A language chosen while the editor still loads, as on a slow school network, stays chosen.
@@ -303,7 +319,7 @@ async function checkRobotStop(app) {
   const monitored=await app.evaluate(()=>link.monitors);
   assert.equal(await stop.isEnabled(),true);
   await stop.tap();
-  await status(/Stopping the robot/i);
+  await status(/^Stopping… .*press Back on the EV3/i);
   assert.deepEqual(await exchanges(),[1,0,0,0]);
   await app.evaluate(()=>link.releasePoll());
   await status(/^Stopped on the EV3\.$/);
@@ -325,9 +341,9 @@ async function checkRobotStop(app) {
   await play.tap();
   await app.waitForFunction(()=>busy && Boolean(link.releasePoll));
   await stop.tap();
-  await status(/Stopping the robot/i);
+  await status(/^Stopping… .*press Back on the EV3/i);
   await app.evaluate(()=>link.disconnect());
-  await status(/Press Back on the EV3/i);
+  await status(/^Press Back on the EV3/i);
   await ready();
   assert.match(await footer.textContent(),/Press Back on the EV3/i);
   assert.equal(await footer.evaluate(node=>node.classList.contains('error')),true);
@@ -581,6 +597,14 @@ async function checkTabletGuide(page,root) {
     await app.evaluate(()=>{link.refuseTone=false;});
     await click('direct');
     assert.equal(await app.evaluate(()=>link.tones),2,await status());
+    // Hold the first tone reply so Stop signals the worker before the second tone.
+    await app.evaluate(()=>{link.holdTone=true; $('direct').click();});
+    await app.waitForFunction(()=>Boolean(link.releasePoll));
+    await editor.locator('#stopRobot').click();
+    await app.evaluate(()=>link.releasePoll());
+    await app.waitForFunction(()=>!busy && !stopping);
+    assert.deepEqual(await app.evaluate(()=>[link.tones,link.silenced,link.stops]),[3,true,0]);
+    assert.equal(await status(),'Direct playback stopped.');
     assert.deepEqual(await app.evaluate(()=>link.file),[]);
     await click('upload');
     assert.equal(await app.evaluate(()=>link.file.length),84);
@@ -641,6 +665,18 @@ async function checkTabletGuide(page,root) {
     await (await again).setFiles({name:'framed.py',mimeType:'text/plain',buffer:framed});
     await app.waitForFunction(()=>!busy);
     assert.equal(await editor.locator('#code').inputValue(),sample);
+    // Identify web pages and binary files before strict UTF-8 decoding.
+    for (const buffer of [Buffer.from('\uFEFF\n<!doctype html>'+'a'.repeat(170000)),
+      Buffer.from('<html><p>\x93Hello\x94</p>','latin1'),Buffer.from('PK\x03\x04\xff','latin1'),
+      Buffer.from('%PDF-1.7\n%\xff','latin1')]) {
+      const wrong=page.waitForEvent('filechooser');
+      await editor.locator('#open').click();
+      await (await wrong).setFiles({name:'other.py',mimeType:'application/octet-stream',buffer});
+      await app.waitForFunction(()=>!busy && !$('warning').hidden);
+      assert.equal(await status(),await app.evaluate(()=>t('notPython')));
+      assert.equal(await editor.locator('#code').inputValue(),sample);
+      await editor.locator('#warning button.close').click();
+    }
     await click('blocks');
     const book=page.frameLocator('#buildFrame');
     await page.setViewportSize({width:820,height:390});
@@ -810,7 +846,7 @@ async function checkTabletGuide(page,root) {
     // A robot shows its picture once it has a drawn guide of ours.
     const drawn=fs.existsSync('studio/guides/own/gyro-boy');
     assert.equal(await book.locator('#portrait img').count(),Number(drawn));
-    assert.equal(await book.locator('#mark').getAttribute('data-colour'),drawn ? 'yellow' : 'red');
+    assert.equal(await book.locator('#mark').getAttribute('data-colour'),drawn ? 'yellow' : 'white');
     await book.locator('#ideasTab').click();
     assert.ok(await book.locator('#ideas li').count()>=3);
     await book.locator('#list').click();
@@ -844,7 +880,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('#downloadGuides').filter({hasText:'Could not save all pictures'}).waitFor();
     await page.waitForFunction(async file=>!!(await caches.match(file)),root+'editor/'+guideFiles[1]);
     missingPicture=null;
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('#savePictures').click();
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
@@ -858,7 +894,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('#list').click();
     await book.locator('#downloadGuides').click();
     await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor({timeout:180000});
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('.sheetPreview img').evaluate(img=>img.decode());
     await book.locator('#savePictures').click();
@@ -889,7 +925,7 @@ async function checkTabletGuide(page,root) {
     await page.locator('.nav-link').filter({hasText:'Build guides'}).click();
     // A reload still shows that everything is stored.
     await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor();
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
     await book.locator('#list').click();
@@ -922,7 +958,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('header #lang').selectOption('en');
     await book.locator('html[lang="en"]').waitFor();
     await book.locator('#list').click();
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('#seePage').click();
     await book.locator('#page').fill('12');

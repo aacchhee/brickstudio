@@ -1,22 +1,30 @@
-Build and program LEGO EV3 robots with blocks or Python, in English, Norwegian, Russian and German.
+# Brick Studio 1.0.0
 
-**New in this version**
+Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or Russian. This is the first app release from this repository. It follows v0.2.1.
 
-- One bar holds every button. **Check** is yellow and sits beside **Run on robot**.
-- Build guides show the drawing much bigger, and every building page of the author's guide is a step.
-- Every project has a name.
-- **My Blocks → Make a block** lets students make their own rainbow blocks, with a named slot for each input. They match Python functions.
-- Ordinary beginner Python works: functions with `return`, lists, `for` loops, `print`, `math` and `random`.
-- Loops with a condition run until the condition ends them.
+## What’s new
 
-**Get it**
+- Preview notes on the piano at the selected length and tempo, set A4 once for the tune, and adjust steering and speed in the new panel.
+- On Windows, choose your paired EV3 from a list. **Advanced** still accepts the brick ID. Both apps keep the Bluetooth connection open for Run and Stop. Select the battery and **Disconnect** before switching devices.
+- **Drive until** and **Run motor until** stop when their condition becomes true. If that never happens the robot can keep moving. Include a time limit and keep **Back** on the EV3 within reach.
+- Both apps run the classroom editor and WebAssembly compiler locally, including on first launch offline. Bluetooth and file dialogs stay native. At launch the app checks for a compatible update to the editor, compiler and EV3 library together. It downloads changed files in the background and tries the complete bundle when you reopen the app. If the update fails to start, the app returns to a working copy. Editing stays available offline.
+- Open **Build guides** inside either app. Tap **← Editor** to return to the same lesson. Pictures load as needed. For a classroom without internet, open **Offline guides** in the reader and choose **Download all guides**. Check the remaining size first and keep the app open until it confirms completion. **Update guides** reuses saved pictures. **Remove downloads** keeps your programs. External source links still open a browser.
 
-- **Windows:** download `BrickStudio-Windows.zip`, unpack it and open `BrickStudio.exe`. Windows may warn that the app is from an unknown publisher.
-- **Android:** download `BrickStudio-Android.apk` and open it. Android asks you to allow installing from this source.
-- **Browser:** use the [website](https://aacchhee.github.io/brickstudio/). It also has the build guides.
+## Before you update
 
-This is an early test version. The website has run its first programs on a real EV3. Driving a built robot and these apps with an EV3 are not tested yet. Raise the wheels or clear the floor before you run a program with motors. **Back** on the EV3 stops it.
+**Android users upgrading from v0.2.1 or a test build should save every tab as a Python file outside the app first.** Use **Save code**, then check the files in Documents. Android rejects an update signed with a different key. Install over an existing preview signed with the same key. If Android reports a signature conflict, check your backup before removing the old installation and use **Open code** after reinstalling. Uninstalling clears the workspace and settings.
 
-This Android version is signed with a test key. If you have an earlier version, Android may ask you to uninstall it first, so save your programs as files before you do.
+- **Android** — Download `BrickStudio-Android.apk`. Use Android 7 or later with a current Android System WebView. Allow installation from the download source if prompted. Choose a new name when saving to avoid overwriting an existing lesson. Pair your brick in Settings and allow Nearby devices when you connect.
+- **Windows** — Extract `BrickStudio-Windows.zip` into a new local folder and open the single `BrickStudio.exe` inside. The runtime is bundled, so no separate `_internal` folder is needed. Use a Windows PC with .NET Framework 4.8 or later. Windows may warn about an unknown publisher. If prompted, install Microsoft's [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+- **Browser** — Open [Brick Studio](https://aacchhee.github.io/brickstudio/). Editing, **Check** and **Simulate** work offline.
+
+## More changes since v0.2.1
+
+- Edit the student's own Python lines and keep comments when switching views. **Save code** adds the frame needed to run the file in VS Code.
+- Use **Map ports** to compare a model with the connected brick. **Run on robot** checks required devices again before transfer, even for previously compiled code. Check wheel sides yourself.
+- Use **Stop robot** (■ EV3) to stop a Studio lesson. **End simulation** (×) stops only the local replay. If the connection drops or Stop is unconfirmed, **press Back on the EV3**. A lost connection can leave a program running.
+- Export completed measurements as CSV without changing the open lesson.
+
+Check the connection, wiring and Stop with your own EV3 before class. Start with the wheels off the ground and keep the EV3 Back button within reach.
 
 Brick Studio is free software under GNU AGPL v3 or later. It is not made or endorsed by the LEGO Group.

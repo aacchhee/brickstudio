@@ -3,7 +3,7 @@
 function installZoom(editor) {
   const levels = [1,1.25,1.5,1.75,2,2.5,3];
   const workspace = editor.workspace, toolbox = workspace.getToolbox();
-  let scale = 1, visible = true;
+  let scale = 1;
   const root = document.documentElement;
   const android = Boolean(window.mobile);
   root.classList.toggle('android-app',android);
@@ -83,6 +83,11 @@ function installZoom(editor) {
   const fitting = new ResizeObserver(() => fitBar(root.classList.contains('narrow')));
   for (const id of ['robot','runtime']) fitting.observe($(id));
   function layout() {
+    // In the apps leave enough room for Stop at every editor zoom level.
+    if (!window.browserStudio) bar.style.zoom = Math.min(scale, Math.max(1, innerWidth / 360));
+    // Keep the keyboard and steering controls reachable at large text sizes.
+    const panelWidth = $('workbench').clientWidth || innerWidth;
+    root.style.setProperty('--panel-size',String(Math.min(scale, Math.max(1,panelWidth/336))));
     // The virtual brick stands beside the code wherever both fit. Elsewhere a simulation opens it.
     const drawer = innerWidth/scale < 900;
     if (drawer && !root.classList.contains('drawer')) showPanel(false);
@@ -125,12 +130,18 @@ function installZoom(editor) {
   $('larger').onclick = () => step(1);
   $('smaller').onclick = () => step(-1);
   $('scale').onclick = () => set(1);
-  $('palette').onclick = () => {
-    toolbox.clearSelection();
-    visible = !visible;
+  const palette = $('palette');
+  function showList(visible) {
     toolbox.setVisible(visible);
-    $('palette').value = visible ? '' : 'hidden';
-    $('palette').textContent = t(visible ? 'hideList' : 'showList');
+    palette.value = visible ? '' : 'hidden';
+    palette.setAttribute('aria-expanded',String(visible));
+    palette.textContent = t(visible ? 'hideList' : 'showList');
+  }
+  // Language changes create a new Blockly workspace but keep the menu button.
+  showList(palette.value !== 'hidden');
+  palette.onclick = () => {
+    toolbox.clearSelection();
+    showList(palette.value === 'hidden');
     layout();
   };
   window.addEventListener('keydown',event => {
@@ -154,5 +165,8 @@ function installZoom(editor) {
   let saved;
   try { saved = Number(localStorage.getItem('app-zoom')); } catch {}
   set(levels.includes(saved) ? saved : 1);
-  return () => listeners.abort();
+  return () => {
+    fitting.disconnect();
+    listeners.abort();
+  };
 }

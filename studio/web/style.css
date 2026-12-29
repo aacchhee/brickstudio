@@ -59,7 +59,15 @@ footer { padding:9px 18px; font-weight:500; font-size:13px; color:#48597a; borde
 footer.error { color:#9d2231; background:#fff0f2 }
 dialog { border:none; padding:26px; border-radius:16px; max-width:94vw }
 dialog::backdrop { background:#15223880 }
-#address { width:100% }
+#pair { width:440px; max-width:calc(96vw / var(--size)); color:var(--ink) }
+#pair h2 { margin-top:0 }
+#pair button,#manualPair summary { min-height:42px; white-space:normal }
+#pairTools { display:flex; gap:6px; flex-wrap:wrap; margin:12px 0 }
+#pairTools[hidden],#pair [hidden] { display:none }
+#manualPair summary { align-content:center; color:var(--accent) }
+#pair [value=ok] { background:var(--accent); color:white }
+#address,#pairedBricks { width:100%; min-height:44px }
+#pairNotice { line-height:1.45; color:#48597a }
 #canvas .blocklyMainBackground { stroke:none }
 #canvas .blocklyToolbox { background:#fff; border-right:1px solid var(--line); padding:7px 0 }
 #canvas .blocklyToolboxCategory { height:39px; line-height:39px; padding-right:14px; margin:3px 5px; border-radius:6px; cursor:pointer }
@@ -320,6 +328,14 @@ header #sample { field-sizing:content; max-width:13rem }
 .tight #play { width:40px; padding:0; font-size:15px }
 .tight #play::after { display:none }
 .tight #stopRobot { width:40px }
+/* Keep the connected battery within its button when Stop shares the phone row. */
+.android-app.tight #connect { width:40px; padding-inline:0 }
+.android-app.tight #brickGauge { width:28px }
+@media (max-width:345px) {
+  .android-app.tight #runtime.ready { display:none }
+  .android-app.tight :is(header,#robot) { gap:2px }
+  .android-app.tight :is(#menu,#simulate,#compile,#play,#stopRobot) { width:37px }
+}
 footer.good { color:#0d5a48; background:#e0f6ef }
 /* The site has its own title bar. Keep a single brand above the editor. */
 .embedded header>svg,.embedded header strong { display:none }
@@ -388,10 +404,23 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #physical>div:first-child { display:flex; align-items:center; justify-content:space-between; gap:5px; flex-wrap:wrap }
 #physical button { font:inherit; border:0; border-radius:6px; background:#edf1f7; color:#36435b; padding:5px }
 #portGrid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin:6px 0 }
-#portGrid button { display:flex; align-items:center; justify-content:center; gap:3px; min-width:0; font-weight:700; padding:5px 0 }
+#portGrid button { display:flex; min-height:42px; align-items:center; justify-content:center; gap:3px; min-width:0; font-weight:700; padding:5px 0 }
 #portGrid svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linejoin:round; stroke-linecap:round }
-#portGrid .motor { background:#3455aa; color:white }
-#portGrid .sensor { background:#077568; color:white }
+#portGrid .motor { background:#2465c5; color:white }
+#portGrid .sensor { background:#007e90; color:white }
+#portSymbols { width:100%; margin-top:6px; min-height:42px }
+#legend { width:630px; padding:0 16px 16px; color:var(--ink); max-height:calc(92dvh / var(--size)) }
+#legend form { position:sticky; top:0; display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:space-between;
+  padding:10px 0; background:white; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+#legend button { min-height:44px; white-space:normal; overflow-wrap:anywhere; max-width:100% }
+#legend ul { margin:8px 0 0; padding:0; list-style:none; display:grid; gap:6px 16px;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)) }
+#legend li { display:flex; align-items:center; gap:10px; min-height:44px; font-size:15px; overflow-wrap:anywhere }
+#legend small { display:block }
+#legend .artCredit { border-top:1px solid var(--line); padding-top:10px; margin-top:12px }
+#legend .symbolText { padding:6px; border-radius:9px; background:#223a68; color:white }
+#legend [data-symbol=motor] .symbolText { background:#2465c5 }
+#legend [data-symbol=infrared] .symbolText { background:#007e90 }
 #portGrid .uncertain { background:#ffdf9f; color:#653500 }
 #physical button:hover,#physical button:focus-visible { outline:2px solid #4767ae; outline-offset:1px }
 #deviceName { color:#43536b; overflow-wrap:anywhere }
@@ -405,7 +434,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #dataDialog :is(select,input) { width:48%; min-width:8rem; margin:0; padding:6px 8px; font:inherit; border:1px solid #bcc9db; border-radius:6px }
 #dataDialog .timing,#dataForm { border-bottom:1px solid var(--line); padding:5px 0 10px; margin-bottom:12px }
 #dataDialog p,#savedRuns { font-size:.9rem; line-height:1.4 }
-#dataMessage { color:#394f77; margin-bottom:0 }
+#dataMessage { color:#243a66; background:#edf3ff; border-radius:8px; font-weight:600; padding:9px 12px; overflow-wrap:anywhere }
 #dataDialog[aria-busy] :is(#dataForm,#refreshData,#savedRuns) { opacity:.6; pointer-events:none }
 #physicalActions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; margin-top:6px }
 #physicalActions button { font-weight:600; white-space:normal }
@@ -415,27 +444,33 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
   background:#d392c2; color:#463252; font-weight:650; font-size:15px; border-color:transparent;
 }
 #stopRobot:enabled:hover,#dataDialog #stopRecording:enabled:hover { background:#dfa6cf }
+/* In compact mode reserve the solid square for physical Stop. */
+.symbols #stopRobot { flex-direction:column; gap:2px }
+.symbols #stopRobot::after { content:"EV3"; font-size:11px; line-height:1 }
+#simulate.stop b { font-size:21px; line-height:1 }
 .robotStop:disabled { opacity:.68 }
 .robotStop::before { content:""; width:12px; height:12px; background:currentColor; border-radius:2px }
 #stopRecording { width:100%; margin-bottom:12px }
 
 /* The piano stands under the program, which keeps the room above it. */
-#piano { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--size); display:grid; gap:8px; padding:9px 12px 12px;
-  max-height:78%; overflow:auto; color:var(--ink); background:#fdf5f9; border-top:3px solid #b4387b; box-shadow:0 -8px 26px #22305622 }
+#piano { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--panel-size,var(--size)); display:grid; grid-template-columns:minmax(0,1fr); gap:8px; padding:9px 12px 12px;
+  /* Leave room for the floating history buttons at large text sizes. */
+  max-height:min(78%, calc(100% - 64px)); overflow:auto; color:var(--ink); background:#fdf5f9; border-top:3px solid #b4387b; box-shadow:0 -8px 26px #22305622 }
 #piano[hidden] { display:none }
 .tuning #surface { bottom:var(--piano) }
 .pianoTop,.lengths { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px }
 #piano>* { width:100%; max-width:1100px; margin-inline:auto }
 #piano button { min-height:42px; min-width:42px; padding:0 9px }
 #piano button[aria-pressed=true] { color:white; background:#b4387b; border-color:#b4387b }
-.pianoMode { display:flex; padding:3px; border-radius:11px; background:#f0dce7 }
-#piano .pianoMode button { min-height:38px; border:0; background:none }
+.tuneHint { font-size:14px; line-height:1.25; color:#67294a; text-align:center; text-wrap:balance }
+.pianoMode { display:flex; max-width:100%; padding:3px; border-radius:11px; background:#f0dce7 }
+#piano .pianoMode button { white-space:normal; min-height:38px; border:0; background:none }
 #piano .pianoMode button[aria-pressed=true] { background:#b4387b }
 #piano .typed { min-width:70px; font-size:17px; font-weight:700; text-decoration:underline dotted; text-underline-offset:4px }
 #piano .done { margin-left:auto; color:white; background:var(--accent); border-color:var(--accent) }
 .lengths { gap:4px; justify-content:center }
 .lengths button { flex:1 1 auto }
-.octaves { display:flex; align-items:center; gap:4px }
+.octaves { display:flex; flex-wrap:wrap; align-items:center; gap:4px }
 .octaves span { margin-right:3px; font-size:14px; font-weight:600 }
 .octaves button { font-variant-numeric:tabular-nums }
 #piano :is(.pianoMode,.lengths)[hidden],#piano button[hidden] { display:none }
@@ -447,8 +482,10 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
   color:white; background:#25304a; border:1px solid #25304a; border-radius:0 0 6px 6px; font-size:13px }
 #piano .white:active { background:#f6d5e6 } #piano .black:active { background:#7c2756 }
 #canvas .tuned>.blocklyPath { stroke:#ffb400; stroke-width:4px }
-.tiny .tuning .history { top:4px; bottom:auto; right:24px }
-.tiny #piano { padding:7px 6px 9px; gap:6px }
+#piano .history { position:static; zoom:1 }
+.tiny #piano .pianoMode { flex:1 0 100% }
+.tiny #piano .pianoMode button { flex:1 }
+.tiny #piano { padding:6px 6px 7px; gap:4px; max-height:82% }
 .tiny .lengths { display:grid; grid-template-columns:repeat(7,1fr) }
 .tiny .octaves { order:1; flex:1 0 100%; justify-content:space-between }
 .tiny #piano .octaves button { flex:1 }
@@ -459,7 +496,9 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 .tiny #piano .done { min-width:44px }
 .tiny #piano .done span { display:none }
 @media(max-height:480px) {
-  #piano { max-height:86%; gap:5px; padding-block:5px 7px }
+  #piano { max-height:min(86%, calc(100% - 52px)); gap:4px; padding:4px 6px 5px }
+  .pianoTop { gap:4px }
+  #piano button { padding-inline:6px }
   .keys { height:84px }
   .octaves span,#piano .done span { display:none }
   #piano button { min-height:38px }
@@ -470,7 +509,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #canvas .blocklyShadow:is(.lit_turn,.lit_pace,.lit_spin) .blocklyText { fill:#1c2740 }
 .colorName { display:flex; align-items:center; gap:8px }
 .symbolText { display:grid } .symbolText svg { width:26px; height:26px }
-#drive { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--size); display:flex; flex-wrap:wrap; justify-content:center; gap:8px 34px; padding:9px 12px 12px;
+#drive { position:absolute; inset:auto 0 0; z-index:80; zoom:var(--panel-size,var(--size)); display:flex; flex-wrap:wrap; justify-content:center; gap:8px 34px; padding:9px 12px 12px;
   max-height:78%; overflow:auto; color:var(--ink); background:#fbf8fc; border-top:3px solid var(--tone); box-shadow:0 -8px 26px #22305622 }
 #drive[hidden] { display:none }
 #drive button { min-height:42px; min-width:0; padding:3px 9px }
@@ -490,7 +529,7 @@ aside.running .device { box-shadow:inset 0 -5px #c5cedb,0 0 0 3px #23ac8f; backg
 #drive .body { fill:#eef1f7; stroke:#33415f; stroke-width:2 }
 #drive .wheel { fill:#33415f }
 #drive .nose { fill:none; stroke:#33415f; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round }
-.tiny #drive { padding:7px 6px 9px; gap:6px }
+.tiny #drive { padding:6px 6px 7px; gap:4px; max-height:82% }
 .tiny #drive .choices button { min-height:46px }
 .tiny #drive .done span { display:none }
 @media(max-height:480px) {

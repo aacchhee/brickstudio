@@ -1,12 +1,12 @@
 # Brick Studio
 
-A student can start with blocks on an Android tablet, convert the lesson to Python and carry the same file into VS Code. Windows and Android bundle the editor and Python locally. The Python library also works on its own.
+A student can start with blocks on an Android tablet, convert the lesson to Python and carry the same file into VS Code. Windows and Android bundle the classroom editor and WebAssembly compiler locally. The Python library also works on its own.
 
-**This is an early test version.** The website has run programs on a real EV3 (see [what was tested](#tested-on-a-real-ev3)). Driving a built robot and the Windows and Android apps have not been tested with a real brick yet.
+**This is an early test version.** The website has run programs on a real EV3 (see [what was tested](#tested-on-a-real-ev3)). The current builds still need a real-brick check. Start with the wheels off the ground.
 
 ## First lesson
 
-1. [Open the classroom](https://aacchhee.github.io/brickstudio/) in Chrome or Edge. **Build guides** includes the interactive Enterprise and Discovery lessons. For native apps, use the [Windows or Android build](https://github.com/aacchhee/brickstudio/actions/workflows/studio.yml). On Windows keep the folder together and start `BrickStudio.exe` with WebView2 installed. The Android build is a debug APK for a test tablet. Use a current Android System WebView. A tablet needs no PC service.
+1. [Open the classroom](https://aacchhee.github.io/brickstudio/) in Chrome or Edge. **Build guides** includes the interactive Enterprise and Discovery lessons. For native apps, use the [Windows or Android build](https://github.com/aacchhee/brickstudio/actions/workflows/studio.yml). On Windows extract the ZIP to a new local folder and start `BrickStudio.exe` with the [WebView2 Evergreen Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) installed. On Android use a current Android System WebView. A tablet needs no PC service. In both apps **Build guides** opens inside the app in the chosen language. Tap **← Editor** to return to your program. Reopening the guides keeps your place until you close the app. See [installation and updates](RELEASE.md) before replacing a test APK.
 2. The first lesson plays two tones. Tap **Simulate** above your program. On a small screen this opens the virtual brick. The log shows 523 Hz at 0.00 s and 784 Hz at 0.25 s. The virtual brick shows the tones and plays them if audio is available. **Check** should report 84 bytes without using the brick.
 3. Tap **Python**, change 523 to 600, then tap **Blocks**. The first frequency changes to 600. If a line has no block equivalent, the editor reports the problem and keeps the text.
 4. Pick **Try an example → React to a touch sensor**. Under **Virtual brick → Sensor inputs** choose port 1 and set Touch to Pressed. Simulate again. The screen should show Hello! and the log should show a tone. Try Released.
@@ -18,7 +18,7 @@ Save lesson files as UTF-8 and keep them within 40,000 characters. Windows and A
 
 Choose **English**, **Norsk bokmål**, **Русский** or **Deutsch** in the toolbar or the compact Menu. The choice stays on the device. The left categories, block labels, menus, examples menu, simulation controls, warnings and app prompts change language. The program, variable names, student text, comments and Python keywords stay as written. File and permission dialogs use the operating system language. Python's own message can appear in English below an uncommon problem.
 
-For example, start with English blocks. Convert to Python, put `# min første lyd` above the first beep, select Русский and convert back to blocks. The start block should now read “когда программа запущена”. Save the file from Blocks, switch back to Python, select Deutsch and save again. The two files should match exactly.
+For example, start with English blocks. Convert to Python, put `# min første lyd` above the first beep, select Русский and convert back to blocks. The start block should now read “при запуске программы”. Save the file from Blocks, switch back to Python, select Deutsch and save again. The two files should match exactly.
 
 Studio saves Python files in UTF-8 with LF line endings. Code stays as the student wrote it, see [what the editor shows](#what-the-editor-shows-and-what-a-file-holds). Comment text stays in the source. A comment can move if a statement is rewritten, removed or split across lines. An orphaned comment goes before the next surviving statement or at file end. Comments are visible in Python and need no extra project file.
 
@@ -32,7 +32,7 @@ You can still edit or save the source directly. Studio does not execute that tex
 
 ### Make things larger
 
-Use the **− 100% +** control for the whole editor. Tap the percentage to reset. The app remembers 100, 125, 150, 175, 200, 250 or 300 percent on this device. On a keyboard use **Ctrl +**, **Ctrl −**, or **Ctrl 0**. System file pickers and Bluetooth dialogs follow device accessibility settings.
+Use the **− 100% +** control for the whole editor. Tap the percentage to reset. The app remembers 100, 125, 150, 175, 200, 250 or 300 percent on this device. On a keyboard use **Ctrl +**, **Ctrl −**, or **Ctrl 0**. In the apps, toolbar zoom stops increasing when the row needs room for Stop. System file pickers and Bluetooth dialogs follow device accessibility settings.
 
 - The left category labels, their tap areas, block drawer, program, code, simulator, buttons and log all enlarge. Scroll the category column to reach My Blocks. Use the slider below a wide block drawer to scroll sideways.
 - At high zoom or on small screens use **Menu** to reach lesson tools. **Hide block list** hides the left column, and **Show block list** brings it back. Close the preview with **×** or **Esc**.
@@ -145,13 +145,15 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
-Tap a note to open the piano. A key changes the note and plays it. Choose **Add notes** and every key adds the next block, so a tune takes one tap per note. The numbers above the keys are the octave and the note length, and **Rest** adds a pause. **⌫** takes the last added block away. **✓** or Esc closes the piano. With a mouse you can also type the name straight into the note. By touch, tap the name in the piano.
+Tap a note to open the piano. **Change note** edits the current note. **Play a tune** adds a new block for each key you play, just after the current block. Choose **1/2** once and every key adds a half note until you select a different length. Tapping and holding give the same duration. A note block measured in seconds keeps its duration for each new note. **Rest** adds a pause. **⌫** takes the last added block away. **✓** or Esc closes the piano. With a mouse you can also type the name straight into the note. By touch, tap the name in the piano.
 
 A note is a letter with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. Python uses the same names, as in `robot.note('G#5', 0.5)`. The EV3 plays notes from C4 to D♯9. Write the name in the note itself. A variable or a list can't hold a note name yet. Older programs with MIDI numbers, such as `robot.note(60, 0.5)`, still work, and their blocks show the names. [notes.py](studio/notes.py) translates names for the simulator and the EV3.
 
 **Set tempo** sets the number of quarter notes per minute (BPM). Put it above **play** or **wait** when you use note lengths. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. The longest are 1½, 2 and 4 whole notes. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
 
 **Move all notes so that A4 = 440 Hz** shifts the whole scale. Every note after it follows, and the block shows how many semitones that is. At 494 Hz a tune sounds two semitones higher, at 880 Hz one octave higher. Tones in Hz stay as they are. In Python this is `a4_hz = 494`.
+
+The piano previews the selected note length using the preceding tempo, or 120 BPM by default. Use Simulate for values calculated at run time.
 
 These Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `a4_hz` and the duration in seconds (for example, `60 / tempo_bpm`). The former blocks **set pitch**, **pitch** and **frequency** are no longer in the drawer. Programs that use them still open and sound the same. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
 
@@ -175,6 +177,20 @@ In Python, `robot.motor_to('D', 360, 15)` runs motor D to 360° at 15% speed. `r
 
 In Python they are `robot.drive_until(robot.color_is(3, 'black'), 0, 25)`, with the condition, steering and speed, and `robot.motor_until('A', robot.pressed(1), 25)`, with the motor, condition and speed. A line follower is `robot.drive_until(robot.pressed(1), (robot.reflection(3) - 40) * 0.6, 25)`. Steering has the same sign and range as in the block.
 
+### Which way is forward on BOBB3E?
+
+**Forward is toward the infrared sensor and forks.** On BOBB3E the motors are mounted so that positive speed moves the brick end first. The arrow shows the commanded motor direction. For this build, choose the **down arrow** (the panel calls it **backward**) to go forward toward the forks. Changing the left and right port order alone cannot reverse a straight drive.
+
+Start with the wheels off the ground, gears clear and the EV3 **Back** button within reach. Confirm that the large motors are on B and C and the infrared sensor is on 4. Leave the fork motor on A alone.
+
+1. Put **Movement → drive until** below the start block. Use steering **0** and speed **−15%**.
+2. Replace the touch condition with **Operators → or**. Drop **<** onto the first truth value and **>** onto the second. Drop the infrared distance from **Sensors** into the first comparison and the timer into the second. The finished condition reads **IR distance on 4 < 20 or timer > 2**. IR distance is a relative reading from 0 to 100.
+3. Choose **Check**. With a card close enough to read below 20 before Run, the wheels should stay still. Start again with the sensor clear and bring the card close after one second. Both wheels should stop. The timer stops them after about two seconds even if the sensor misses the card. Press **Back** immediately if movement is unexpected.
+
+Other builds can mount the motors differently. Check the wheel direction on a stand before setting a robot on the floor.
+
+### Steering and speed
+
 **Steering** is a number without units. At positive speed, 0 drives straight, negative values turn left and positive values turn right. At −50 or +50 the inside wheel stops. At −100 or +100 the wheels turn in opposite directions and the robot spins in place. Speed is a separate percentage.
 
 The Python method for a timed drive uses the opposite sign and twice the magnitude. A block with steering −25, speed 30 and two seconds exports as `robot.drive(2, speed=30, turn=50)`. Tests compare the compiled bytes against the original library.
@@ -183,19 +199,27 @@ The Python method for a timed drive uses the opposite sign and twice the magnitu
 | --- | --- |
 | **Simulate** | Runs all categories with virtual time. A step the virtual brick cannot do is outlined and explained. Estimates motor angle at 10 degrees per second per speed point. Power and speed share this model. No inertia, traction, resistance or real timing guarantee. The default 10 s preview can be extended to 60 s. |
 | **Check** | Builds the EV3 file. Every block in the palette compiles. Simple lessons use the existing EV3 compiler. Lessons with several stacks, events, decimals, text, lists, drawing or motors that keep running use [native.py](studio/native.py). |
-| **Run on robot** | Checks any program that **Check** accepts, motors included. Uploads if missing or different, verifies the copy, starts it once and reports the step if the brick stops it. A lesson from Studio that is still running is replaced. Any other running program is left alone. A lesson with events or **forever** keeps running after Studio stops watching. |
+| **Run on robot** | Checks any program that **Check** accepts, motors included. Uploads if missing or different, verifies the copy and starts it once. The apps show the reported error and the affected port when available. A lesson from Studio that is still running is replaced. Any other running program is left alone. A lesson with events or **forever** keeps running after Studio stops watching. |
 | **Send to robot** | Checks or replaces the same file without starting it. |
 | **Run from PC** | Sends finite tones directly over Bluetooth. On Android this is **Run from tablet**. No file transfer. |
 
 After **Connect EV3** (the brick symbol, which then shows the battery level), the physical buttons act immediately. The first two use
 `../prjs/PyRBF/Lesson.rbf` and can overwrite it. **Run from PC** only plays
 sounds and waits. Clear the path before running motors, and press **Back** on the EV3 to stop.
-Motors have been tested loose on a table, not in a built robot. See the
+
+The Windows app opens maximized so the status bar stays in view. If you move or resize the window, double-click its title bar to see Check results and connection messages at the bottom.
+
+On Windows, choose your paired EV3 by name and check the ID if several have the same name. The last successful choice is selected when available. For a missing brick, open **Windows Bluetooth settings**, pair the EV3, then select **Refresh** in Studio. **Advanced** lets you enter the ID from **Settings → Brick Info** on the EV3. Press Enter or select **Connect**.
+
+On Windows and Android, **Connect EV3** keeps the verified Bluetooth connection open for reading ports, Run and Stop. Tap the battery and choose **Disconnect** before using another device. Disconnecting does not stop a running program. After a lost connection, press **Back** on the brick, then connect again. Connecting never repeats a Run.
+
+Use **Map ports** to check your wiring. A scan reads the sockets without driving motors or changing the lesson. Check left and right yourself. **Run on robot** checks the required devices again, including for cached programs. A mismatch stops transfer.
+Use **Stop robot** for a Studio program. The top bar shows **Stop**, or a square marked **EV3** on small screens. **End simulation** (×) stops only the local replay. If stopping is unconfirmed or the connection drops, press **Back** on the EV3 immediately. The program can keep running without a connection. See the
 [connection guide](classroom/README.md#connect-from-windows).
 
 ### How long can a loop run?
 
-**Repeat until**, `while` and **forever** run until their condition or the program ends them, like in Python. If the condition never comes true, the loop goes on until someone presses **Back** on the EV3.
+**Repeat until**, `while` and **forever** run until their condition or the program ends them, like in Python. If the condition never comes true, the loop goes on until stopped with **Stop** or **Back** on the EV3.
 
 In the published EV3 firmware, **Back** stops the program and the menu program then stops all motors. The lesson cannot block it. A test on a real EV3 confirmed it, also for a loop without a pause. The page then says that the program was stopped on the EV3.
 
@@ -203,7 +227,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/main/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/69a03bafeff4b122b3788beaf9475ae8acec11e3/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -234,11 +258,13 @@ On 26 December 2026 these programs were sent from the website to one EV3 with th
 - Gyro angle, colour together with reflected light, distance
 - Three stacks at the same time, with a light, a sound and an image
 
-Still untested: driving on the floor, My Blocks made from blocks, and both apps.
+On 28 December 2026, BOBB3E played notes and drove on both Android and Windows previews. Windows found the paired EV3 and Stop silenced a delayed note. Reconnecting after Disconnect was intermittent. On Android the infrared sensor stopped the drive when a card came close, Stop silenced a delayed note, empty port D triggered a warning and the CSV showed the changing infrared reading. Repeat the checks on the release builds.
 
 If the gyro angle changes while the robot stands still, unplug the gyro sensor and plug it in again without moving the robot.
 
 ### Symbols on the blocks
+
+Choose **Menu → Block symbols** for the illustrated key. **Connected EV3 → Block symbols** opens the same key with the detected port numbers and motor sizes. The port grid and blocks use the same device drawings. For a comparison, release your finger anywhere over the true or false placeholder.
 
 A symbol stands for a thing, such as a motor, a sensor, a speed or a sound. A word stands for the action. The blocks stay short and look almost the same in every language. The full sentence is one step away: hold the mouse over a block, or press and hold it by touch. Screen readers get the same sentence.
 
@@ -255,18 +281,27 @@ A variable or a calculation still fits into every slot. The symbol then stands i
 
 ## Building and reviewing
 
-The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `symbols`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown and `%5` is the reference-point dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
+The four [YAML files](studio/locales) share the sections `groups`, `blocks`, `symbols`, `legend`, `choices` and `ui`. Keys are stable identifiers. Each block input appears once as `%1`, `%2`, etc. Translators may reorder these placeholders. On `motor_to`, `%4` is the unit dropdown and `%5` is the reference-point dropdown. The [build validator](studio/localize.cjs) checks the key sets and placeholder signatures against [catalog.py](studio/catalog.py) and the English interface strings, then packages local translations and Blockly's messages. To add another language, register its locale in the validator, supply the matching Blockly messages and YAML file, and extend the language tests.
 
 Edit model instructions using the [step plan standard](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md) in ev3-models. Regenerate and check the reader before staging it.
 
-Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop package uses pywebview and PyInstaller. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares no internet permission and asks for Bluetooth access only on request.
+The packaged editor runs [a Pyodide worker](studio/shell/engine.js) from local files. It handles Check, simulation and conversion offline. The native runner still needs Python and the EV3 driver for device checks, transfer, Stop and monitoring. A versioned handoff carries the compiled image and port requirements. No local web server is needed.
+
+Each startup checks the app manifest at `https://aacchhee.github.io/brickstudio/app-v1/manifest.json` after the editor is ready. The project's HTTPS Pages deployment is the trusted publisher. Its maintainers can ship code that runs with the editor’s permissions. SHA-256 checks detect incomplete or inconsistent files. They cannot protect against a compromised publisher. The updater requires a newer source commit time, matching bridge and execution plan versions and the complete file list. It fetches changed files, verifies them before activation, then tries the full bundle on a later launch. A failed startup returns to the last working copy or the installed seed. The editor, compiler and compatible EV3 library update together. A native interface change needs a new app build. A missing feed leaves offline editing available. The guide reader checks separately in an isolated frame. Uncached images and direct Ask AI calls require connectivity.
+
+**Build guides → Offline guides** shows the size of the full set and how much is left to download. By default the reader loads pictures on demand. **Download all guides** reuses existing pictures and keeps an offline copy of the reader with them. Keep the app open during the download. Try again after an interruption to reuse completed files. A saved set stays available until a replacement finishes. The current step stays open when only pictures change. A new reader opens at its catalogue. The app checks for guide updates at startup, on reconnect and every six hours while open. An arrow on Build guides signals an available update. Select **Update guides** to download it. **Remove downloads** clears guide pictures and switches back to on-demand loading. Saved programs are separate. Clearing app data also removes offline guides. Before leaving Wi-Fi, reopen a guide offline to check storage on your device. External links, online videos and direct Ask AI requests still need a connection.
+
+The library revision in the manifest identifies the source used by the website build. The worker checks this identity inside the compiler archive. Before accepting a changed compiler, both apps compile a tone and a drive with a touch sensor. The installed runner validates both plans without connecting to a brick. A changed plan format or meaning requires a new `PLAN_VERSION` in [execution.py](studio/execution.py). Change the bridge version for incompatible host calls. Keep the publisher’s library checkout, requirements and source links together. Publish from a new Studio commit so installed apps can order updates.
+
+Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [app workflow](.github/workflows/studio.yml) stages local Blockly assets and a small Python module allowlist. The desktop ZIP contains one PyInstaller executable. It unpacks its Python and pywebview components into a temporary folder at launch. Keep WebView2 and .NET Framework 4.8 or later installed. Android uses Chaquopy, Java 17, Gradle 8.11.1, SDK 35 and Python 3.11. Building requires downloading dependencies. The staged editor uses local files. Android declares the Internet permission for editor and guide updates, pictures and optional Ask AI requests and model lookup. Copy prompt works offline. The Bluetooth permission prompt appears when connecting on Android 12 or newer.
 
 ```powershell
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git b895259e22612c5c7b5b7f01bbca7b45ad384651
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 1576fcd4f621afd45b081fc401c5398e63cbf668
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
+npm.cmd --prefix classroom ci --ignore-scripts
 npm.cmd --prefix studio run build
 npm.cmd --prefix studio test
 python -m unittest discover -s tests
@@ -274,12 +309,32 @@ python -O -m unittest discover -s tests
 python -m studio.windows
 ```
 
-Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI also runs the packaged Windows executable with `--offline-check`. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
+Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/69a03bafeff4b122b3788beaf9475ae8acec11e3/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/69a03bafeff4b122b3788beaf9475ae8acec11e3/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/69a03bafeff4b122b3788beaf9475ae8acec11e3/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+
+## Packaging and Android signing
+
+Use **Windows and Android apps** on the exact branch to test both packages without publishing. The Windows artifact contains the release ZIP. An ordinary manual run produces a release-mode APK signed with that runner’s temporary test certificate. Save work outside the app before changing builds. **Never distribute a test APK as the release.** Android uses `org.pyrbf.studio`, version code 4, up from 3 in v0.2.1.
+
+Set up the permanent key once, outside the checkout on a trusted computer with a JDK and GitHub CLI. Use a private directory and a strong unique password. Keep encrypted offline backups of the keystore and password for future releases.
+
+```sh
+umask 077
+keytool -genkeypair -keystore brickstudio.p12 -storetype PKCS12 -alias brickstudio -keyalg RSA -keysize 4096 -validity 12000
+base64 < brickstudio.p12 | tr -d '\r\n' | gh secret set ANDROID_KEYSTORE_BASE64 --repo aacchhee/brickstudio
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo aacchhee/brickstudio
+```
+
+Enter the same password at the last hidden prompt. Never paste signing material into a workflow input, log or commit. A signed manual rehearsal uses `gh workflow run studio.yml --ref apps/next-release -f sign=true`. Check both downloads and complete the hardware checks before tagging. Tag the reviewed commit as `v1.0.0` and push just that tag. The tag workflow requires both secrets, rebuilds and tests the packages, then creates or updates the GitHub release with these two files and [release notes](RELEASE.md). Keep the same key and increase the version code for every subsequent Android release.
 
 ## Recording on the brick
 
 The Windows and Android apps share the [recording controls](classroom/README.md#record-measurements)
-with the browser. After a completed measurement, choose **Save CSV** and a
+with the browser. With **Record only**, the EV3 gives a short high beep and
+lights up orange after the first valid reading. A longer low beep and green
+light mean sampling has ended. The EV3 then writes the file. Choose **Refresh**
+and wait for **Save CSV**. Interrupting with Stop or Back can leave an
+incomplete file. **Run code and record** leaves sound and light choices to
+the lesson. After a completed measurement, choose **Save CSV** and a
 local destination. Saving a CSV leaves the open lesson and its filename alone.

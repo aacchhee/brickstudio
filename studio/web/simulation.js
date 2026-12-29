@@ -32,10 +32,11 @@ function runState(on,badge) {
   panel.querySelector('.badge').textContent=t(badge==='offline' && connected?'simulated':badge);
   const button=$('simulate'),label=t(on?'stopSim':'simulate');
   button.classList.toggle('stop',on);
-  button.querySelector('b').textContent=on?'■':'▷';
+  button.querySelector('b').textContent=on?'×':'▷';
   button.querySelector('span').textContent=label;
   button.title=label;
   button.setAttribute('aria-label',label);
+  nameBarStop();
 }
 function stopReplay() {
   if (!playing) return;

@@ -21,7 +21,7 @@ Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git b895259e22612c5c7b5b7f01bbca7b45ad384651
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 1576fcd4f621afd45b081fc401c5398e63cbf668
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts --no-audit
@@ -49,7 +49,12 @@ apps and attaches the packages to the GitHub release.
 
 ## Licences and source
 
-Brick Studio's own code is licensed under [AGPL-3.0-or-later](NOTICE).
+The square app icon and editor header logo are
+© 2026 Andrey Chesnokov under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+For noncommercial reuse, credit the author, link to the licence, indicate changes
+and share adaptations under the same terms.
+
+Brick Studio's code and original block pictograms are licensed under [AGPL-3.0-or-later](NOTICE).
 The EV3 library and Christoph Gaukel’s [ev3_dc](ev3-dc-notice.txt) remain
 under [GPL-3.0-or-later](GPL-3.0.txt). See section 13 of both licences.
 Keep the source link pointing to the exact version served, including any

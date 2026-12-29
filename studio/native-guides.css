@@ -1,0 +1,26 @@
+#book { zoom:1; margin:0; border:0; border-radius:0; padding:0; width:100vw; max-width:none;
+  height:100vh; height:100dvh; max-height:none; background:#f3f6fa;
+  display:flex; flex-direction:column }
+/* Removing the frame from layout resets its scroll position in Chromium. */
+#book:not([open]) { position:fixed; inset:0; visibility:hidden; pointer-events:none }
+#book>div { display:flex; align-items:center; flex-wrap:wrap; gap:6px; padding:5px 8px; background:var(--ink) }
+#guideEditor { background:#8be6cf }
+#guideStop { background:#d392c2; color:#463252 }
+#guideStop::before { content:"■ "; }
+#retryDrawings { margin-left:auto; color:#5e3b00; background:#ffdf9e; white-space:normal }
+#book iframe { border:0; width:100%; min-height:0; flex:1 }
+/* Keep the frame at its final height while the reader measures the viewport. */
+#book>p { position:absolute; top:50%; align-self:center; pointer-events:none;
+  margin:24px; color:var(--ink); font-weight:600 }
+#manageGuides { margin-left:auto; background:#fff; color:var(--ink) }
+#book>div button { min-height:44px; white-space:normal; overflow-wrap:anywhere }
+.guideUpdate::after { content:" ↓"; color:#196550; font-weight:bold }
+#guideDownloads { background:white; color:var(--ink); padding:14px 18px;
+  border-bottom:1px solid var(--line); flex:none; overflow:auto; max-height:55dvh }
+#guideDownloads h2 { font-size:18px; margin:0 }
+#guideDownloads p { margin:8px 0; line-height:1.4 }
+#guideDownloads progress { width:min(100%,32rem); accent-color:#15654c; margin-bottom:8px }
+#guideDownloads>div { display:flex; gap:8px; flex-wrap:wrap }
+#guideDownloads button { min-height:44px; white-space:normal; max-width:100% }
+#guideDownloads #getGuides { background:#8be6cf; color:#103d35 }
+#guideDownloads #removeGuides { color:#983416 }

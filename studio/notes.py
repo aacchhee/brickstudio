@@ -68,18 +68,17 @@ def written(build):
     return attempt
 
 
-def tuned_first(stacks):
+def default_tuning(stacks):
     """Notes before the first a4_hz sound at 440 Hz, as they do without it."""
     start = next((s for s in stacks if s["op"] == "start"), None)
     if start is None:
-        return stacks
+        return False
     for block in start["body"]:
         if block["op"] == "set" and block["args"][0] == TUNING:
-            return stacks
+            return False
         if block["op"] not in ("set", "volume"):
             break
-    start["body"].insert(0, node("set", TUNING, 440))
-    return stacks
+    return True
 
 
 def refuse(message, block):
@@ -90,7 +89,13 @@ def refuse(message, block):
 
 def numbered(program):
     """The same lesson for the simulator and the EV3."""
-    tunings = [b["args"][1] for b in every(program) if b["op"] in ("set", "change") and b["args"][0] == TUNING]
+    # A change is relative to the previous tuning. Leave dynamic range
+    # checks to the simulator and EV3 when the possible values are unknown.
+    tunings = [b["args"][1] if b["op"] == "set" else None for b in every(program)
+               if b["op"] in ("set", "change") and b["args"][0] == TUNING]
+    initial = bool(tunings) and default_tuning(program)
+    if initial:
+        tunings.append(440)
     fixed = [hz for hz in tunings if type(hz) in (int, float)]
 
     def change(block):
@@ -113,4 +118,7 @@ def numbered(program):
         hz = node("round", node("multiply", node("variable", TUNING), factor))
         return dict(block, op="beep", args=[hz, seconds])
     stacks = [changed(stack, change) for stack in program]
-    return tuned_first(stacks) if tunings else stacks
+    if initial:
+        start = next(s for s in stacks if s["op"] == "start")
+        start["body"].insert(0, node("set", TUNING, 440))
+    return stacks
