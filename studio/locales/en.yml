@@ -767,7 +767,7 @@ ui:
   layoutSkip: "Switch to blocks"
   stoppedOnRobot: "The program stopped on the EV3."
   steeringTip: "Steering has no units. It ranges from −100 to +100. At positive speed, 0 goes straight, negative steers left and positive steers right. At ±50 one wheel stops. At ±100 the robot spins in place."
-  untilTip: "Stops when the condition comes true. If it is already true, nothing moves. If it never comes true, the motors go on until you press Stop, or Back on the EV3. Speed and steering can follow a sensor on the way."
+  untilTip: "Stops when the condition comes true. If it is already true, nothing moves. If it never comes true, the motors go on until you press Stop, or Back on the EV3. The EV3 does not notice a blocked motor. Speed and steering can follow a sensor on the way."
   headStops: "Stops by itself"
   headRuns: "Keeps running until “stop motor”"
   headDrives: "Keeps driving until “stop moving”"
