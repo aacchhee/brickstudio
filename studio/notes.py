@@ -104,6 +104,48 @@ def needs_default(program, name):
     return True
 
 
+def notes_before_tuning(program):
+    """Notes that can use 440 Hz, including in calls from event conditions.
+
+    Follow a function only if a call can precede the first unconditional
+    assignment. A conditional assignment alone cannot rule out the default.
+    """
+    functions = {s["args"][0]: s for s in program if s["op"] == "define"}
+    first = next((s for s in program if s["op"] == "start"), None)
+    # A condition can run before Start. Its body runs after the initial
+    # assignments, unless Start can pause before reaching the tuning.
+    immediate = {name for name, fn in functions.items()
+                 if all(b["op"] in ("set", "return") and not any(isinstance(a, dict) for a in b["args"])
+                        for b in fn["body"])}
+    sets_early = False
+    for step in first["body"] if first else ():
+        if step["op"] == "set" and step["args"][0] == TUNING:
+            sets_early = True
+            break
+        if step["op"] not in ("set", "volume", "delete_all"):
+            break
+        if any(v["op"] == "result" and v["args"][0] not in immediate for v in every([step])):
+            break
+    pending = [s for s in program if s["op"] != "define"]
+    notes = set()
+    while pending:
+        stack = pending.pop()
+        prefix = [v for v in stack["args"] if isinstance(v, dict)]
+        body = stack["body"] if not sets_early or stack is first or stack["op"] == "define" else ()
+        for step in body:
+            prefix.append(step)
+            if step["op"] == "set" and step["args"][0] == TUNING:
+                break
+        for b in every(prefix):
+            if b["op"] == "note":
+                notes.add(id(b))
+            elif b["op"] in ("call", "result"):
+                target = functions.pop(b["args"][0], None)
+                if target is not None:
+                    pending.append(target)
+    return notes
+
+
 def refuse(message, block):
     error = ValueError(message)
     error.block = block
@@ -118,15 +160,8 @@ def numbered(program):
                if b["op"] in ("set", "change") and b["args"][0] == TUNING]
     initial = bool(tunings) and needs_default(program, TUNING)
     fixed = [hz for hz in tunings if type(hz) in (int, float)]
-    # An event may need 440 Hz at startup, but a note after an unconditional
-    # tuning assignment in its own stack cannot still use the default.
-    after_tuning = set()
-    if initial and len(fixed) == len(tunings):
-        for stack in program:
-            for i, step in enumerate(stack["body"]):
-                if step["op"] == "set" and step["args"][0] == TUNING:
-                    after_tuning.update(id(b) for b in every(stack["body"][i + 1:]) if b["op"] == "note")
-                    break
+    early = notes_before_tuning(program) if initial and len(fixed) == len(tunings) else set()
+    with_default = [*fixed, 440]
 
     def change(block):
         if block["op"] != "note":
@@ -143,7 +178,7 @@ def numbered(program):
             factor = node("math", "exp", steps)
         else:
             factor = 2 ** ((pitch - A4) / 12)
-            possible = [*fixed, 440] if initial and id(block) not in after_tuning else fixed
+            possible = with_default if id(block) in early else fixed
             if len(fixed) == len(tunings) and not any(250 <= round(hz * factor) <= 10000 for hz in possible):
                 refuse("use a frequency of 250 to 10000 Hz", block)
         hz = node("round", node("multiply", node("variable", TUNING), factor))

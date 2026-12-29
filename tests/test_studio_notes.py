@@ -156,6 +156,26 @@ class Tuning(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "250 to 10000"):
                     Lesson(from_python(source)).compile()
 
+    def test_initial_tuning_precedes_the_timer_body(self):
+        source = "x = robot.timer()\na4_hz = 100\nwith robot.when_timer(1):\n    robot.note('A4', 1)"
+        self.assertEqual(problems(source), [(4, "Tone")])
+        self.assertEqual(tones(source.replace("= 100", "= 494")), [494])
+        delayed = source.replace("x = robot.timer()", "robot.wait(2)")
+        self.assertEqual(tones(delayed), [440])
+        paused = "def pause():\n    robot.wait(2)\n    return 0\n" + source.replace("robot.timer()", "pause()")
+        self.assertEqual(tones(paused), [440])
+
+    def test_tuning_in_called_notes_depends_on_when_the_call_runs(self):
+        play = "def play():\n    robot.note('A4', 1)\ndef tune():\n    play()\n"
+        event = "with robot.when(True):\n    robot.write('ok', 1)"
+        for earlier in ("x = robot.timer()", "def harmless():\n    return 42\nx = harmless()"):
+            source = play + earlier + "\na4_hz = 100\ntune()\n" + event
+            self.assertEqual(problems(source), [(2, "Tone")])
+            with self.assertRaisesRegex(ValueError, "250 to 10000"):
+                Lesson(from_python(source)).compile()
+            self.assertEqual(tones(source.replace("= 100", "= 494")), [494])
+        self.assertEqual(tones(play + "tune()\na4_hz = 100"), [440])
+
     def test_tuning_before_a_calculation_or_first_event(self):
         self.assertEqual(tones("a4_hz = a4_hz * 2\nrobot.note('A4', 1)"), [880])
         source = """def beat():
