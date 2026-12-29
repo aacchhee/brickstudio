@@ -8,7 +8,7 @@ Notes and rests measured in beats start at 120 BPM.
 
 import re
 
-from ev3libs.language import every, parameters
+from ev3libs.language import event_initializers, every, parameters
 from ev3libs.reader import node
 
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -83,11 +83,17 @@ def uses_beats(stack):
     return False
 
 
-def needs_default(start, name):
+def needs_default(program, name):
     """Leave an explicit initial tempo or tuning alone."""
+    start, prefix = event_initializers(program)
+    if start is None:
+        return True
+    if any(s["op"].startswith("when") for s in program):
+        # A condition can read either setting before the Start stack runs.
+        return not any(b["args"][0] == name for b in prefix)
     for block in start["body"]:
-        # A calculation can read the initial tempo, even in Set tempo itself.
-        if name == TEMPO and any(isinstance(arg, dict) for arg in block["args"]):
+        # A calculation can read a setting even as it assigns the new value.
+        if any(isinstance(arg, dict) for arg in block["args"]):
             return True
         if block["op"] == "set" and block["args"][0] == name:
             return False
@@ -108,8 +114,7 @@ def numbered(program):
     # checks to the simulator and EV3 when the possible values are unknown.
     tunings = [b["args"][1] if b["op"] == "set" else None for b in every(program)
                if b["op"] in ("set", "change") and b["args"][0] == TUNING]
-    start = next((s for s in program if s["op"] == "start"), None)
-    initial = bool(tunings) and (start is None or needs_default(start, TUNING))
+    initial = bool(tunings) and needs_default(program, TUNING)
     if initial:
         tunings.append(440)
     fixed = [hz for hz in tunings if type(hz) in (int, float)]
@@ -135,13 +140,13 @@ def numbered(program):
         return dict(block, op="beep", args=[hz, seconds])
     stacks = [changed(stack, change) for stack in program]
     start = next((s for s in stacks if s["op"] == "start"), None)
-    beats = any(uses_beats(s) for s in program)
+    beats = any(uses_beats(s) for s in program) and needs_default(program, TEMPO)
     if start is None and (initial or beats):
         # An event-only lesson also needs the initial tuning and tempo.
         start = node("start", body=[])
         stacks.insert(0, start)
     if initial:
         start["body"].insert(0, node("set", TUNING, 440))
-    if beats and needs_default(start, TEMPO):
+    if beats:
         start["body"].insert(0, node("set", TEMPO, 120))
     return stacks

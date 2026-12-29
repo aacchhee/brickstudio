@@ -99,6 +99,19 @@ class Tempo(unittest.TestCase):
             self.assertAlmostEqual(tones[0][0], beat, delta=.021)
             self.assertEqual(tones[0][3], beat / 2)
 
+    def test_timer_before_a_later_tempo_change_or_with_several_starts(self):
+        event = """with robot.when_timer(60 / tempo_bpm):
+    robot.note('A4', 30 / tempo_bpm)"""
+        starts = "with robot.start():\n    robot.wait(1)\nwith robot.start():\n    robot.wait(2)\n"
+        for prefix in (starts, "robot.volume(80)\n", "label = 'hi'\n", "f = True\n", "robot.delete_all('s')\n"):
+            with self.subTest(prefix=prefix):
+                source = prefix + ("" if prefix == starts else "tempo_bpm = 60\n") + event
+                lesson = Lesson(from_python(source))
+                self.assertEqual(problems(source), [])
+                self.assertTrue(lesson.compile())
+                events = lesson.simulate()["events"]
+                self.assertEqual([e[3] for e in events if e[1] == "tone"], [.25 if prefix == starts else .5])
+
     def test_event_only_lesson_can_change_tuning_after_the_first_beat(self):
         source = """with robot.when(True):
     robot.note('A4', 60 / tempo_bpm)
@@ -134,6 +147,18 @@ class Tuning(unittest.TestCase):
 
     def test_beeps_stay(self):
         self.assertEqual(tones("a4_hz = 880\nrobot.beep(523, 0.1)"), [523])
+
+    def test_tuning_before_a_calculation_or_first_event(self):
+        self.assertEqual(tones("a4_hz = a4_hz * 2\nrobot.note('A4', 1)"), [880])
+        source = """def beat():
+    robot.note('A4', 0.1)
+    return True
+robot.volume(80)
+a4_hz = 494
+with robot.when(beat()):
+    robot.wait(0.1)"""
+        self.assertTrue(Lesson(from_python(source)).compile())
+        self.assertEqual(tones(source)[0], 440)
 
     def test_earlier_notes_keep_440(self):
         self.assertEqual(tones("robot.note('A4', 0.1)\na4_hz = 494\nrobot.note('A4', 0.1)"), [440, 494])
