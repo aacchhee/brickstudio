@@ -32,7 +32,8 @@
   a fragmented first Run over one connection, a stale probe and recovery
   without automatically repeating a Run.
 - [Reports](report) checks the service that turns a report from a guide into a GitHub
-  issue, against a stand-in for GitHub.
+  issue, and the form in the guide with every version of every robot, against a
+  stand-in for GitHub.
 - After staging, install Playwright Chromium as in [README](README.md) and run
   `node studio/test-apps.cjs`. This tests the native editor in four languages at
   phone and tablet sizes and emulated Windows display scales of 100%, 150% and
