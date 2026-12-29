@@ -384,7 +384,7 @@ async function convert() {
     const source = $('code').value, result = await generate();
     if (result.pythonOnly?.length) {
       status(t('noBlocksTitle'),true);
-      await mismatch('noBlocksTitle',t('noBlocks',{steps:[...new Set(result.pythonOnly.map(step => step.name))].join(', ')}),'pythonStay');
+      await mismatch('noBlocksTitle',t('noBlocks',{steps:[...new Set(result.pythonOnly.map(step => step.name==='*' ? t('textRepeat') : step.name))].join(', ')}),'pythonStay');
       return;
     }
     if (!result.keeps && converted?.source !== source &&
@@ -659,7 +659,9 @@ async function start() {
     editor.checkWorkspace();
     const raw = python && await checkSource();
     // The file also runs in other Python editors. The lines for that stay out of the student's way here.
-    const {source} = await send('wrap',{source:python ? $('code').value : (await generate()).source});
+    const result = python ? {source:$('code').value,keeps:true} : await generate();
+    if (!result.keeps && !await mismatch('layoutTitle',t('layoutBack'),'blocksStay','saveRewrite')) return;
+    const {source} = await send('wrap',{source:result.source});
     // A native picker must never open over the result of a physical Stop.
     if (actionStart!==stopCount) return;
     const {name} = await send('export',{source,name:files.name});

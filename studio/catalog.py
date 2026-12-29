@@ -63,4 +63,4 @@ SHARED = {"most", "least", "highest", "lowest", "total", "trunc", "contains", "f
 
 # What a student wrote, for the message that blocks have no such step.
 WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "decimals": "{:.1f}", "occurs": "count()",
-           "sort": "sort()", "copies": "* 20", "print": "print()"}
+           "sort": "sort()", "copies": "*", "print": "print()"}

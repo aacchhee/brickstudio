@@ -5,6 +5,7 @@ comments. The result is read again, and must mean the same as the blocks.
 """
 
 import ast
+from collections import Counter
 from difflib import SequenceMatcher
 from io import StringIO
 import re
@@ -42,14 +43,13 @@ def revised(program, previous):
         return to_python(program, bare=True), False
     plain = written(prepared(program), bare=not framed)
     try:
-        text = own_text(program, previous, plain)
-        return text, True
+        return own_text(program, previous, plain)
     except UNFIT:
         return preserve(previous, plain), False
 
 
 def own_text(program, previous, plain):
-    """The student's text with the changes. It must mean the same as the plain text."""
+    """Return the edited text and whether it kept every untouched line."""
     own = with_lists(program)
     new = numbered_names(own)
     goal, notes = meaning(plain, new), comments(previous)
@@ -57,8 +57,11 @@ def own_text(program, previous, plain):
     def kept(names):
         """The text with these new names, if it is right."""
         try:
-            text = Text(previous).revise(distinct(own, names))
-            return text if meaning(text, new) == goal and comments(text) == notes else None
+            original = Text(previous)
+            text = original.revise(distinct(own, names))
+            if meaning(text, new) == goal and comments(text) == notes:
+                return text, not original.rewritten_body
+            return None
         except UNFIT:
             return None
 
@@ -206,6 +209,18 @@ def align(parts, new):
                 found[i] = places[0]
             at += size
 
+    # Two identical waits can have different comments. When only inputs changed,
+    # match by position before a later duplicate can claim the earlier line.
+    old = [step for part in parts for step in part.steps]
+    if len(set(map(render, old))) < len(old):
+        if list(map(kind, old)) == list(map(kind, new)):
+            look(0, len(parts), 0, len(new), kind)
+            return found
+        # When one of several identical steps disappears we cannot tell whose
+        # comment to detach. The caller must ask before exporting the rewrite.
+        before, after = Counter(map(render, old)), Counter(map(render, new))
+        if any(count > 1 and 0 < after[key] < count for key, count in before.items()):
+            raise Lost("An identical step was removed")
     look(0, len(parts), 0, len(new), render)
     exact = sorted(found.items())
     edges = [(-1, 0), *((i, at + len(parts[i].steps)) for i, at in exact)]
@@ -220,6 +235,7 @@ def kind(step):
 
 class Text:
     def __init__(self, source):
+        self.rewritten_body = False
         self.source = source
         self.lines = source.split("\n")
         self.program = stacks_of(source)
@@ -324,16 +340,24 @@ class Text:
             try:
                 return self.compound(part, n, new, bodies[0])
             except Lost:
-                pass
+                # Keep the rest of the file intact and warn about the nested lines.
+                self.rewritten_body = True
         return self.rewritten(part, new)
 
     def header_end(self, n):
         """The last line of the part up to the colon."""
-        end = n.lineno
-        for child in ast.iter_child_nodes(n):
-            if child not in n.body and child not in getattr(n, "orelse", ()) and hasattr(child, "end_lineno"):
-                end = max(end, child.end_lineno)
-        return end
+        # AST child spans omit closing parentheses and the colon on a line of its own.
+        if not hasattr(self, "headers"):
+            self.headers = {}
+            first = None
+            for token in tokenize.generate_tokens(StringIO(self.source).readline):
+                if token.type == tokenize.NEWLINE:
+                    first = None
+                elif token.type == tokenize.NAME and first is None:
+                    first = token.start[0]
+                elif token.string == ":" and first is not None:
+                    self.headers[first] = token.start[0]
+        return self.headers.get(n.lineno, n.lineno)
 
     def compound(self, part, n, new, at):
         """A statement with statements inside: write the first line anew only if it changed."""
@@ -356,7 +380,7 @@ class Text:
         lines = self.lines[part.first - 1:ends]
         if list(map(render, head(old))) != list(map(render, head(new))):
             margin = self.margin(n.lineno)
-            if n.lineno != ends or part.first != n.lineno:
+            if part.first != n.lineno or len(self.notes(n.lineno, ends)) > 1:
                 raise Lost("The first line is long")
             shell = head(new, [{"op": "wait", "args": [0]}])
             fresh = "\n".join(map(render, natural(self.now, shell))).split("\n")

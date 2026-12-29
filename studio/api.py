@@ -8,7 +8,7 @@ from hashlib import sha256
 from . import Lesson
 from .catalog import BLOCKS, GROUPS, WRITTEN
 from .keep import keeps, revised, unwrap, wrap
-from .language import MAX_SOURCE_CHARS, composed, from_python, node, python_only, validate
+from .language import MAX_SOURCE_CHARS, composed, every, from_python, node, python_only, validate
 from .problems import ends_moving, find, locate, refused
 
 CHIME = [node("start", body=[node("volume", 20), node("beep", 523, .15),
@@ -137,8 +137,12 @@ def respond(request, brick=None, *, should_stop=None):
         if missing and "source" in request:
             # Blocks cannot show these steps, so the lesson stays in Python.
             lines = {}
-            for b in missing:
-                lines.setdefault(WRITTEN.get(b["op"], b["op"]), getattr(b, "line", None))
+            unsupported = {id(b) for b in missing}
+            line = None
+            for b in every(project.program):
+                line = getattr(b, "line", line)
+                if id(b) in unsupported:
+                    lines.setdefault(WRITTEN.get(b["op"], b["op"]), line)
             return dict(program=[], source=request["source"],
                         pythonOnly=[dict(name=name, line=line) for name, line in lines.items()])
         if "source" in request:

@@ -221,7 +221,16 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   await page.click('#mismatchStay');
   await done();
   assert.equal(await page.getAttribute('#blocks','aria-pressed'),'true');
-  await click('save');
+  const beforeSave = exported;
+  await page.click('#save');
+  await page.waitForSelector('#mismatch[open]');
+  assert.equal(await page.textContent('#mismatchText'),await page.evaluate(() => t('layoutBack')));
+  await page.click('#mismatchStay');
+  await done();
+  assert.equal(exported,beforeSave);
+  await page.click('#save');
+  await page.click('#mismatchSkip');
+  await done();
   assert.match(exported,/robot\.write\(f\(\), 2\)/);
   await page.click('#python');
   await page.click('#mismatchSkip');
