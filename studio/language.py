@@ -206,12 +206,12 @@ def numbered_names(program):
 
 
 def meaning(source, new=()):
-    """Preserve Start order. The first Start supplies initial values to events."""
+    """The order of executable stacks matters for startup and event polling."""
     stacks = stacks_of(source)
     if new:
         stacks = distinct(stacks, new)
-    starts = [exact(s) for s in stacks if s["op"] == "start"]
-    return starts + sorted(exact(s) for s in stacks if s["op"] != "start")
+    ordered = [exact(s) for s in stacks if s["op"] != "define"]
+    return ordered + sorted(exact(s) for s in stacks if s["op"] == "define")
 
 
 def exact(step):

@@ -250,6 +250,24 @@ class OwnText(unittest.TestCase):
             self.assertEqual(edited(from_python(source), source), source)
             self.assertEqual(respond(dict(method="convert", source=source))["source"], source)
 
+    def test_reordering_conditions_changes_the_first_handler(self):
+        source = """n = 0
+def step():
+    global n
+    n += 1
+    return n == 1
+with robot.when(step()):
+    robot.write('a', 1)
+with robot.when(step()):
+    robot.write('b', 1)
+"""
+        start, definition, first, second = from_python(source)
+        changed = [start, definition, second, first]
+        text = respond(dict(method="convert", program=changed, previous=source))["source"]
+        events = respond(dict(method="simulate", source=text, seconds=.1))["events"]
+        self.assertEqual(events, respond(dict(method="simulate", program=changed, seconds=.1))["events"])
+        self.assertIn("b", events[0])
+
     def test_reordering_starts_changes_the_values_seen_by_events(self):
         source = """with robot.start():
     n = 2

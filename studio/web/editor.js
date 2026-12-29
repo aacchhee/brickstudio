@@ -390,8 +390,11 @@ async function convert() {
     if (!result.keeps && converted?.source !== source &&
         !await mismatch('layoutTitle',t('layoutText'),'pythonStay','layoutSkip')) return;
     // Keep block positions when no structural edit was made, and always keep loose blocks.
-    // The order of the stacks can differ between the text and the canvas.
-    const stacks = program => JSON.stringify(program.map(stack => JSON.stringify(stack)).sort());
+    // As in language.meaning, preserve execution order and ignore definition layout.
+    const stacks = program => JSON.stringify([
+      program.filter(stack => stack.op !== 'define'),
+      program.filter(stack => stack.op === 'define').map(stack => JSON.stringify(stack)).sort()
+    ]);
     let same = false;
     try { same = stacks(editor.read(true)) === stacks(result.program); } catch {}
     if (!same) editor.load(result.program,

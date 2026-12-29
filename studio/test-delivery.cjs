@@ -41,6 +41,12 @@ async function check(browser) {
   },lesson);
   const verify=async()=>{
     assert.equal(await page.evaluate(()=>$('code').value),lesson);
+    const rhythm = await page.evaluate(async () => {
+      const source = "robot.note('A4', 60 / tempo_bpm)\nrobot.wait(30 / tempo_bpm)";
+      const {events,seconds} = await send('simulate',{source});
+      return [events[0][3],seconds,(await send('compile',{source})).size>0];
+    });
+    assert.deepEqual(rhythm,[.5,.75,true]);
     assert.ok(await page.evaluate(async()=>(await send('compile',{
       source:"while robot.remote_is('red up', 'pressed', 4, 2):\n    robot.wait(0.1)"
     })).size>0));
