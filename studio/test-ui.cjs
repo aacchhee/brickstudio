@@ -728,6 +728,7 @@ let browser, page, file;
   assert.deepEqual(branchWords,['hvis sann','send meldingen hello , ( world )','ellers','vent 1 s']);
   const sweep = () => page.evaluate(async () => {
     const {blocks} = await send('init');
+    if (blocks.mark?.group !== 'Events' || blocks.mark.hidden) throw Error('Missing marker in Events');
     const start = body => [{op:'start', args:[], body}];
     for (const [op, {kind,args}] of Object.entries(blocks)) {
       const b = {op, args:Object.values(args).map(x => Array.isArray(x) ? x[0] :
@@ -752,9 +753,10 @@ let browser, page, file;
   let count = 0;
   for (const id of ['nb','ru','de','en']) {
     await language(id);
-    count += await sweep();
+    const operations = await sweep();
+    assert.equal(operations,122,id+' operation count');
+    count += operations;
   }
-  assert.equal(count,484);
   // A Python file cannot preserve a loose stack. Even the starter tab must survive New.
   await page.evaluate(() => localStorage.clear());
   await page.reload();
