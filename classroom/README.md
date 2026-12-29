@@ -158,7 +158,7 @@ The build uses the current CTM Assessment bundle and records its archive digest.
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 8c8f5b16a95abe864627f91fb716fc1ad8b54f1b
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 4f17aad8a46451ab2c0537097bebfb1be0ac7f36
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
@@ -231,5 +231,5 @@ graph or computer control loop. For longer recordings, check free space
 and choose a slower interval if needed. Use the actual elapsed milliseconds,
 including gaps. For example, a 50 ms request permits up to 240 readings
 in 12 seconds. Sensor updates can be slower. See the [channel and timing
-reference](https://github.com/aacchhee/ev3-libs/blob/9cd1b2c2262d16d4a07927387acb029f63466ed8/CAPTURE.md).
+reference](https://github.com/aacchhee/ev3-libs/blob/81aae6d66036e8db2256466de3a86a482bd9ba56/CAPTURE.md).
 Hardware timing and transfer reliability still need classroom bench testing.
