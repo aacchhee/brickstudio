@@ -71,7 +71,7 @@ if __name__ == "__main__":
 
 1. The editor shows only the student's own lines, whether the program starts in blocks or in Python. The frame above (import, `@classroom`, `def lesson` and the last two lines) is never added there.
 2. A pasted or opened program that has a frame of its own keeps it.
-3. After a visit to the blocks, only lines that were changed there are written anew. Comments, blank lines and quotes stay. If a program can't be kept that way, Studio says so before it switches. A program that gives a list to a function is one of these, because blocks need a copy of the function for each list. [keep.py](studio/keep.py) does this and reads its result again, so the text always means the same as the blocks.
+3. After a visit to the blocks, only lines that were changed there are written anew. Comments, blank lines and quotes stay. If a program can't be kept that way, Studio says so before it switches to blocks. These are programs that give a list to a function, that give back several values or a list, or that use one name for different things in a function and outside it. If a change in blocks does not fit into the text for another reason, Studio says so before it switches back, and then writes the whole program anew with the comments. [keep.py](studio/keep.py) does this and reads its result again, so the text always means the same as the blocks.
 4. **Save code** puts the frame around the program, so that the file also runs here. Brick Studio takes it off when it opens the file.
 
 **Run Python File** executes all top-level code in the file. Use it only for trusted scripts. To read a student's file as a lesson, use **Simulate the current Studio lesson** in Run and Debug from this trusted checkout, or use the installed environment in a terminal.
@@ -134,6 +134,8 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 Under **Variables**, `3 in scores` is **is in**, `scores.index(3) + 1` is **position of**, and `sum(scores)`, `max(scores)` and `min(scores)` share one block with a menu. Blocks count list positions from 1 and Python counts from 0, so a plain `scores.index(3)` opens as the position minus 1. **position of** stops the program when the value is not in the list. `int(x)` is **without decimals** in the maths block.
 
 Two things can change when blocks become Python, so that the text means the same. A list that no block fills gets a line that makes it, `robot.delete_all('scores')`. And there is one rule for names: a name stays if the text means the same with it, and otherwise one of the two things with that name gets a number. A block of the student's own called `max` becomes `max_2` if the lesson also uses **larger of**. Brick Studio reads the text back to decide this, for variables, lists, blocks and inputs alike. `tests/test_studio_names.py` goes through the combinations.
+
+A function can change a variable or a list that the same line also uses, as in `total() - scores.pop()`. Brick Studio compares the order of work with Python's. If the EV3 would need another order, it asks for a line of its own for the value. `tests/test_studio_values.py` compares such lines with Python.
 
 In calculations yes counts as 1 and no as 0, as in Python. **change by** adds text to text. **and** and **or** answer yes or no, so the text has `bool(a or b)` where Python itself would give one of the two values.
 

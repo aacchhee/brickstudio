@@ -396,7 +396,7 @@ async function convert() {
     try { same = stacks(editor.read(true)) === stacks(result.program); } catch {}
     if (!same) editor.load(result.program,
       editor.loose().map(b => Blockly.serialization.blocks.save(b,{addCoordinates:true})));
-    converted = {source,program:JSON.stringify(result.program)};
+    converted = {source,program:JSON.stringify(result.program),told:!result.keeps};
     switchTo(false);
     status(t('convertedBlocks')+(source.replace(/(['"])(?:\\.|(?!\1).)*\1/g,'').includes('#') ? ' '+t('pythonOnly') : ''));
     return;
@@ -413,8 +413,12 @@ async function convert() {
   }
   const result = await send('convert',{program:editor.read(true),previous:$('code').value});
   // An unchanged lesson gets its own text back, spacing included.
-  $('code').value = converted?.program === JSON.stringify(result.program) && converted.source === $('code').value ?
-    converted.source : result.source;
+  const same = converted?.source === $('code').value;
+  if (!same || converted.program !== JSON.stringify(result.program)) {
+    if (!result.keeps && !(same && converted.told) &&
+        !await mismatch('layoutTitle',t('layoutBack'),'blocksStay','pythonSkip')) return;
+    $('code').value = result.source;
+  }
   switchTo(true);
   status(t('converted'));
 }

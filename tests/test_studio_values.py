@@ -143,6 +143,37 @@ def built():
         yield [s for s in used if s["op"] == "start" or s["args"][0] in called]
 
 
+def shared():
+    """Own blocks that read and change what the same step uses, in both of its inputs."""
+    x, n = step("variable", "x"), step("variable", "n")
+    own = dict(bump=[step("change", "x", 10), step("return", x)], twice=[step("return", step("multiply", x, 2))],
+               put=[step("append", n, "s"), step("return", n)], left=[step("return", step("size", "s"))],
+               swap=[step("replace", 1, "s", n), step("return", step("size", "s"))],
+               show=[step("write", n, 9), step("return", n)])
+    helpers = [step("define", name, "n", body=body) for name, body in own.items()]
+    values = [x, step("item", 1, "s"), step("size", "s"), step("total", "s"), step("find", 5, "s"),
+              *(step("result", name, 4) for name in own), step("result", "put", x),
+              step("minus", step("result", "bump", 0), x), step("plus", step("size", "s"), step("result", "put", 2))]
+    small = lambda v: step("plus", step("mod", v, 2), 1)      # noqa: E731
+    places = (lambda a, b: step("write", step("minus", a, b), 1), lambda a, b: step("write", step("less", a, b), 1),
+              lambda a, b: step("write", step("most", a, b), 1), lambda a, b: step("write", step("join", a, b), 1),
+              lambda a, b: step("write", a, small(b)), lambda a, b: step("change", "x", step("minus", a, b)),
+              lambda a, b: step("set", "x", step("multiply", a, b)), lambda a, b: step("append", step("plus", a, b), "s"),
+              lambda a, b: step("insert", a, small(b), "s"), lambda a, b: step("replace", small(a), "s", b),
+              lambda a, b: step("write", step("contains", step("minus", a, b), "s"), 1),
+              lambda a, b: step("write", step("and", step("less", a, 4), step("less", 4, b)), 1),
+              lambda a, b: step("write", step("or", step("less", a, 4), step("less", 4, b)), 1),
+              lambda a, b: step("repeat", small(a), body=[step("write", b, 1)]),
+              lambda a, b: step("if", step("less", a, b), body=[step("write", "yes", 1)]),
+              lambda a, b: step("until", step("less", 40, step("plus", a, x)), body=[
+                  step("change", "x", 9), step("write", b, 1)]))
+    for place, a, b in product(places, values, values):
+        body = [step("set", "x", 1), *(step("append", i, "s") for i in (3, 5, 7)), place(a, b),
+                step("write", x, 2), step("write", step("items", "s"), 3)]
+        called = {v["args"][0] for v in every(body) if v["op"] == "result"}
+        yield [step("start", body=body), *(s for s in helpers if s["args"][0] in called)]
+
+
 def gives_value(op):
     """A value block, unlike a step."""
     return OPERATIONS[op]["kind"] in ("value", "bool")
@@ -273,6 +304,12 @@ class EveryValue(unittest.TestCase):
                 with self.subTest(program=program):
                     self.assertEqual(block_faults(program), [])
 
+    def test_own_blocks_change_what_the_step_uses(self):
+        for i, program in enumerate(shared()):
+            if i % 23 == 0:
+                with self.subTest(program=program):
+                    self.assertEqual(block_faults(program), [])
+
 
 def run(name, lessons, test, part, parts):
     count = bad = refused = 0
@@ -294,3 +331,4 @@ if __name__ == "__main__":
     part, parts = map(int, sys.argv[1:])
     run("typed", typed(), typed_faults, part, parts)
     run("built", built(), block_faults, part, parts)
+    run("shared", shared(), block_faults, part, parts)

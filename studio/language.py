@@ -208,7 +208,16 @@ def numbered_names(program):
 def meaning(source, new=()):
     """The stacks of a text, with new names if given. Their order on the canvas does not matter."""
     stacks = stacks_of(source)
-    return sorted(map(render, distinct(stacks, new) if new else stacks))
+    return sorted(map(exact, distinct(stacks, new) if new else stacks))
+
+
+def exact(step):
+    """Everything about a step. Its text can hide a difference: size * 2 also repeats a text."""
+    if isinstance(step, list):
+        return [exact(v) for v in step]
+    if isinstance(step, dict):
+        return repr({key: exact(part) for key, part in step.items()})
+    return int(step) if isinstance(step, float) and step.is_integer() else step         # 1.0 is written as 1
 
 
 def needed(new, right):

@@ -121,6 +121,32 @@ name = 'go'
 name  +=  "!"
 robot.write( name , 3 )
 """,
+    "own names": """def countdown( start ) :
+    for i in range( 3 ) :    # three steps
+        robot.write( start - i , 1 )
+
+
+speeds = [20 , 30 , 40]   # slow to fast
+for i in range( 3 ) :
+    robot.write( speeds[i] , 2 )
+countdown( 9 )
+""",
+    "two values": """def ends( a , b ) :     # both
+    return  a - 1 , b + 1
+
+
+low , high = ends( 3 , 4 )
+robot.write( high - low , 1 )
+""",
+    "gives back": """def five( ) :
+    robot.write( 1 , 1 )
+    return  5      # five
+
+
+robot.write( five( ) , 2 )    # show
+if robot.color( 3 ) == "red" :   # stop
+    robot.write( five( ) + 1 , 3 )
+""",
     "list input": """def largest( values ) :
     return  max( values )     # built in
 
@@ -166,6 +192,43 @@ def every_edit(source):
             yield *lines.get(line, (line, line)), new
 
 
+# Blocks have no lists as inputs and only one value to give back, and a name means one thing in the whole lesson.
+# The student hears before switching to blocks that the text will change.
+TOLD = {"list input", "own names", "two values"}
+
+
+def every_cut(source):
+    """The lesson with one step or value taken out in blocks, which can leave a lesson that does not work."""
+    program = from_python(source)
+
+    def found(blocks, path):
+        for i, block in enumerate(blocks):
+            if len(path) or block["op"] != "start":
+                yield [*path, i]
+            for k, v in enumerate(block["args"]):
+                if isinstance(v, dict):
+                    yield from values(v, [*path, i, "args", k])
+            for field in ("body", "otherwise"):
+                yield from found(block.get(field, ()), [*path, i, field])
+
+    def values(v, path):
+        yield path
+        for k, inner in enumerate(v["args"]):
+            if isinstance(inner, dict):
+                yield from values(inner, [*path, "args", k])
+
+    for path in list(found(program, [])):
+        new = json.loads(json.dumps(program))
+        body = new
+        for at in path[:-1]:
+            body = body[at]
+        if len(path) > 1 and path[-2] == "args":
+            body[path[-1]] = "?"
+        else:
+            del body[path[-1]]
+        yield new
+
+
 def change(source, edit):
     program = json.loads(json.dumps(from_python(source)))
     edit(program)
@@ -200,8 +263,7 @@ class OwnText(unittest.TestCase):
     def test_every_edit_leaves_the_other_lines_alone(self):
         lessons = {**OWN, "events": EVENTS, "sides": SIDES, "whole": WHOLE}
         for name, source in lessons.items():
-            # Blocks have no lists as inputs. The student hears before switching that the text will change.
-            self.assertEqual(keeps(source), name != "list input", name)
+            self.assertEqual(keeps(source), name not in TOLD, name)
             for first, last, program in every_edit(source):
                 text = edited(program, source)
                 lines = text.split("\n")
@@ -213,7 +275,23 @@ class OwnText(unittest.TestCase):
                     same = [stack.replace("tick_2", "tick") for stack in meaning(text)]
                     self.assertEqual(sorted(same), sorted(meaning(edited(program, ""))))
                     self.assertEqual(comments(text), comments(source))
-                    self.assertTrue(name == "list input" or not lost, lost)
+                    self.assertTrue(name in TOLD or not lost, lost)
+
+    def test_any_step_or_value_can_be_taken_out(self):
+        for name, source in {**OWN, "events": EVENTS, "sides": SIDES, "whole": WHOLE}.items():
+            for program in every_cut(source):
+                back = respond(dict(method="convert", program=program, previous=source))
+                with self.subTest(name, text=back["source"]):
+                    self.assertEqual(comments(back["source"]), comments(source))
+                    self.assertTrue(respond(dict(method="wrap", source=back["source"]))["source"])
+                    try:
+                        wanted = meaning(to_python(program))
+                    except ValueError as error:     # Studio wrote it all anew, and names the step that is wrong
+                        self.assertFalse(back["keeps"])
+                        self.assertTrue(str(error))
+                    else:
+                        same = [stack.replace("max_2", "max") for stack in meaning(back["source"])]
+                        self.assertEqual(same, [stack.replace("max_2", "max") for stack in wanted])
 
     def test_new_and_removed_steps(self):
         _, text = change(EVENTS, lambda p: p[0]["body"][0]["body"].insert(1, BEEP))

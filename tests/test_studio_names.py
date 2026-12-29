@@ -185,10 +185,33 @@ def faults(program):
     return found and [*found, text]
 
 
+def places():
+    """An input that is called like a variable, a list or a My Block which holds something else."""
+    n = step("variable", "size")
+    uses = [step(op, *args) for op in ("plus", "minus", "multiply", "divide", "mod", "less", "equal", "most", "least")
+            for args in ((n, 2), (2, n), (n, n))] + [step("trunc", n), step("round", n), step("math", "abs", n), step("not", n),
+                                                     step("length", n), step("join", n, "!"), step("or", n, 0)]
+    for (kind, (first, _)), use, inner in product(VALUES.items(), uses, (False, True)):
+        body = [step("return", use)]
+        if inner:       # the block works on, with the input as its own variable
+            body.insert(0, step("set", "size", step("plus", n, 1)))
+        for outside in ([step("set", "size", first)], [step("append", first, "size")],
+                        [step("set", "size", first), step("append", 3, "size")]):
+            read = [step("write", n, 2)] if outside[0]["op"] == "set" else []
+            yield [step("start", body=[*outside, step("write", step("result", "work", 4), 1), *read]),
+                   step("define", "work", "size", body=body)]
+
+
 class EveryName(unittest.TestCase):
     def test_a_sample_of_all_names_roles_and_values(self):
         for i, program in enumerate(lessons()):
             if i % 997 == 0:
+                with self.subTest(program=program):
+                    self.assertEqual(faults(program), [])
+
+    def test_an_input_called_like_something_else(self):
+        for i, program in enumerate(places()):
+            if i % 11 == 0:
                 with self.subTest(program=program):
                     self.assertEqual(faults(program), [])
 
@@ -202,7 +225,7 @@ class EveryName(unittest.TestCase):
 if __name__ == "__main__":
     part, parts = map(int, sys.argv[1:])
     count = bad = 0
-    for i, program in enumerate(chain(pairs(), lessons())):
+    for i, program in enumerate(chain(places(), pairs(), lessons())):
         if i % parts == part:
             count += 1
             try:

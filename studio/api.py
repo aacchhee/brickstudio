@@ -7,7 +7,7 @@ from hashlib import sha256
 
 from . import Lesson
 from .catalog import BLOCKS, GROUPS, WRITTEN
-from .keep import edited, keeps, unwrap, wrap
+from .keep import keeps, revised, unwrap, wrap
 from .language import MAX_SOURCE_CHARS, composed, from_python, node, python_only, validate
 from .problems import ends_moving, find, locate, refused
 
@@ -143,7 +143,8 @@ def respond(request, brick=None, *, should_stop=None):
                         pythonOnly=[dict(name=name, line=line) for name, line in lines.items()])
         if "source" in request:
             return dict(program=project.program, source=request["source"], keeps=keeps(request["source"]))
-        return dict(program=project.program, source=edited(project.program, previous))
+        text, kept = revised(project.program, previous)
+        return dict(program=project.program, source=text, keeps=kept)
     if method == "simulate":
         try:
             project.program = locate(project.program)

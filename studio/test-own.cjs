@@ -211,6 +211,37 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   await click('python');
   assert.equal(await page.inputValue('#code'),events.replace('1000','800'));
 
+  // A change that does not fit into the typed text is told before the switch. It never blocks the way.
+  await type(page,'def f():\n    robot.write(1, 1)\n    return 5  # five\n\n\nrobot.write( f(), 2)  # show\n');
+  await click('blocks');
+  await page.evaluate(() => editor.workspace.getAllBlocks().find(b => b.type === 'ev_return').dispose(true));
+  await page.click('#python');
+  await page.waitForSelector('#mismatch[open]');
+  assert.equal(await page.textContent('#mismatchText'),await page.evaluate(() => t('layoutBack')));
+  await page.click('#mismatchStay');
+  await done();
+  assert.equal(await page.getAttribute('#blocks','aria-pressed'),'true');
+  await click('save');
+  assert.match(exported,/robot\.write\(f\(\), 2\)/);
+  await page.click('#python');
+  await page.click('#mismatchSkip');
+  await done();
+  assert.match(await page.inputValue('#code'),/robot\.write\(f\(\), 2\)  # show/);
+  assert.match(await page.inputValue('#code'),/# five/);
+
+  // A name that a function and the main part both count with gets another name in blocks. Studio says so first.
+  await type(page,'def count(n):\n    for i in range(3):   # three\n        robot.write(n - i, 1)\n\n\n'+
+    'for i in range(3):\n    count(i)\n');
+  await page.click('#blocks');
+  await page.waitForSelector('#mismatch[open]');
+  assert.equal(await page.textContent('#mismatchText'),await page.evaluate(() => t('layoutText')));
+  await page.click('#mismatchSkip');
+  await done();
+  await page.evaluate(() => editor.workspace.getAllBlocks().find(b => b.type === 'ev_repeat')
+    .getInputTargetBlock('A0').setFieldValue(4,'VALUE'));
+  await click('python');
+  assert.match(await page.inputValue('#code'),/# three/);
+
   // Python that has no block stays in Python, and is saved with the lines that other editors need.
   const typed = 'for i in range(3):\n    print(i)   # count\n    if i == 1: break\n';
   await type(page,typed);

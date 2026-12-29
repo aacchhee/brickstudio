@@ -12,8 +12,8 @@ from textwrap import indent
 import tokenize
 
 from .comments import preserve, tokens
-from .language import (HEAD, TAIL, distinct, meaning, natural, needed, numbered_names, prepared, render, stacks_of,
-                       tidy, to_python, validate, with_lists, written)
+from .language import (HEAD, TAIL, distinct, meaning, names_of, natural, needed, numbered_names, prepared, render,
+                       stacks_of, tidy, to_python, validate, with_lists, written)
 from .reader import main_guard
 
 
@@ -21,39 +21,72 @@ class Lost(ValueError):
     """The text and the steps do not line up well enough to keep the text."""
 
 
+UNFIT = (Lost, ValueError, SyntaxError, tokenize.TokenError, RecursionError)
+
+
 def edited(program, previous):
     """The previous text with the changes that were made in blocks."""
+    return revised(program, previous)[0]
+
+
+def revised(program, previous):
+    """The text with the changes, and whether the lines without a change are still the student's own.
+
+    If that cannot be done for any reason, the whole program is written anew, with the comments."""
     validate(program)
     if not previous or not previous.strip():
-        return to_python(program, bare=True)
+        return to_python(program, bare=True), True
+    try:
+        framed = is_wrapped(previous)
+    except UNFIT:
+        return to_python(program, bare=True), False
+    plain = written(prepared(program), bare=not framed)
+    try:
+        text = own_text(program, previous, plain)
+        return text, True
+    except UNFIT:
+        return preserve(previous, plain), False
+
+
+def own_text(program, previous, plain):
+    """The student's text with the changes. It must mean the same as the plain text."""
     own = with_lists(program)
-    plain, new = written(prepared(program), bare=not is_wrapped(previous)), numbered_names(own)
+    new = numbered_names(own)
     goal, notes = meaning(plain, new), comments(previous)
 
     def kept(names):
-        """The student's text with the changes, if it means the same with these new names."""
+        """The text with these new names, if it is right."""
         try:
             text = Text(previous).revise(distinct(own, names))
             return text if meaning(text, new) == goal and comments(text) == notes else None
-        except (Lost, ValueError, SyntaxError, tokenize.TokenError):
+        except UNFIT:
             return None
 
     # A new name rewrites every line that holds it, so the text gets as few as possible.
     text = kept({})
     if text is None and new and kept(new) is not None:
         text = kept(needed(new, kept))
-    return text if text is not None else preserve(previous, plain)
+    if text is None:
+        raise Lost("The changes do not fit into the text")
+    return text
 
 
 def keeps(source):
     """Whether a change in blocks leaves the other lines of this text alone."""
     try:
         text = Text(source)
-        # Blocks get a function of their own for each list that is given to a function.
-        functions = {n.name for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef)}
-        return all(s["args"][0] in functions for s in text.program if s["op"] == "define") and text.revise(
-            text.program) == source
-    except (Lost, ValueError, SyntaxError, tokenize.TokenError):
+        tree = list(ast.walk(ast.parse(source)))
+        functions = {n.name for n in tree if isinstance(n, ast.FunctionDef)}
+        words = {n.id for n in tree if isinstance(n, ast.Name)} | {n.arg for n in tree if isinstance(n, ast.arg)} | {
+            n.value for n in tree if isinstance(n, ast.Constant)}
+        # Blocks get a function of their own for each list that is given to a function. A name that only
+        # counts in one function gets the function's name in front if the lesson uses it elsewhere too,
+        # and so do lists and several values that a function gives back.
+        given = {name for _, _, name in names_of(text.program)} - words - functions
+        return all(s["args"][0] in functions for s in text.program if s["op"] == "define") and not any(
+            name.startswith((f"{function[:14]}_", f"{function[:20]}_")) for name in given for function in functions
+            ) and text.revise(text.program) == source
+    except UNFIT:
         return False
 
 

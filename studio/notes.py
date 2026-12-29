@@ -76,7 +76,7 @@ def default_tuning(stacks):
     for block in start["body"]:
         if block["op"] == "set" and block["args"][0] == TUNING:
             return False
-        if block["op"] not in ("set", "volume"):
+        if block["op"] not in ("set", "volume", "delete_all"):
             break
     return True
 
