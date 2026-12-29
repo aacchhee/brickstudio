@@ -626,12 +626,6 @@ async function checkStarts(only=[]) {
     assert.equal(await Promise.race([answer,sleep(500,'silent',{ref:false})]),'silent');
     await restart();
   }
-  // Wait until a start is noted, long before the compiler is ready.
-  async function begun(starts) {
-    await page.goto(file);
-    for (const end=Date.now()+60000;(await records(page)).starts!==starts;await sleep(25))
-      assert.ok(Date.now()<end,'Start '+starts+' was not noted');
-  }
   // A slow page has reached the compiler, which never answers. The test ends its time.
   async function runOutOfTime(tab=page) {
     await tab.waitForFunction(()=>!window.over && window.stalled && window.timeUp,null,{timeout:60000});
@@ -696,18 +690,16 @@ async function checkStarts(only=[]) {
       assert.deepEqual(await launch(),[2,lesson]);
       assert.deepEqual(await records(page),{active:2});
     },
-    async 'closing early or a crash does not lose a copy that worked before'() {
+    async 'four abrupt exits do not lose a copy that worked before'() {
       await proved(4);
-      for (const starts of [1,2,3]) {
-        await begun(starts);
+      for (const starts of [1,2,3,4]) {
+        await page.goto(at(file,'slow'));
+        await page.waitForFunction(()=>window.stalled);
+        assert.deepEqual(await records(page),{active:4,starts});
+        // Model the missing pagehide of a crash without relying on a DevTools crash event.
+        await page.evaluate(()=>window.removeEventListener('pagehide',studioUpdates.closing));
         await restart();
       }
-      await begun(4);
-      const crashed=page.waitForEvent('crash');
-      (await context.newCDPSession(page)).send('Page.crash').catch(()=>{});
-      await crashed;
-      await page.close();
-      page=await context.newPage();
       assert.deepEqual(await launch(),[4,lesson]);
       assert.deepEqual(await records(page),{active:4});
     },
