@@ -32,7 +32,8 @@
   a fragmented first Run over one connection, a stale probe and recovery
   without automatically repeating a Run.
 - [Reports](report) checks the service that turns a report from a guide into a GitHub
-  issue, against a stand-in for GitHub.
+  issue, and the form in the guide with every version of every robot, against a
+  stand-in for GitHub.
 - After staging, install Playwright Chromium as in [README](README.md) and run
   `node studio/test-apps.cjs`. This tests the native editor in four languages at
   phone and tablet sizes and emulated Windows display scales of 100%, 150% and
@@ -76,7 +77,7 @@ The names below omit the `test_` prefix and `.py` suffix.
 | Suite | Files |
 | --- | --- |
 | EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
-| EV3 Models | `assembly_plan`, `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `checked_motors`, `classroom_guides`, `community`, `compact_bot`, `cor3`, `device_profiles`, `discovery_build`, `droidbot_2`, `droidbot_jr`, `education`, `endeavour`, `enterprise_build`, `enterprise_wiring`, `ev3lessons`, `examples`, `flipper_wiring`, `fllcasts`, `guidance`, `methods`, `models`, `passive_scoop`, `profiles`, `puppy`, `quadcopter`, `raised_load_cart`, `review`, `robotsquare`, `routine_joints`, `stack_audit`, `standard_sugo`, `step_plan`, `studio_waits`, `track3r`, `track3r_wiring`, `triple_torque`, `upright_rover_core`, `variant_steps`, `vehicle_sections`, `wiring`, `wytch3` |
+| EV3 Models | `assembly_plan`, `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `checked_motors`, `classroom_guides`, `community`, `compact_bot`, `cor3`, `device_profiles`, `discovery_build`, `droidbot_2`, `droidbot_jr`, `education`, `egg_decorator_core`, `endeavour`, `enterprise_build`, `enterprise_wiring`, `ev3lessons`, `ev3ram_candy_machine`, `ev3ram_clock_2`, `examples`, `flipper_wiring`, `fllcasts`, `guidance`, `methods`, `models`, `passive_scoop`, `profiles`, `public_chapters`, `puppy`, `quadcopter`, `raised_load_cart`, `review`, `robotsquare`, `routine_joints`, `seesaw_cables`, `stack_audit`, `standard_sugo`, `step_plan`, `studio_waits`, `track3r`, `track3r_wiring`, `triple_torque`, `upright_rover_core`, `variant_steps`, `vehicle_sections`, `wiring`, `wytch3` |
 | Brick Studio | `capture`, `classroom_guides`, `studio`, `studio_exchange`, `studio_execution`, `studio_indent`, `studio_keep`, `studio_names`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `studio_values`, `windows` |
 
 The model-specific device cases are in `device_profiles`. The catalogue

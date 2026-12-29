@@ -314,6 +314,8 @@ Each start is noted before any code of the copy runs. The note goes away five se
 | Equal or older publication, or offline | Opens as before | Opens as before | Opens as before |
 | Installed editor or compiler files changed | Not used any more | Not used any more | The new one opens |
 
+If the window lock service fails or times out, the installed copy opens without counting this start. Older WebViews without the lock API count each start.
+
 After repeated failures the app remembers the files of the last 20 failed copies. A new publication with those files stays out. A corrected copy can enter. A responsive window records an early close on pagehide. A forced shutdown without that signal looks like a crash.
 
 Nothing in a stored lesson keeps the editor from opening. A program with an unknown block, field or choice, or damaged text, is put aside unchanged under a key of its own, `lesson-aside-1` and so on. The other programs open as before. A notice offers it as a file. Once a copy runs that can read it, the notice offers to open it again. **Open code** also takes such a file. Without room to put it aside, the lesson stays in its place and nothing replaces it.
@@ -330,7 +332,7 @@ Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [ap
 
 ```powershell
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 1576fcd4f621afd45b081fc401c5398e63cbf668
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 4f17aad8a46451ab2c0537097bebfb1be0ac7f36
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
