@@ -9,7 +9,7 @@ module.exports = function stageGuides() {
   const target = path.join(__dirname, 'guides');
   const required = ['stage.cjs', 'catalogue.json', 'lessons', 'own'];
   if (source === target || !required.every(name => fs.existsSync(path.join(source, name)))) {
-    throw new Error('Check out ev3-models dbcb6cea in .deps/ev3-models or set EV3_MODELS_SOURCE to its checkout');
+    throw new Error('Check out ev3-models 8c8f5b16 in .deps/ev3-models or set EV3_MODELS_SOURCE to its checkout');
   }
   fs.rmSync(target, {recursive: true, force: true});
   fs.cpSync(source, target, {recursive: true, filter: file => !file.split(path.sep).includes('__pycache__')});

@@ -21,7 +21,7 @@ Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git dbcb6ceaa800ce6eb8e0952fadfcf7037062f17c
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 8c8f5b16a95abe864627f91fb716fc1ad8b54f1b
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts --no-audit
