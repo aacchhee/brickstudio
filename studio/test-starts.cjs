@@ -118,6 +118,11 @@ function prepare() {
   if (has('no-room-here')) Storage.prototype.setItem=()=>{ throw Error('No room'); };
   if (has('no-locks')) Object.defineProperty(navigator,'locks',{value:undefined});
   if (has('silent-locks')) navigator.locks.request=()=>new Promise(()=>{});
+  if (has('failed-locks')) navigator.locks.request=async()=>{ throw Error('Unavailable'); };
+  if (has('late-locks')) {
+    const request=navigator.locks.request.bind(navigator.locks);
+    navigator.locks.request=(...args)=>new Promise(resolve=>{ window.grant=()=>resolve(request(...args)); });
+  }
   // Look at the records themselves and change them, as another window can.
   window.store=action=>new Promise((resolve,reject)=>{
     const open=indexedDB.open('brick-studio-runtime',1);
@@ -590,14 +595,23 @@ async function checkRules(browser) {
       assert.deepEqual(await begin('',other),['active',3,0]);
       assert.deepEqual(await records(page),{active:3,starts:1});
       await other.close();
-      // Without such locks every window counts.
-      for (const fault of ['no-locks','silent-locks fast']) {
-        await fresh();
-        await offer(3);
-        await begin(fault);
-        assert.deepEqual(await begin(fault),['pending',3,1]);
+      await fresh();
+      await offer(3);
+      for (const fault of ['failed-locks','silent-locks fast','late-locks fast']) {
         assert.deepEqual(await begin(fault),installed());
+        assert.equal(await page.evaluate(()=>copy.secondary),true);
+        await accept();
+        assert.deepEqual(await records(page),{pending:3});
       }
+      // A delayed grant must not hold the lock after startup has finished.
+      assert.deepEqual(await page.evaluate(async()=>{
+        grant();
+        return (await navigator.locks.query()).held.map(lock=>lock.name);
+      }),[]);
+      // Without the API every window counts.
+      await begin('no-locks');
+      assert.deepEqual(await begin('no-locks'),['pending',3,1]);
+      assert.deepEqual(await begin('no-locks'),installed());
     },
     async 'a late window changes nothing that is newer'() {
       await offer(4);

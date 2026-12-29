@@ -167,12 +167,20 @@ window.studioUpdates = (() => {
   // Only one window at a time counts its starts. The system frees this lock
   // when the window closes, reloads or crashes.
   let release=()=>{};
-  const alone=Promise.race([new Promise(resolve=>{
+  const alone=new Promise(resolve=>{
+    // Older WebViews without Web Locks count each start. A lock service that
+    // failed to answer, however, may already have granted another window the lock.
+    if (!navigator.locks) return resolve(true);
+    let expired=false;
+    const unavailable=()=>{ expired=true; resolve(null); };
+    const timer=setTimeout(unavailable,PATIENCE);
     navigator.locks.request('brick-studio-start',{ifAvailable:true},lock=>{
+      if (expired) return;
+      clearTimeout(timer);
       resolve(Boolean(lock));
       if (lock) return new Promise(end=>{ release=end; });
-    }).catch(()=>resolve(true));
-  }),sleep(PATIENCE).then(()=>true)]).catch(()=>true);
+    }).catch(unavailable);
+  }).catch(()=>null);
 
   function identity(record) {
     if (record?.seed===seedId) try { return validate(record.manifest); } catch {}
@@ -230,8 +238,9 @@ window.studioUpdates = (() => {
     // Leave localStorage alone until the database has answered. Before that
     // the page can get a storage that is not connected to the device.
     // A second window never owns recovery, even if the store fails to open or read.
-    if (!await alone) {
-      const working=await select(['active']).catch(()=>local);
+    const owner=await alone;
+    if (!owner) {
+      const working=owner===null ? local : await select(['active']).catch(()=>local);
       return {...working,secondary:true};
     }
     if (!await database) return local;
