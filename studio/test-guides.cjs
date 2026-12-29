@@ -842,6 +842,7 @@ module.exports=async book=>{
   await checkStepPage(book);
   await checkPlaces(book);
   await checkTablets(book);
+  await require('./test-page.cjs')(book);
   await book.setViewportSize({width:390,height:820});
   // Kinds are the way in. One row of each stays in view until a kind or a filter is chosen.
   const kinds=book.locator('#kinds button');
