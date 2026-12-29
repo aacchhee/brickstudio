@@ -646,7 +646,7 @@ async function checkTabletGuide(page,root) {
     assert.match(await status(),/Check port A\..*needs a motor.*found an empty port.*Found a match on B, C.*Move the cable or change the port/);
     assert.deepEqual(await app.evaluate(()=>[link.starts,link.writes]),[4,4]);
     await app.evaluate(value=>{$('code').value=value;},lesson);
-    // Exercise the same open path with a standalone CTM-compatible picker.
+    // Exercise Studio's validation independently of the dialog.
     const selections=await app.evaluate(async()=>{
       const args=[];
       const file=new File(['x = 3'], 'lesson.PY');
@@ -670,15 +670,24 @@ async function checkTabletGuide(page,root) {
       foreign:{error:'notPython'},long:{error:'tooLarge'}});
     const sample='# \u00e5 \u00fc \u0434\n'+lesson;
     const file=Buffer.from(sample);
-    const chooser=page.waitForEvent('filechooser');
-    await editor.locator('#open').click();
-    await (await chooser).setFiles({name:'student.py',mimeType:'text/plain',buffer:file});
-    await app.waitForFunction(()=>!busy);
-    assert.equal(await editor.locator('#code').inputValue(),sample);
+    // The real, cached CTM script handles cancellation and selecting the same file again.
+    assert.ok(await page.evaluate(async url=>!!(await caches.match(url)),root+'editor/file-picker.js'));
+    for (const cancel of [true,false,false]) {
+      const chooser=page.waitForEvent('filechooser');
+      await editor.locator('#open').click();
+      const dialog=await chooser;
+      assert.equal(dialog.isMultiple(),false);
+      assert.equal(await dialog.element().getAttribute('accept'),'.py,text/plain');
+      if (cancel) await dialog.element().dispatchEvent('cancel');
+      else await dialog.setFiles({name:'student.py',mimeType:'text/plain',buffer:file});
+      await app.waitForFunction(()=>!busy);
+      assert.equal(await editor.locator('#code').inputValue(),cancel ? lesson : sample);
+      assert.equal(await dialog.element().evaluate(input=>input.isConnected),false);
+    }
     const download=page.waitForEvent('download');
     await click('save');
     const saved=await download;
-    assert.equal(saved.suggestedFilename(),'student.py');
+    assert.equal(saved.suggestedFilename(),'student_2.py'); // Second tab for the same file.
     // The file also runs in other editors. Opened here again, it shows only the student's own lines.
     const framed=fs.readFileSync(await saved.path());
     assert.match(framed.toString(),/^from studio import classroom[^]*\n    robot\.beep[^]*lesson\.run\(\)\n$/);
@@ -942,6 +951,7 @@ async function checkTabletGuide(page,root) {
     await page.locator('.nav-link').filter({hasText:'Brick Studio'}).click();
     await page.setViewportSize({width:1250,height:800});
     await editor.locator('#play:enabled').waitFor();
+    assert.equal(await editor.locator('body').evaluate(()=>typeof window.CTMFilePicker?.pick),'function');
     await editor.locator('#compile').click();
     await editor.locator('footer').filter({hasText:'84 bytes'}).waitFor();
     await page.locator('.nav-link').filter({hasText:'Build guides'}).click();

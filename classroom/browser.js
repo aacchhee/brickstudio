@@ -54,18 +54,6 @@ window.browserStudio = true;
     a.click();
     setTimeout(()=>URL.revokeObjectURL(a.href),30000);
   }
-  // Keep the browser's existing input until the shared bundle ships its picker.
-  function pick({accept,multiple}) {
-    return new Promise(resolve=>{
-      const input=document.createElement('input');
-      input.type='file';
-      input.accept=accept;
-      input.multiple=multiple;
-      input.oncancel=()=>resolve([]);
-      input.onchange=()=>resolve(Array.from(input.files));
-      input.click();
-    });
-  }
   function release() {
     const old=serial;
     serial=null;
@@ -130,7 +118,7 @@ window.browserStudio = true;
       }
       return '{}';
     }
-    if (req.method==='open') return JSON.stringify(await openPythonLesson({pick}));
+    if (req.method==='open') return JSON.stringify(await openPythonLesson(window.CTMFilePicker));
     if (req.method==='export' || req.method==='exportCsv') {
       download(req.source,req.name || 'my_lesson.py');
       return '{}';

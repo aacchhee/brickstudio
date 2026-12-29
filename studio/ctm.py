@@ -4,6 +4,7 @@ The version is not pinned: every build takes the bundle that courses install.
 Set CTM_BUNDLE to a downloaded ctm-assessment.zip to build without a network.
 """
 
+from hashlib import sha256
 from io import BytesIO
 import json
 import os
@@ -14,6 +15,9 @@ from urllib.request import urlopen
 from zipfile import ZipFile
 
 URL = "https://erasmus-ctm.github.io/ctm-assessment/ctm-assessment.zip"
+PICKER = "_extensions/ctm-libs/runtime/file-picker.js"
+PICKER_REVISION = "8a3248888db91391d6a67f3fbe9c34b79871030f"
+PICKER_SHA256 = "a428ef3c1b98f0d2f9686f85a2bcd2c98fab7f74e888334d52487c7d05f9550a"
 FEEDBACK = "_extensions/ctm-libs/feedback/"
 FILES = {FEEDBACK + name: name for name in (
     "feedback-core.js", "feedback-dom.js", "ai-feedback.js", "ai-feedback.css",
@@ -62,6 +66,28 @@ def bundle_bytes():
         return Path(local).read_bytes()
     with urlopen(URL, timeout=90) as response:
         return response.read()
+
+
+def picker_bytes(bundle):
+    """Use the bundled script, or the upstream standalone package for older releases."""
+    if PICKER in bundle.namelist():
+        return bundle.read(PICKER)
+    local = os.environ.get("CTM_PICKER_BUNDLE")
+    if local:
+        data = Path(local).read_bytes()
+    elif os.environ.get("CTM_BUNDLE"):
+        raise ValueError("This CTM_BUNDLE needs file-picker.js. Set CTM_PICKER_BUNDLE to the ctm-libs ZIP.")
+    else:
+        url = "https://codeload.github.com/Erasmus-CTM/ctm-libs/zip/" + PICKER_REVISION
+        with urlopen(url, timeout=90) as response:
+            data = response.read()
+    with ZipFile(BytesIO(data)) as package:
+        prefix = "" if PICKER in package.namelist() else f"ctm-libs-{PICKER_REVISION}/"
+        script = package.read(prefix + PICKER)
+    if sha256(script).hexdigest() != PICKER_SHA256:
+        raise ValueError("Unexpected standalone CTM file picker")
+    print("Standalone file picker from Erasmus-CTM/ctm-libs", PICKER_REVISION)
+    return script
 
 
 def main(dist):

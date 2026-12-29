@@ -12,6 +12,10 @@ This software is distributed in the hope that it will be useful, but
 WITHOUT ANY WARRANTY, without even the implied warranty of MERCHANTABILITY
 or FITNESS FOR A PARTICULAR PURPOSE. See LICENSE for the full terms.
 
+The classroom site uses the unmodified CTM file picker from Erasmus-CTM
+under AGPL-3.0-or-later. See the included AGPL-3.0.txt and the source at
+https://github.com/Erasmus-CTM/ctm-libs
+
 Brick Studio artwork
 The square app icon and editor header logo are © 2026 Andrey Chesnokov.
 These two logos are licensed

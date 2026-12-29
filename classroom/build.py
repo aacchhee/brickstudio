@@ -10,7 +10,7 @@ import shutil
 from zipfile import ZipFile
 
 from app_bundle import compiler_archive, RUNTIME, FEED
-from studio.ctm import FEEDBACK, bundle_bytes, upstream_brand
+from studio.ctm import FEEDBACK, bundle_bytes, picker_bytes, upstream_brand
 
 from quarto_build import BUILD, ROOT, SOURCE, render
 
@@ -46,7 +46,8 @@ def web_editor():
     body = path.read_text(encoding="utf-8")
     body = body.replace(
         '<script defer src="editor.js">',
-        '<script defer src="serial.js"></script><script defer src="browser.js"></script>'
+        '<script defer src="serial.js"></script><script defer src="file-picker.js"></script>'
+        '<script defer src="browser.js"></script>'
         '<script defer src="editor.js">')
     path.write_text(body, encoding="utf-8")
     compiler(editor)
@@ -72,6 +73,7 @@ def vendor_ctm():
         }
         for name, source in assets.items():
             (SITE / name).write_bytes(bundle.read(source))
+        (SITE / "editor/file-picker.js").write_bytes(picker_bytes(bundle))
         brand = upstream_brand(bundle.read(FEEDBACK + "ai-feedback.js").decode("utf-8"))
     icons = SITE / "site_libs/bootstrap/bootstrap-icons.css"
     if brand and icons.exists():

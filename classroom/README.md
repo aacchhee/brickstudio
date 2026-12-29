@@ -185,7 +185,17 @@ By default the web build fetches the latest published
 [CTM Assessment](https://github.com/Erasmus-CTM/ctm-assessment) bundle and logs its
 SHA-256. To use a local archive for both builds, set `CTM_BUNDLE` to the
 absolute path of `ctm-assessment.zip` before running `npm --prefix studio run build`
-and `python classroom/build.py`. The site includes the bundle's source manifest and licences. The build
+and `python classroom/build.py`. The site includes the bundle's source manifest and licences.
+
+The classroom editor opens Python lessons with the local CTM file picker.
+If the published bundle predates the picker, the build takes that one script
+from the [ctm-libs source ZIP](https://codeload.github.com/Erasmus-CTM/ctm-libs/zip/8a3248888db91391d6a67f3fbe9c34b79871030f)
+and verifies its SHA-256. For an offline build with an older `CTM_BUNDLE`,
+also set `CTM_PICKER_BUNDLE` to the absolute path of that ZIP. A bundle
+containing the picker needs no extra archive. The script is cached with
+the editor. Studio checks the lesson locally and saves CSVs as downloads.
+
+The build
 checks the isolation worker's compatibility before adding a versioned offline
 cache. The Studio iframe runs one Pyodide worker with the editor's checked
 JSON methods. It parses student lessons as data. Browser serial I/O stays on
