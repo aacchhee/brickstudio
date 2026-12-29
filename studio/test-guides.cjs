@@ -682,9 +682,11 @@ async function checkStepPage(book) {
     await steps.selectOption(String(models[boxed].steps.findIndex(step=>step.parts)));
     const tray=book.locator('#drawings [data-kind=parts]');
     await book.setViewportSize({width:360,height:640});
-    assert.equal(await tray.isVisible(),true);
+    await tray.waitFor({state:'visible'});
     await book.setViewportSize({width:1280,height:900});
-    assert.equal(await tray.isVisible(),false);
+    // The reader sets narrow-guide in the resize event after the viewport changes.
+    await tray.waitFor({state:'hidden'});
+    assert.equal(await tray.count(),1);
   }
   // A picture that never arrives is answered in words.
   await open(drawnGuide);

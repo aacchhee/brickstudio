@@ -31,6 +31,8 @@ function localize(id) {
     '#guideGroup h2':'groupGuides','#viewGroup h2':'groupView','#blocks':'blocks','#new':'newFile','#open':'open','#save':'save',
     '#inspect':'brick','#compile span':'compile','#play span':'play','#upload span':'upload','#direct span':window.mobile?'fromTablet':'direct',
     '#recordings span':'captureTitle','#recordData':'captureTitle',
+    '#legend .artCredit span:first-child':'artCredit','#legend .symbolsCredit':'symbolsCredit',
+    '#symbols':'blockSymbols','#portSymbols':'blockSymbols','#legendTitle':'blockSymbols','#legend button':'wireClose',
     '#mapPorts span':'mapPorts','#mapPhysicalPorts':'mapPorts',
     '#connectionTitle':'connect','#stepsToConnect':'portHelp','#connectionReload':'reloadPage',
     'aside h2':'brick','aside .badge':'offline','summary':'sensors','#logHeading':'log',
@@ -41,7 +43,7 @@ function localize(id) {
   }
   for (const method of ['upload','play','direct']) $(method).title=t(method+'Hint');
   for (const button of document.querySelectorAll('.robotStop')) {
-    button.querySelector('span').textContent=t('stopSim');
+    button.querySelector('span').textContent=t('stopRobot');
     button.title=button.ariaLabel=t('stopRobot');
   }
   $('compile').title=t('compileHelp');

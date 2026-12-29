@@ -15,7 +15,7 @@ window.complete = (id, result) => {
 };
 async function send(method, args={}) {
   const raw = JSON.stringify({method, lang:language, ...args});
-  const response = window.mobile ?
+  const response = window.studioCore ? await window.studioCore.request(raw) : window.mobile ?
     await new Promise(resolve => { requests.set(++ticket, resolve); window.mobile.request(ticket,raw); }) :
     await window.pywebview.api.request(raw);
   const data = JSON.parse(response);
@@ -35,6 +35,9 @@ async function send(method, args={}) {
       throw Error(t('wiringMismatch',{port,need,found:device(found),hint}));
     }
     const message = data.error;
+    if ((method==='runs' || method==='csv' || args.capture) &&
+        (message==='robotBusy' || /user program already active/.test(message)))
+      throw Error(t('captureBusy'));
     if (Object.hasOwn(pack().ui,message)) throw Object.assign(Error(t(message,{limit:data.limit,port:data.port})),{key:message});
     const kind = /classroom runtime/.test(message) ? 'simOnly' :
       /user program already active/.test(message) ? 'robotBusy' :
@@ -48,18 +51,38 @@ async function send(method, args={}) {
 }
 const deviceKey=id=>({1:'devTouch',7:'devLarge',8:'devMedium',16:'devTouch',29:'devColor',
   30:'devSonar',32:'devGyro',33:'devIR',125:'devWait',126:'devEmpty',127:'devError'})[id]||'devOther';
-// All icons use a 24-unit square. The accompanying text works without colour.
+// Device symbols come from the same drawings as the blocks.
+const portSymbol={devLarge:'motor',devMedium:'motor',devIR:'infrared',devSonar:'distance',
+  devGyro:'gyro',devColor:'color',devTouch:'touch'};
 const portIcons={
-  devLarge:'M2 5H17V19H2Z M17 9H22V15H17 M6 9V15 M10 9V15',
-  devMedium:'M4 7H15L18 10V14L15 17H4Z M18 12H22 M8 10V14',
-  devTouch:'M3 12H21V20H3Z M7 12V6H17V12 M10 2H14',
-  devColor:'M12 3a4 4 0 1 0 .01 0 M6 13a4 4 0 1 0 .01 0 M18 13a4 4 0 1 0 .01 0',
-  devSonar:'M1 6H23V18H1Z M7 9a3 3 0 1 0 .01 0 M17 9a3 3 0 1 0 .01 0',
-  devGyro:'M20 10A8 8 0 1 0 20 15 M15 10H21V4 M12 8V16 M8 12H16',
-  devIR:'M9 10H15V19H9Z M5 7Q12 0 19 7 M8 9Q12 5 16 9',
   devEmpty:'M7 12H17',devError:'M12 4V13 M12 18V20',
   devWait:'M4 12H5 M12 12H13 M20 12H21',devOther:'M7 8C7 1 19 2 17 9Q17 11 12 13V15 M12 19V20'
 };
+function showLegend() {
+  if (busy || stopping) return;
+  const dialog=$('legend'), list=dialog.querySelector('ul');
+  list.replaceChildren();
+  const ports=Object.entries(connected?.ports || {});
+  for (const [key,label] of Object.entries(pack().legend)) {
+    const row=document.createElement('li');
+    row.dataset.symbol=key;
+    const icon=Symbols.inline(Symbols.THINGS[key] || `<path d="${Symbols.draw[key](key==='turn'?0:50)}"/>`);
+    icon.setAttribute('aria-hidden','true');
+    const text=document.createElement('span');
+    text.textContent=label;
+    for (const [port,id] of ports) {
+      const device=deviceKey(id);
+      if (portSymbol[device]!==key) continue;
+      const note=document.createElement('small');
+      note.textContent=port+' · '+t(device);
+      text.append(note);
+    }
+    row.append(icon,text);
+    list.append(row);
+  }
+  dialog.showModal();
+  dialog.scrollTop=0;
+}
 function showPorts(ports) {
   const box=$('physical'), grid=$('portGrid'), note=$('deviceName');
   grid.replaceChildren();
@@ -79,13 +102,14 @@ function showPorts(ports) {
       'uncertain':'ABCD'.includes(port)?'motor':'sensor';
     btn.title=label;
     btn.setAttribute('aria-label',label);
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox','0 0 24 24');
-    svg.setAttribute('aria-hidden','true');
-    const line=document.createElementNS(svg.namespaceURI,'path');
-    line.setAttribute('d',portIcons[key]);
-    svg.append(line);
-    btn.append(port,svg);
+    const symbol=portSymbol[key];
+    if (symbol) {
+      btn.dataset.symbol=symbol;
+      btn.append(port,Symbols.inline(Symbols.THINGS[symbol]));
+    } else {
+      btn.append(port,Symbols.inline('<path transform="scale(.8333)" d="'+portIcons[key]+'"/>'));
+    }
+    btn.lastChild.setAttribute('aria-hidden','true');
     btn.onfocus=btn.onclick=()=>{note.textContent=label;};
     grid.append(btn);
   }
@@ -109,14 +133,19 @@ function renderConnection() {
   }
   for (const control of document.querySelectorAll('[data-robot]')) control.disabled = !connected || stopping;
 }
+// An earlier editor action may finish after Stop. Keep the physical result visible.
+let actionStart=0;
 function status(message, error=false, good=false) {
+  if (!stopping && (!busy || actionStart===stopCount)) writeStatus(message,error,good);
+}
+function writeStatus(message,error,good) {
   const bar = document.querySelector('footer');
   bar.textContent = message;
   bar.classList.toggle('error',error);
   bar.classList.toggle('good',good);
 }
 function robotStatus(key,error=false) {
-  status(t(key),error,key==='robotStopped');
+  writeStatus(t(key),error,key==='robotStopped');
   if ($('dataDialog').open) $('dataMessage').textContent=t(key);
 }
 function lostConnection() {
@@ -124,12 +153,16 @@ function lostConnection() {
   renderConnection();
   robotStatus('interrupted',true);
 }
-async function playOnRobot(lesson) {
-  const id=++runId;
-  const response=send('play',{...lesson,runId:id});
-  activeRun={id,response};
+async function playOnRobot(lesson,method='play') {
+  const id=++runId, start=stopCount;
+  const response=send(method,{...lesson,runId:id});
+  activeRun={id,method,response};
   try { return await response; }
-  finally { activeRun=null; }
+  catch (error) {
+    if (start===stopCount) throw error;
+    // Stop owns the final status, even if preflight rejected this Run.
+    return {};
+  } finally { activeRun=null; }
 }
 // Stop stays available while Play owns the usual action lock. Interrupt its
 // monitor first. Once monitoring has ended, use a fresh guarded Stop instead.
@@ -138,21 +171,35 @@ async function stopRobot() {
   const device=connected, run=activeRun;
   ++stopCount;
   stopping=true;
+  lockEditor();
+  stopReplay();
   renderConnection();
   robotStatus('stopping');
   try {
     let result;
     if (run) {
       await send('interrupt',{runId:run.id});
-      result=await run.response;
+      // A rejected Run may have left an earlier Studio program running.
+      // Fall through to guarded Stop only if this same connection survived.
+      result=await run.response.catch(error=>{
+        if (error.key==='stopFailed') throw error;
+        return null;
+      });
     }
     if (device!==connected) return;
+    if (run?.method==='direct') {
+      if (result?.stopped) robotStatus('directStopped');
+      else if (result?.tones) robotStatus('streamed');
+      else robotStatus('stopFailed',true);
+      return;
+    }
     if (typeof result?.stopped!=='boolean') result=await send('stop');
     if (device===connected) robotStatus(result.stopped?'robotStopped':'noLesson');
   } catch {
     if (device===connected) robotStatus('stopFailed',true);
   } finally {
     stopping=false;
+    lockEditor();
     renderConnection();
   }
 }
@@ -190,9 +237,20 @@ function fill({program,source}) {
   $('code').value = source;
   switchTo(false);
 }
+// Keep the open lesson and its tab names in one atomic localStorage value.
+// A stale window can still export its program, but cannot silently replace
+// another window's newer workspace.
+let lastWorkspace = null;
 function persist() {
   try {
-    localStorage.setItem('lesson-v1', JSON.stringify(capture()));
+    const value=JSON.stringify({...capture(),tabs:files.snapshot()});
+    const current=localStorage.getItem('lesson-v1');
+    if (current!==lastWorkspace && current!==value) {
+      status(t('local'),true);
+      return false;
+    }
+    if (current!==value) localStorage.setItem('lesson-v1',value);
+    lastWorkspace=value;
     return true;
   } catch {
     status(t('local'),true);
@@ -228,18 +286,26 @@ function switchTo(py) {
   known = meaning();
   persist();
 }
+// An editor action and a physical Stop can finish in either order. Keep
+// controls that can cover the Stop result inert until both have finished.
+function lockEditor() {
+  for (const id of ['tools','files','view','sample','tabs','workbench']) $(id).inert = busy || stopping;
+}
 function action(fn) {
   return async () => {
     if (busy || stopping || !editor) return;
     stopReplay();
+    actionStart = stopCount;
     busy = true;
-    const parts = ['tools','files','view','sample','tabs','workbench'].map($);
-    for (const part of parts) part.inert = true;
+    lockEditor();
     try { await fn(); }
-    catch (e) { status(e.message,true); }
+    catch (e) {
+      if (e.key==='notPython' && actionStart===stopCount && !stopping) problems.fileWarning();
+      status(e.message,true);
+    }
     finally {
       busy = false;
-      for (const part of parts) part.inert = false;
+      lockEditor();
     }
   };
 }
@@ -292,6 +358,7 @@ function generate() {
 }
 // Ask before a switch that cannot show the lesson one to one.
 function mismatch(title,text,stay,skip) {
+  if (stopping || actionStart!==stopCount) return false;
   const dialog = $('mismatch');
   $('mismatchTitle').textContent = t(title);
   $('mismatchText').textContent = text;
@@ -464,7 +531,12 @@ async function start() {
     });
   }
   problems = installProblems();
-  files = installFiles({capture, renamed:name => status(name), show(state) {
+  let saved;
+  try {
+    lastWorkspace=localStorage.getItem('lesson-v1');
+    saved=JSON.parse(lastWorkspace);
+  } catch {}
+  files = installFiles({tabs:saved?.tabs, capture, persist, renamed:name => status(name), show(state) {
     editor.restore(state.blocks);
     $('code').value = state.code;
     switchTo(state.python);
@@ -490,7 +562,6 @@ async function start() {
     DrivePanel.close();
     removeZoom();
     editor.workspace.dispose();
-    $('palette').setAttribute('aria-pressed','true');
     $('pan').hidden = true;
     $('surface').hidden = $('canvas').hidden = false;
     localize(id);
@@ -518,8 +589,6 @@ async function start() {
     };
     apply();
   });
-  let saved;
-  try { saved = JSON.parse(localStorage.getItem('lesson-v1')); } catch {}
   if (saved?.blocks) {
     editor.restore(saved.blocks);
     $('code').value = saved.code;
@@ -530,7 +599,7 @@ async function start() {
       await files.rewrite(plain);
     }
     switchTo(saved.python);
-    if (!localStorage.getItem('lesson-tabs')) files.restored();
+    if (!saved.tabs && !localStorage.getItem('lesson-tabs')) files.restored();
   } else {
     editor.load(initial.program);
     known = meaning();
@@ -587,12 +656,17 @@ async function start() {
     const raw = python && await checkSource();
     // The file also runs in other Python editors. The lines for that stay out of the student's way here.
     const {source} = await send('wrap',{source:python ? $('code').value : (await generate()).source});
+    // A native picker must never open over the result of a physical Stop.
+    if (actionStart!==stopCount) return;
     const {name} = await send('export',{source,name:files.name});
-    files.saved(name);
-    status(t(raw ? 'original' : 'saved'));
+    const loose = editor.loose().length > 0;
+    files.saved(name, loose);
+    status(t(loose ? 'savedLoose' : raw ? 'original' : 'saved'));
   });
   $('open').onclick = action(async () => {
-    const file = await send('open'), {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
+    const file = await send('open');
+    if (foreignLesson(file.source)) throw Object.assign(Error(t('notPython')),{key:'notPython'});
+    const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;
     files.add(file.name || '',() => {
@@ -603,13 +677,14 @@ async function start() {
     status(t(issue ? issue.kind : 'opened'));
   });
   const simulate = action(async () => {
-    if (await blocked(true)) return;
+    if (await blocked(true) || actionStart!==stopCount) return;
     const lesson=active();
     prepareAudio();
     showPanel(true);
     panel.scrollTop=0;
     status(t('running'));
     const result=await send('simulate',{...lesson,inputs,seconds:Number($('limit').value)});
+    if (actionStart!==stopCount) return;
     // The virtual brick met a step it cannot do. Point at it.
     if (result.problem) {
       showPanel(false);
@@ -631,20 +706,138 @@ async function start() {
   $('stopRobot').onclick=$('stopRecording').onclick=stopRobot;
   setupRecording();
   setupWiring();
+  $('symbols').onclick=$('portSymbols').onclick=showLegend;
   $('readPorts').onclick=action(async()=>{
     showPorts(null);
     await send('ports');
   });
-  $('connect').onclick = action(async () => {
-    if (!window.mobile && !window.browserStudio) {
-      $('pair').returnValue = 'cancel';
-      const answer = new Promise(resolve => $('pair').onclose = () => resolve($('pair').returnValue));
-      $('pair').showModal();
-      if (await answer !== 'ok') return;
+  const pair=$('pair'), manual=$('manualPair'), list=$('pairedBricks');
+  const confirmPair=pair.querySelector('[value=ok]');
+  let listing=0, refreshing=false, submitted;
+  function submitPair(event) {
+    event.preventDefault();
+    if (refreshing || !pair.open || (!manual.open && !list.value)) return;
+    // The close event runs later. Capture the confirmed address now.
+    submitted=manual.open ? $('address').value : list.value;
+    ++listing;
+    pair.close('ok');
+  }
+  pair.querySelector('form').onsubmit=submitPair;
+  function pairMode() {
+    list.disabled=refreshing || manual.open;
+    $('address').disabled=$('refreshBricks').disabled=refreshing;
+    confirmPair.disabled=refreshing || (!manual.open && !list.value);
+  }
+  manual.ontoggle=pairMode;
+  // The details toggle event can run after focus and Enter. Submit the
+  // visible ID directly, even if the empty paired list disabled Connect.
+  $('address').onfocus=pairMode;
+  $('address').onkeydown=event=>{
+    if (event.key!=='Enter' || event.isComposing || !manual.open) return;
+    submitPair(event);
+  };
+  list.onchange=pairMode;
+  for (const value of ['cancel','disconnect']) {
+    pair.querySelector('[value='+value+']').onclick = ()=>pair.close(value);
+  }
+  $('bluetoothSettings').onclick=async()=>{
+    try { await send('bluetoothSettings'); }
+    catch { $('pairNotice').textContent=t('pairUnavailable'); }
+  };
+  async function loadBricks() {
+    const attempt=++listing;
+    refreshing=true;
+    pairMode();
+    let last;
+    try { last=localStorage.getItem('lastEV3'); } catch {}
+    const result=window.studioCore ? await send('paired').catch(()=>({})) : {};
+    if (attempt!==listing) return;
+    refreshing=false;
+    const bricks=result.bricks || [];
+    $('pairTools').hidden=!result.bricks;
+    $('pairNotice').textContent=result.unavailable ? t('pairUnavailable') :
+      result.bricks && !bricks.length ? t('pairEmpty') : '';
+    list.replaceChildren(...bricks.map(b=>new Option(b.name+' · '+b.address,b.address)));
+    list.hidden=!bricks.length;
+    if (bricks.some(b=>b.address===last)) list.value=last;
+    else if (bricks.length>1) {
+      list.prepend(new Option(t('pair'),''));
+      list.value='';
     }
-    connected = await send('connect',{address:$('address').value});
+    manual.open=!bricks.length;
+    if (manual.open && last && !$('address').value) $('address').value=last;
+    pairMode();
+  }
+  $('refreshBricks').onclick=loadBricks;
+  $('connect').onclick = action(async () => {
+    let target='';
+    if (!window.mobile && !window.browserStudio) {
+      const disconnect=pair.querySelector('[value=disconnect]');
+      disconnect.hidden = !connected?.canDisconnect;
+      disconnect.textContent = t('disconnect');
+      list.ariaLabel=t('pair');
+      $('refreshBricks').textContent=t('scan');
+      $('bluetoothSettings').textContent=t('pairSettings');
+      manual.querySelector('summary').textContent=t('pairManual');
+      await loadBricks();
+      if (actionStart!==stopCount) return;
+      submitted=undefined;
+      pair.returnValue = 'cancel';
+      const answer = new Promise(resolve => pair.onclose = () => resolve(pair.returnValue));
+      pair.showModal();
+      (manual.open ? $('address') : list).focus();
+      const choice=await answer;
+      ++listing;
+      if (choice==='disconnect' && connected?.canDisconnect) {
+        connected=null;
+        renderConnection();
+        try { await send('disconnect'); }
+        catch (error) {
+          problems.connectionWarning(t('previousBrick')+' '+error.message);
+          throw error;
+        }
+        status(t('disconnected'));
+        return;
+      }
+      if (choice!=='ok' || submitted===undefined) return;
+      target=submitted;
+    }
+    // Stop must never queue against a different brick while changing targets.
+    problems.connectionWarning();
+    const previous=connected;
+    const reminder=previous && !window.browserStudio ? t('previousBrick')+' ' : '';
+    if (!window.browserStudio) {
+      connected=null;
+      renderConnection();
+      status(t(previous ? 'switchBrick' : 'openingPort'));
+    }
+    try {
+      const result = await send('connect',{address:target});
+      if (result.disconnected) {
+        connected = null;
+        renderConnection();
+        status(t('disconnected'));
+        return;
+      }
+      connected = result;
+      if (target) {
+        const mac=target.replace(/[:-]/g,'').trim().toUpperCase().match(/../g)?.join(':');
+        if (mac) try { localStorage.setItem('lastEV3',mac); } catch {}
+      }
+    } catch (error) {
+      if (!window.mobile && !window.browserStudio && error.key!=='cancelled')
+        problems.connectionWarning(reminder+error.message);
+      if (error.key==='cancelled' && !window.browserStudio) {
+        connected=previous;
+        renderConnection();
+      } else if (reminder) {
+        status(reminder+error.message,true);
+        return;
+      }
+      throw error;
+    }
     renderConnection();
-    status(t('battery'));
+    status((connected.sameTarget===true ? '' : reminder)+t('battery'));
   });
   for (const [method,done] of Object.entries({play:'played',upload:'uploaded',direct:'streamed'})) $(method).onclick = action(async () => {
     const start=stopCount, device=connected;
@@ -654,7 +847,8 @@ async function start() {
     if (start!==stopCount || device!==connected) return;
     if (method === 'direct' && !result.tones) throw Error(t('onlySound'));
     status(t(method === 'play' && result.mask ? 'moving' : method+'Hint'));
-    const {running} = await (method==='play'?playOnRobot(lesson):send(method,lesson));
+    const interruptible = method==='play' || method==='direct';
+    const {running} = await (interruptible ? playOnRobot(lesson,method) : send(method,lesson));
     if (start!==stopCount || device!==connected) return;
     status(t(running === 'stopped' ? 'stoppedOnRobot' : running ? 'onRobot' : done));
   });
@@ -678,9 +872,11 @@ async function start() {
   }
   welcome();
   status(t(saved ? 'restored' : 'welcome'));
+  window.studioCore?.ready();
 }
 function begin() {
   start().catch(e => {
+    window.studioCore?.failed();
     setRuntime(['noPython','noTools'].includes(e.key) ? e.key : 'noStart',e.message);
     status(e.message,true);
   });

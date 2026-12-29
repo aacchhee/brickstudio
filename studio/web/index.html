@@ -97,6 +97,7 @@
       <section id="viewGroup">
         <h2>View</h2>
         <button id="palette">Hide block list</button>
+        <button id="symbols" type="button" aria-haspopup="dialog">Block symbols</button>
         <button id="inspect" aria-expanded="false">Virtual brick</button>
         <div class="scale" role="group" aria-label="App zoom">
           <b aria-hidden="true">Aa</b>
@@ -134,6 +135,7 @@
         <div><strong id="portsLabel"></strong><button id="readPorts" type="button"></button></div>
         <div id="portGrid"></div>
         <div id="deviceName" aria-live="polite"></div>
+        <button id="portSymbols" type="button" aria-haspopup="dialog">Block symbols</button>
         <div id="physicalActions">
           <button id="mapPhysicalPorts" type="button" aria-haspopup="dialog">Map ports</button>
           <button id="recordData" type="button"></button>
@@ -152,6 +154,12 @@
   </main>
   <section id="problems" hidden></section>
   <footer role="status">Starting the offline editor…</footer>
+  <dialog id="legend" aria-labelledby="legendTitle">
+    <form method="dialog"><h2 id="legendTitle"></h2><button autofocus></button></form>
+    <ul></ul>
+    <small class="artCredit"><span></span> © 2026 Andrey Chesnokov · CC BY-NC-SA 4.0<br>creativecommons.org/licenses/by-nc-sa/4.0/<br>
+      <span class="symbolsCredit"></span> · AGPL-3.0-or-later</small>
+  </dialog>
   <dialog id="wiringDialog" aria-labelledby="wireTitle">
     <div class="dataHeading"><h2 id="wireTitle"></h2><button id="closeWiring" type="button">×</button></div>
     <label class="wireChoice"><span id="wireModelLabel"></span><select id="wireModel"></select></label>
@@ -184,10 +192,10 @@
         <button id="runData" type="button"></button>
       </div>
     </form>
+    <p id="dataMessage" role="status"></p>
     <button id="stopRecording" class="robotStop" type="button" data-robot disabled><span>Stop</span></button>
     <div class="dataHeading"><h3 id="dataFiles"></h3><button id="refreshData" type="button"></button></div>
     <div id="savedRuns"></div>
-    <p id="dataMessage" role="status"></p>
   </dialog>
   <dialog id="connecting" aria-labelledby="connectionTitle">
     <form method="dialog">
@@ -230,9 +238,18 @@
   <dialog id="pair">
     <form method="dialog">
       <h2>Choose a paired EV3</h2>
-      <p>Enter the ID from Settings → Brick Info.</p>
-      <input id="address" placeholder="00:16:53:00:00:00" aria-label="Brick ID">
-      <div class="actions"><button value="cancel">Cancel</button><button value="ok">Connect</button></div>
+      <select id="pairedBricks" hidden></select>
+      <div id="pairNotice" role="status"></div>
+      <div id="pairTools">
+        <button id="refreshBricks" type="button"></button>
+        <button id="bluetoothSettings" type="button"></button>
+      </div>
+      <details id="manualPair">
+        <summary></summary>
+        <p>Enter the ID from Settings → Brick Info.</p>
+        <input id="address" placeholder="00:16:53:00:00:00" aria-label="Brick ID">
+      </details>
+      <div class="actions"><button type="button" value="cancel">Cancel</button><button type="button" value="disconnect" hidden>Disconnect</button><button type="submit" value="ok">Connect</button></div>
     </form>
   </dialog>
 </body>

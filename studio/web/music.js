@@ -60,7 +60,7 @@ function musicBlocks() {
     }
     return block;
   }
-  return {specs,expand,shorten};
+  return {specs,expand,shorten,lengths};
 }
 
 // The build checks these same menu choices and placeholders in every language.

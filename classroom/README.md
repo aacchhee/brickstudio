@@ -99,8 +99,9 @@ It updates the editor, tabs, chapter titles and step instructions in English,
 Norwegian Bokmål, Russian or German. The original illustrations and Python stay unchanged.
 
 Edit the [Quarto lessons](https://github.com/aacchhee/ev3-models/tree/main/studio/guides/lessons) once for Windows, Android and the
-website. Android opens the published guides in a Custom Tab and Windows opens them
-in the default browser. Updates reach both apps as soon as Pages publishes them.
+website. Both apps check the published reader at launch and keep a local fallback.
+Illustrations load on demand through the system web cache. An open reader keeps
+the same revision and step while the user switches between the guide and editor.
 Each `.course`
 uses a catalogue ID prefixed with `guide-`. Chapters contain numbered steps with
 page and view coordinates. See the [source credits and licence](https://github.com/aacchhee/ev3-models/blob/main/studio/guides/lessons/README.md).
@@ -153,7 +154,7 @@ editing the profiles or source tables.
 ## Build and check the site
 
 Use Quarto 1.9.35, Node 22+ and Python 3.12 with the project requirements.
-The build uses the current CTM Assessment bundle and records its archive digest. The Windows and Android apps open the guides in the browser.
+The build uses the current CTM Assessment bundle and records its archive digest. The Windows and Android apps display the reader in a sandbox inside the app.
 
 ```sh
 git init .deps/ev3-models

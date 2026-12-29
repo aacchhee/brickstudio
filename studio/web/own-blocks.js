@@ -17,16 +17,18 @@ function pythonName(text) {
 
 // Upgrade saved numeric sensor ports and older My Blocks on a copy of the workspace.
 function upgradeWorkspace(data,portMenu) {
-  const copy = structuredClone(data), known = {};
+  // Use the same JSON format as the lesson store. Some engines exhaust
+  // the structured-clone stack on long chains of consecutive blocks.
+  const copy = JSON.parse(JSON.stringify(data)), known = {};
   const parts = b => b.type === 'ev_args' ? ['A0','A1'].flatMap(key => {
     const inner = b.inputs?.[key];
     return inner?.block?.type === 'ev_args' ? parts(inner.block) : [inner || {}];
   }) : null;
   function visit(b,change) {
-    if (!b) return;
-    change(b);
-    for (const input of Object.values(b.inputs || {})) { visit(input.block,change); visit(input.shadow,change); }
-    visit(b.next?.block,change);
+    for (; b; b=b.next?.block) {
+      change(b);
+      for (const input of Object.values(b.inputs || {})) { visit(input.block,change); visit(input.shadow,change); }
+    }
   }
   const all = change => (copy.blocks?.blocks || []).forEach(b => visit(b,change));
   all(b => {

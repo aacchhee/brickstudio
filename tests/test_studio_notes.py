@@ -73,6 +73,12 @@ class Tuning(unittest.TestCase):
         self.assertEqual(tones("robot.note('A4', 0.1)\na4_hz = 494\nrobot.note('A4', 0.1)"), [440, 494])
         self.assertEqual(tones("for i in range(2):\n    robot.note('A4', 0.1)\n    a4_hz = 494"), [440, 494])
 
+    def test_range_includes_default_and_relative_tunings(self):
+        for source in ("robot.note('C4', 0.1)\na4_hz = 400", "a4_hz = 400\na4_hz += 40\nrobot.note('C4', 0.1)"):
+            self.assertEqual(tones(source), [262])
+            self.assertTrue(respond({"method": "compile", "source": source})["size"])
+            self.assertEqual(problems(source), [])
+
     def test_functions_follow_too(self):
         self.assertEqual(tones("def tune():\n    robot.note('A4', 0.1)\na4_hz = 494\ntune()"), [494])
 

@@ -16,6 +16,17 @@ monaco.editor.defineTheme('brick',{base:'vs-dark',inherit:true,
     'editorLineNumber.activeForeground':'#e9edf6','editor.lineHighlightBorder':'#2b3d61'}});
 let view, setting=false;
 const input=document.getElementById('code'), host=document.getElementById('pythonEditor');
+const android=/Android/i.test(navigator.userAgent);
+if (android) {
+  // On Android Monaco reads the textarea during compositionupdate. Chromium
+  // can deliver that event before changing the value. Read it again on input
+  // so the editor and the composing word have the same text and width.
+  host.addEventListener('input',event=>{
+    if (event.isComposing && event.target.matches('textarea.ime-input')) {
+      event.target.dispatchEvent(new CompositionEvent('compositionupdate',{data:event.data ?? ''}));
+    }
+  });
+}
 
 export function size(scale) {
   view?.updateOptions({fontSize:Math.round(16*scale),lineHeight:Math.round(25*scale)});
@@ -33,6 +44,8 @@ export function display(active,label){
         guides:{indentation:true,highlightActiveIndentation:true},
         renderWhitespace:'selection',renderValidationDecorations:'on',
         wordWrap:'on',wrappingIndent:'same',padding:{top:12,bottom:12},
+        // Wrap at argument and member boundaries instead of splitting timer().
+        ...(android ? {wordWrapBreakBeforeCharacters:'',wordWrapBreakAfterCharacters:' \t,.'} : {}),
         scrollBeyondLastLine:false,unicodeHighlight:{ambiguousCharacters:false},
         wordBasedSuggestions:'off',stickyScroll:{enabled:false},folding:false,
         overviewRulerLanes:0,hideCursorInOverviewRuler:true

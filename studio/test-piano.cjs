@@ -38,7 +38,15 @@ async function check({name,language,viewport,touch}) {
   },[language,Boolean(touch)]);
   await page.goto(pathToFileURL(path.resolve('dist/editor/index.html')).href);
   await page.waitForSelector('#play:enabled');
-  const press = locator => touch ? locator.tap() : locator.click();
+  const press = async locator => {
+    // Tap the exposed end of a white key even when the panel is zoomed.
+    if (touch && await locator.evaluate(el=>el.matches('.keys .white'))) {
+      await locator.scrollIntoViewIfNeeded();
+      const box=await locator.boundingBox();
+      return page.touchscreen.tap(box.x+box.width/2,box.y+box.height*.82);
+    }
+    return touch ? locator.tap() : locator.click();
+  };
   const key = midi => page.locator(`#piano [data-midi="${midi}"]`);
   const body = () => page.evaluate(() => editor.read()[0].body);
   const load = steps => page.evaluate(steps => editor.load([{op:'start',args:[],body:steps}]),steps);
@@ -49,7 +57,7 @@ async function check({name,language,viewport,touch}) {
       await new Promise(next => setTimeout(next,30));
       document.querySelector('[data-slot]')?.removeAttribute('data-slot');
       const block = editor.workspace.getBlocksByType(type)[0];
-      editor.workspace.centerOnBlock(block.id,true);
+      editor.workspace.centerOnBlock(block.getInputTargetBlock(input).id,true);
       block.getInputTargetBlock(input).getSvgRoot().setAttribute('data-slot','');
     },[type,input]);
     return page.locator('[data-slot]');
@@ -59,12 +67,19 @@ async function check({name,language,viewport,touch}) {
     await page.waitForSelector('#value',{state:'hidden'});
     await page.evaluate(() => new Promise(next => setTimeout(next,30)));
   };
+  await page.evaluate(()=>{
+    const play=tone;
+    window.previews=[];
+    tone=(hz,seconds,level)=>{ previews.push(seconds); play(hz,seconds,level); };
+  });
+  const previews=()=>page.evaluate(()=>window.previews.splice(0));
   const beats = count => ({op:'divide',args:[count*60,{op:'variable',args:['tempo_bpm']}]});
   const note = (pitch,count) => ({op:'note',args:[pitch,beats(count)]});
   const tempo = {op:'set',args:['tempo_bpm',120]}, last = {op:'wait',args:[1]};
   await load([tempo,note('C4',1),last]);
 
   // One key changes the note. The tap that opens the piano must not press a key.
+  if (name==='small phone') await page.evaluate(()=>$('larger').click());
   await press(await slot('ev_rhythm','A0'));
   await page.waitForSelector('#piano:not([hidden])');
   await page.waitForTimeout(450);
@@ -82,15 +97,37 @@ async function check({name,language,viewport,touch}) {
   assert.deepEqual(await body(),[tempo,note('E4',6),last]);
   assert.equal(await key(64).getAttribute('aria-pressed'),'true');
   assert.equal(await page.evaluate(() => audio?.state),'running');
+  assert.deepEqual(await previews(),[.5,.5]);
+  await press(key(64));
+  assert.deepEqual(await previews(),[3]);
 
+  const hint=page.locator('#piano .tuneHint');
+  assert.ok(await hint.isHidden());
   // Then every key adds a block, once, in front of what followed.
   await press(page.locator('#piano .add'));
+  assert.ok(await hint.isVisible());
+  assert.equal(await hint.innerText(),await page.evaluate(()=>t('tuneBeats')));
+  if (name==='sideways') {
+    await page.setViewportSize({width:390,height:740});
+    await page.waitForSelector('#piano #undo');
+    const undo=page.locator('#undo');
+    await undo.click({trial:true});
+    await page.setViewportSize(viewport);
+    await page.waitForSelector('#workbench > .history #undo');
+    await page.evaluate(()=>{ $('larger').click(); $('larger').click(); });
+    await page.waitForFunction(()=>$('scale').textContent==='150%');
+    await undo.click({trial:true});
+    await key(64).click({trial:true});
+    await page.evaluate(()=>$('scale').click());
+    await page.waitForFunction(()=>$('scale').textContent==='100%');
+  }
   await press(page.locator('#piano [data-length=eighth]'));
   for (const midi of [63,64,63]) await press(key(midi));
   await press(page.locator('#piano .rest'));
   await press(page.locator('#piano [data-length=fourWhole]'));
   await press(page.locator('#piano .octaves button').filter({hasText:/^5$/}));
   await press(key(81));
+  assert.deepEqual(await previews(),[.25,.25,.25,8]);
   const tune = [tempo,note('E4',6),note('D#4',.5),note('E4',.5),note('D#4',.5),{op:'wait',args:[beats(.5)]},note('A5',16),last];
   assert.deepEqual(await body(),tune);
   assert.deepEqual(await page.evaluate(async () => (await send('simulate',{program:editor.read(),seconds:30})).events.map(e => e[2])),
@@ -122,13 +159,24 @@ async function check({name,language,viewport,touch}) {
   await press(page.locator('#piano .done'));
   assert.ok(await page.locator('#piano').isHidden());
 
+  await load([{op:'set',args:['tempo_bpm',60]},note('C4',1),tempo]);
+  await press(await slot('ev_rhythm','A0'));
+  await previews();
+  await press(key(62));
+  await press(page.locator('#piano [data-length=halfNote]'));
+  await press(key(64));
+  assert.deepEqual(await previews(),[1,2]);
+  await press(page.locator('#piano .done'));
+
   // Notes in seconds have no lengths. Older pitch blocks open the piano too.
   await load([{op:'note',args:['C4',.5]},last,{op:'set',args:['note_pitch',60]}]);
   await press(await slot('ev_note','A0'));
   await press(key(67));
   await press(page.locator('#piano .add'));
+  assert.equal(await hint.innerText(),await page.evaluate(()=>t('tuneSeconds')));
   await press(key(69));
   await press(page.locator('#piano .rest'));
+  assert.deepEqual(await previews(),[.5,.5]);
   assert.ok(await page.locator('#piano [data-length=whole]').isHidden());
   assert.deepEqual((await body()).slice(0,4),[{op:'note',args:['G4',.5]},{op:'note',args:['A4',.5]},{op:'wait',args:[.5]},last]);
   await press(await slot('ev_set_pitch','A0'));
@@ -182,6 +230,37 @@ async function check({name,language,viewport,touch}) {
     return [block.getField('A0'),block.getInputTargetBlock('A1').getField('VALUE')].map(field =>
       getComputedStyle(field.getSvgRoot().querySelector('.blocklyText')).fill);
   }));
+  if (!touch) {
+    await load([note('C4',1)]);
+    await press(await slot('ev_rhythm','A0'));
+    await press(page.locator('#piano .add'));
+    await press(page.locator('#piano [data-length=halfNote]'));
+    await key(64).click({delay:850});
+    await key(65).click();
+    await key(67).press('Enter');
+    assert.deepEqual(await body(),[note('C4',1),note('E4',2),note('F4',2),note('G4',2)]);
+    await press(page.locator('#piano .done'));
+  }
+  // A later tuning at 400 Hz must not disable a preceding C4.
+  await load([{op:'note',args:['C4',0.5]},{op:'set',args:['a4_hz',400]}]);
+  await press(await slot('ev_note','A0'));
+  await key(60).waitFor();
+  assert.ok(await key(60).isEnabled());
+  await press(page.locator('#piano .done'));
+  // Renaming a Variables assignment to a4_hz is equivalent to Set tuning.
+  await load([{op:'set',args:['score',400]},{op:'note',args:['C4',0.5]}]);
+  await page.evaluate(()=>editor.workspace.getBlocksByType('ev_set')[0].setFieldValue('a4_hz','A0'));
+  await press(await slot('ev_note','A0'));
+  await key(60).waitFor();
+  assert.ok(await key(60).isDisabled());
+  await press(page.locator('#piano .done'));
+  // A tuning outside the EV3 range must leave the editor and Stop responsive.
+  await load([{op:'set',args:['a4_hz',1]},{op:'note',args:['C4',0.5]}]);
+  await press(await slot('ev_note','A0'));
+  await page.waitForFunction(()=>$('piano').querySelector('.keys')?.textContent===t('pianoRange'));
+  assert.equal(await page.locator('#piano [data-midi]').count(),0);
+  await press(page.locator('#piano .done'));
+  assert.ok(await page.locator('#piano').isHidden());
   assert.deepEqual(errors,[]);
   await context.close();
 }

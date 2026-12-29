@@ -72,6 +72,16 @@ def respond(request, brick=None, *, should_stop=None):
     lang = request.get("lang", "en")
     if method == "init":
         return dict(program=CHIME, blocks=BLOCKS, groups=GROUPS)
+    if method == "validatePlans":
+        # Exercise the installed parser only. No connection, transfer or execution.
+        from .execution import Prepared, PLAN_VERSION
+        sound = Prepared(request["sound"], None)
+        drive = Prepared(request["drive"], None)
+        if (not sound.tones or not drive.threaded or drive.motor_mask != 6 or
+                drive.required.devices != {"1": [16, 1], "B": [7, 8], "C": [7, 8]} or
+                drive.required.pairs != {("B", "C")}):
+            raise ValueError("problem")
+        return {"execution": PLAN_VERSION}
     if method == "problems":
         return {"problems": find(request)}
     if method == "check":
@@ -119,7 +129,8 @@ def respond(request, brick=None, *, should_stop=None):
         return result
     if method in ("wrap", "unwrap"):
         return {"source": (wrap if method == "wrap" else unwrap)(request["source"])}
-    project = lesson(request)
+    plan = request.get("compiled") if method in ("play", "upload", "direct") else None
+    project = None if plan is not None else lesson(request)
     if method == "convert":
         previous = request.get("previous")
         missing = python_only(project.program)
@@ -149,7 +160,16 @@ def respond(request, brick=None, *, should_stop=None):
             from ev3libs.capture import Capture
             options = request["capture"]
             capture = Capture(options["channels"], options["period"], options["seconds"])
-            robot = project.robot(capture=capture)
+        if plan is not None:
+            from .execution import Prepared
+            robot = Prepared(plan, capture)
+            image, required = robot.image, robot.required
+        elif capture:
+            if options.get("only") is True:
+                from .recording import Recorder
+                robot = Recorder(capture)
+            else:
+                robot = project.robot(capture=capture)
             image, required = robot.compile_with_ports()
         else:
             robot, image, required = compiled(project)
@@ -165,7 +185,7 @@ def respond(request, brick=None, *, should_stop=None):
             if problem:
                 return dict(error="wiringMismatch", mismatch=problem, ports=actual)
         running = False
-        tones = (not robot.motor_mask and not getattr(robot, "native", False) and
+        tones = robot.tones if plan is not None else (not robot.motor_mask and not getattr(robot, "native", False) and
                  all(b["op"] in ("volume", "beep", "wait", "note", "sound")
                      for b in project.program[0]["body"]))
         if method in ("practice", "play", "upload", "direct"):
@@ -182,7 +202,18 @@ def respond(request, brick=None, *, should_stop=None):
                     running = _run(robot, controlled, lang)
                 except _StopRequested:
                     # Use the same connection and the normal identity and idle checks.
-                    return respond({"method": "stop"}, brick)
+                    from ev3_dc.exceptions import DirCmdError, SysCmdError
+                    try:
+                        return respond({"method": "stop"}, brick)
+                    except OSError as error:
+                        # Preserve the normal lost-link handling for transport errors.
+                        if "refused a direct command" not in str(error):
+                            raise
+                    except (DirCmdError, SysCmdError, RuntimeError, ValueError):
+                        pass
+                    # A refusal or failed idle check is already a Stop attempt.
+                    # A new slot check cannot confirm that the motors stopped.
+                    return {"error": "stopFailed"}
             else:
                 from runner import _check_timeout, wait_idle
                 _check_timeout(brick)
@@ -191,9 +222,25 @@ def respond(request, brick=None, *, should_stop=None):
                     from transfer import transfer
                     transfer(brick, "Lesson", image)
                 else:
-                    _stream_sound(brick, image)
+                    try:
+                        _stream_sound(brick, image, should_stop)
+                    except _StopRequested:
+                        # Silence only direct playback. Never stop another user program.
+                        import ev3_dc as ev
+                        from rbf import Program
+                        from runner import _send
+                        wait_idle(brick, ())
+                        silence = Program()
+                        silence.emit(ev.opSound, ev.BREAK)
+                        _send(brick, silence, 0)
+                        return {"stopped": True}
         advice = ends_moving(project.program) if method == "compile" else None
-        return dict(size=len(image), digest=sha256(image).hexdigest(), steps=robot.steps(lang=lang),
+        extra = {}
+        if method == "compile" and request.get("prepare"):
+            from .execution import prepare
+            extra["compiled"] = prepare(robot, image, required, tones, capture)
+        return dict(size=len(image), digest=sha256(image).hexdigest(),
+                    steps=robot.steps(lang=lang) if plan is None else [], **extra,
                     mask=robot.motor_mask, tones=tones, running=running,
                     **({"recording": capture.name, "maxRows": capture.rows,
                         "requiredKiB": capture.required_kib} if capture else {}),
@@ -242,25 +289,39 @@ def _run(robot, brick, lang):
         raise RunFault(found[2], step) from error
 
 
-def _stream_sound(brick, image):
+def _stream_sound(brick, image, should_stop=None):
     """Send only finite tones from a checked sound program. Never send raw student bytes."""
     import time
     from ev3libs.transport import send_tone
     from .practice import SimulatedBrick
 
+    def pause(seconds):
+        if should_stop is None:
+            time.sleep(max(0, seconds))
+            return
+        deadline = time.monotonic() + seconds
+        while not should_stop():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                return
+            time.sleep(min(.05, remaining))
+        raise _StopRequested
+
+    if should_stop is not None:
+        brick = _RunControl(brick, should_stop)
     plan = SimulatedBrick().rehearse(image)
     elapsed = 0
     for at, _, hz, length, volume in plan["events"]:
-        time.sleep(max(0, at - elapsed))
+        pause(at - elapsed)
         # The user may have started a different program during the wait.
         send_tone(brick, volume, hz, round(length * 1000))
         elapsed = at
-    time.sleep(max(0, plan["seconds"] - elapsed))
+    pause(plan["seconds"] - elapsed)
 
 
 def request_json(text, channel=None):
     try:
-        if len(text) > 120000:
+        if len(text) > (2_000_000 if channel is not None else 120000):
             raise ValueError("tooLarge")
         brick = None
         if channel is not None:

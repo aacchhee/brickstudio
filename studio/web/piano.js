@@ -9,10 +9,10 @@ function noteNumber(text) {
 }
 
 // A piano for every note socket. One key picks the note and plays it.
-// With "Add notes" each key also adds the next block, so a tune is one tap per note.
+// With "Play a tune" each key also adds the next block, so a tune is one tap per note.
 const Piano = (() => {
   const WHITE = [0,2,4,5,7,9,11];
-  let workspace, trail = [], template, adding = false, length, base, shown, marked, touched = -Infinity;
+  let workspace, trail = [], template, adding = false, length, base, shown, marked;
   const panel = () => $('piano');
   const make = (tag,className,text='') => Object.assign(document.createElement(tag),{className,textContent:text});
   // Undo can take the newest blocks away and redo can bring them back.
@@ -23,23 +23,43 @@ const Piano = (() => {
   };
   const lengthSlot = block => ({ev_rhythm:'A1',ev_rest:'A0'})[block?.type];
   const melodic = () => ['ev_rhythm','ev_note'].includes(template.type);
-  // The keys sound as the program will: tuned by its A4, or by the frequency block's own.
-  function tuning() {
-    const block = template.type === 'ev_frequency' ? [active(),'A1'] :
-      [workspace.getBlocksByType('ev_tuning').find(b => b.getRootBlock().type.startsWith('ev_when') ||
-        b.getRootBlock().type === 'ev_start'),'A0'];
-    const value = block[0]?.getInputTargetBlock(block[1]);
-    const hz = value?.type === 'lit_number' ? Number(value.getFieldValue('VALUE')) : 440;
-    return hz > 0 ? hz : 440;
+  // Preview literal settings before the note. Expressions need the simulator.
+  function setting(type,name,fallback) {
+    let block=active(), delta=0;
+    while ((block=block?.getPreviousBlock())) {
+      const variable=block.type==='ev_set' || block.type==='ev_change';
+      if (block.type!==type && !(variable && block.getFieldValue('A0')===name)) continue;
+      const input=block.getInputTargetBlock(variable?'A1':'A0');
+      if (input?.type!=='lit_number') return fallback;
+      delta+=Number(input.getFieldValue('VALUE'));
+      if (block.type!=='ev_change') return delta>0 && Number.isFinite(delta) ? delta : fallback;
+    }
+    return fallback+delta>0 ? fallback+delta : fallback;
   }
-  const frequency = midi => Math.round(tuning()*2**((midi-69)/12));
+  function tuning() {
+    if (template.type!=='ev_frequency') return setting('ev_tuning','a4_hz',440);
+    const input=active()?.getInputTargetBlock('A1');
+    const hz=input?.type==='lit_number' && Number(input.getFieldValue('VALUE'));
+    return hz>0 ? hz : 440;
+  }
+  const lengths=musicBlocks().lengths;
+  function duration() {
+    if (template.type==='ev_rhythm') return lengths[length]/setting('ev_tempo','tempo_bpm',120);
+    if (template.type==='ev_note') {
+      const input=active()?.getInputTargetBlock(active().type==='ev_wait'?'A0':'A1');
+      if (input?.type==='lit_number') return Number(input.getFieldValue('VALUE'));
+    }
+    return .4;
+  }
+  const frequency = (midi,hz=tuning()) => Math.round(hz*2**((midi-69)/12));
   // The EV3 plays 250 to 10000 Hz.
-  const playable = midi => midi >= 0 && midi < 128 && frequency(midi) >= 250 && frequency(midi) <= 10000;
+  const playable = (midi,hz) => midi >= 0 && midi < 128 && frequency(midi,hz) >= 250 && frequency(midi,hz) <= 10000;
   async function sound(midi) {
     if (playing) return;
+    const hz=frequency(midi), seconds=duration();
     prepareAudio();
     try { if (audio.state !== 'running') await audio.resume(); } catch { return; }
-    tone(frequency(midi),.4,60);
+    if (!playing && !panel().hidden && Number.isFinite(seconds)) tone(hz,seconds,60);
   }
   function grouped(change) {
     const before = Blockly.Events.getGroup();
@@ -124,7 +144,9 @@ const Piano = (() => {
     const done = button('done','✓',t('pianoDone'),close);
     done.append(make('span','',' '+t('pianoDone')));
     const top = make('div','pianoTop');
-    top.append(modes,typed,back,octaves,done);
+    if (panel().contains($('undo'))) $('workbench').append($('undo').parentElement);
+    top.prepend(modes);
+    top.append(typed,back,octaves,done);
     // The button shows the number of the menu entry. Its full name is the hint.
     const lengths = group('lengths',t('noteLength'));
     for (const key of musicBlocks().specs.rest.args.length) {
@@ -133,12 +155,22 @@ const Piano = (() => {
       lengths.append(el);
     }
     lengths.append(button('rest',t('pianoRest'),'',rest));
-    panel().replaceChildren(top,lengths,group('keys',t('piano')));
+    const hint = make('div','tuneHint',t(template.type === 'ev_rhythm' ? 'tuneBeats' : 'tuneSeconds'));
+    hint.setAttribute('role','status');
+    panel().replaceChildren(top,lengths,hint,group('keys',t('piano')));
     panel().setAttribute('aria-label',t('piano'));
   }
   function drawKeys() {
-    const range = [...Array(128).keys()].filter(playable);
+    const hz=tuning(), range = [...Array(128).keys()].filter(midi=>playable(midi,hz));
+    if (!range.length) {
+      const octaves = panel().querySelector('.octaves');
+      octaves.replaceChildren(octaves.firstChild);
+      panel().querySelector('.keys').textContent = t('pianoRange');
+      shown = null;
+      return;
+    }
     const lowest = Math.floor(range[0]/12)-1, highest = Math.floor(range.at(-1)/12)-1;
+    if (!Number.isFinite(base)) base = lowest;
     base = Math.min(highest,Math.max(lowest,base));
     const box = panel().querySelector('.keys');
     const wide = Math.max(1,Math.min(3,Math.floor(box.clientWidth/330)));
@@ -156,21 +188,21 @@ const Piano = (() => {
     const count = wide*7+1;
     box.style.setProperty('--count',count);
     box.replaceChildren();
-    for (let midi=(base+1)*12, white=0; white<count; midi++) {
+    for (let offset=0, white=0; offset<=wide*12; offset++) {
+      const midi = (base+1)*12+offset;
       const place = midi%12, black = !WHITE.includes(place);
       const el = button(black ? 'black' : 'white',place ? noteNames[place] : noteName(midi),noteName(midi));
       el.dataset.midi = midi;
-      el.disabled = !playable(midi);
+      el.disabled = !playable(midi,hz);
       el.style.setProperty('--at',white);
       if (!black) white++;
       // Quick fingers overlap, and only the first of them makes a click.
       // A keyboard or a screen reader makes a click alone.
       el.onpointerdown = event => {
         if (event.button) return;
-        touched = event.timeStamp;
         press(midi);
       };
-      el.onclick = event => { if (event.timeStamp-touched > 700) press(midi); };
+      el.onclick = event => { if (event.detail===0) press(midi); };
       box.append(el);
     }
   }
@@ -180,13 +212,18 @@ const Piano = (() => {
     const field = pitchField(block), midi = field ? Number(field.getValue()) : null;
     if (lengthSlot(block) && !adding) length = block.getFieldValue(lengthSlot(block));
     const q = selector => panel().querySelector(selector);
+    // Re-evaluate after rotation, when the floating buttons could cover a key.
+    const top = q('.pianoTop'), history = $('undo').parentElement;
+    if (document.documentElement.classList.contains('tiny')) {
+      if (!top.contains(history)) top.insertBefore(history,q('.typed'));
+    } else if (top.contains(history)) $('workbench').append(history);
     const rhythmic = template.type === 'ev_rhythm';
     q('.pianoMode').hidden = !melodic();
     q('.change').setAttribute('aria-pressed',String(!adding));
     q('.add').setAttribute('aria-pressed',String(adding));
     q('.typed').textContent = field ? field.getText() : t('pianoRest');
     q('.typed').disabled = !field;
-    q('.back').hidden = q('.rest').hidden = !adding;
+    q('.tuneHint').hidden = q('.back').hidden = q('.rest').hidden = !adding;
     q('.back').disabled = block.id === trail[0];
     q('.lengths').hidden = !rhythmic && !adding;
     for (const el of panel().querySelectorAll('[data-length]')) {
@@ -253,6 +290,8 @@ const Piano = (() => {
   }
   function close() {
     if (panel().hidden) return;
+    if (!playing) silence();
+    if (panel().contains($('undo'))) $('workbench').append($('undo').parentElement);
     panel().hidden = true;
     resized.disconnect();
     workspace.removeChangeListener(follow);

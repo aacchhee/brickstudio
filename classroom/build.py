@@ -8,9 +8,9 @@ import re
 from pathlib import Path
 import shutil
 from urllib.request import urlopen
-from zipfile import ZipFile, ZIP_DEFLATED
+from zipfile import ZipFile
 
-from ev3libs.build_resources import stage_web_backend
+from app_bundle import compiler_archive, RUNTIME, FEED
 from studio.ctm import FEEDBACK, upstream_brand
 
 from quarto_build import BUILD, ROOT, SOURCE, render
@@ -35,13 +35,7 @@ def setup():
 
 def compiler(folder):
     """Ship the pinned encoding and filesystem sources. No USB or audio dependencies."""
-    generated = ROOT / "android" / "generated"
-    if not (generated / "studio" / "api.py").is_file():
-        raise RuntimeError("Run npm --prefix studio run build first")
-    with ZipFile(folder / "compiler.zip", "w", compression=ZIP_DEFLATED) as output:
-        for path in sorted(generated.rglob("*.py")):
-            output.write(path, path.relative_to(generated).as_posix())
-        notice = stage_web_backend(output)
+    notice = compiler_archive(folder / "compiler.zip")
     (SITE / "ev3-dc-notice.txt").write_text(notice, encoding="utf-8")
 
 
@@ -64,7 +58,7 @@ def vendor():
     modules = SOURCE / "node_modules"
     runtime = SITE / "runtime/full"
     runtime.mkdir(exist_ok=True, parents=True)
-    for name in ("pyodide.js", "pyodide.mjs", "pyodide.asm.js", "pyodide.asm.wasm", "pyodide-lock.json", "python_stdlib.zip"):
+    for name in (*RUNTIME, "pyodide.mjs"):
         shutil.copyfile(modules / "pyodide" / name, runtime / name)
 
 
@@ -142,3 +136,5 @@ if __name__ == "__main__":
     vendor()
     vendor_ctm()
     offline()
+    # App updates are incremental and never enter the classroom offline cache.
+    shutil.copytree(FEED, SITE / "app-v1", dirs_exist_ok=True)

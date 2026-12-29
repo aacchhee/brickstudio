@@ -6,6 +6,13 @@ const AI = (() => {
   function script(src) {
     return new Promise((resolve,reject) => {
       const el = document.createElement('script');
+      if (window.studioCore) {
+        // A blob URL has no sibling paths. Supply the companion SDK below.
+        el.textContent = studioCore.text(src);
+        document.head.append(el);
+        resolve();
+        return;
+      }
       el.src = src;
       el.onload = resolve;
       el.onerror = () => { el.remove(); reject(Error(t('aiFailed'))); };
@@ -18,8 +25,9 @@ const AI = (() => {
       window.__aiFeedbackConfig = {mode:'api',storage:window.browserStudio ? 'session' : 'local',storageKey:'brick-studio'};
       const style = document.createElement('link');
       style.rel = 'stylesheet';
-      style.href = 'feedback/ai-feedback.css';
+      style.href = window.studioCore?.asset('feedback/ai-feedback.css') || 'feedback/ai-feedback.css';
       document.head.prepend(style);
+      if (window.studioCore) await script('feedback/anthropic-sdk.js');
       for (const name of ['feedback/feedback-core.js','feedback/feedback-dom.js','feedback/ai-feedback.js','feedback-ru.js'])
         await script(name);
       // The library speaks of answers and images. Here it is about a program.
@@ -58,7 +66,7 @@ const AI = (() => {
       responses:[{id:'program',label:'The program with line numbers',format:'code',language:'python',value:numbered}],
       materials:[{id:'commands',role:'reference',text:'Robot commands with example values:\n'+commands}],
       evidence, criteria:[...common,
-        'Only the listed commands, if, elif, else, while, for _ in range(3), and names with = exist. There is no import and no print.',
+        'Use the listed robot commands. Beginner Python includes loops, functions, lists and print. Supported modules include math, random and time.',
         'Show at most one changed line of code.',
         ...(linked ? ['Point to a line by its number in double square brackets, such as [[8]]. The app replaces it with a link.'] : [])]
     };
@@ -107,11 +115,12 @@ const AI = (() => {
     output.className = 'answer';
     output.setAttribute('aria-live','polite');
     button.onclick = async () => {
-      if (handle) return;
+      if (handle || stopping) return;
+      const start = stopCount;
       button.disabled = true;
       try {
         const F = await library(), {mode,baseUrl,model} = F.loadConfig();
-        if (gone) return;
+        if (gone || start !== stopCount) return;
         if (mode === 'api' && !(baseUrl && model)) return F.openSettings();
         handle = F.attach({button,output,uiLanguage:language,getRequest:() => request(problem),afterRender:link});
       } catch (error) {
@@ -124,7 +133,14 @@ const AI = (() => {
   return {
     helper, link,
     async settings() {
-      try { (await library()).openSettings(); } catch (error) { status(error.message,true); }
+      if (stopping) return;
+      const start = stopCount;
+      try {
+        const feedback = await library();
+        if (start === stopCount) feedback.openSettings();
+      } catch (error) {
+        if (start === stopCount) status(error.message,true);
+      }
     }
   };
 })();

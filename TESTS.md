@@ -1,6 +1,6 @@
 # Offline test suites
 
-- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/main/tests) checks
+- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/412982399ed6483d792670a99322062f3f563564/tests) checks
   commands, device protocols, the inspector, logic, loop limits, motion,
   programs, readings, rehearsal, robot behavior, runtime and upload.
 - [EV3 Models](https://github.com/aacchhee/ev3-models/tree/main/tests) checks
@@ -12,13 +12,49 @@
   steps and battery changes. The LDraw check verifies CAD part references in robot folders on main and development.
 - [Brick Studio](tests) checks lessons, file exchange, indentation, text
   preservation, bytecode from blocks, diagnostics, Python, previews, practice
-  and transport. Browser tests cover the editor, guide reader, custom blocks, the piano,
+  and transport. Browser tests cover the editor, guide reader, custom blocks, piano preview timing,
   the panel for direction and speed,
-  step reviews, AI feedback and the full offline website. Android runs unit and
-  emulator tests. Windows opens the packaged app and compiles the chime.
+  step reviews, AI feedback and the full offline website. Android runs channel tests and
+  exercises embedded Python, WebView, file intents, pairing failures and Stop
+  in an isolated API 35 emulator. It checks that Connect, port reads, Run
+  and Stop reuse a verified socket, a dropped first Run is never retried,
+  and switching, disconnecting and closing release the socket. The upgrade check verifies rejection of
+  the v0.2.1 certificate and saves a lesson across a same-signer update with
+  a disposable test key. Signed builds download the uploaded APK, compare
+  every byte and verify its signature. While the earlier preview is available,
+  a signed rehearsal also installs the unmodified download over that preview
+  on the emulator and checks that Nearby devices permission survives.
+  Windows marks the ZIP and its single executable as Internet downloads and runs
+  the extracted app as a fresh standard user in a path with spaces and Norwegian
+  letters. A second launch checks that the saved Python lesson reopens. The packaged WebView2 check exercises local files,
+  simulation, guides, port mismatch and Stop. Missing WebView2 is simulated.
+  Windows tests cover the paired brick list, identical names, keyboard entry,
+  a fragmented first Run over one connection, a stale probe and recovery
+  without automatically repeating a Run.
+- After staging, install Playwright Chromium as in [README](README.md) and run
+  `node studio/test-apps.cjs`. This tests the native editor in four languages at
+  phone and tablet sizes and emulated Windows display scales of 100%, 150% and
+  200%. It uses the bundled WebAssembly compiler with simulated device and picker replies, including
+  interrupted runs. Guide checks simulate a new published reader, offline fallback,
+  missing and retried pictures, explicit source links, language changes, step
+  retention and Stop from inside the reader. No physical robot, live AI provider or real user files are needed.
+
+Run `node studio/test-guide-download.cjs` to exercise the complete staged illustration
+set through the packaged reader. It checks reuse of viewed pictures, offline
+restart, reconnect, a changed image at the same URL, cancellation, corrupt
+downloads and removal without losing a lesson. The fixture serves local files.
+
+Run `node studio/test-values.cjs` for number, name and text entry, pointer drops near either edge of true and false, the connected and offline symbol key, and Android keyboard composition in Python.
+Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
+updates and rollback on both host adapters. It changes the simulator inside the
+compiler archive, checks its output offline and rejects a mismatched archive,
+a broken compiler and a drive plan with the wrong motor mask. Both packaged
+WebViews check sound and drive plans through the installed runner without
+connecting to a brick. The installed WebView checks also exercise the
+piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
-[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/testing.py).
+[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/412982399ed6483d792670a99322062f3f563564/ev3libs/testing.py).
 The workflows run Python suites in normal and optimized mode. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 
@@ -30,7 +66,7 @@ The names below omit the `test_` prefix and `.py` suffix.
 | --- | --- |
 | EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
 | EV3 Models | `assembly_plan`, `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `checked_motors`, `classroom_guides`, `community`, `compact_bot`, `cor3`, `device_profiles`, `discovery_build`, `droidbot_2`, `droidbot_jr`, `education`, `endeavour`, `enterprise_build`, `enterprise_wiring`, `ev3lessons`, `examples`, `flipper_wiring`, `fllcasts`, `guidance`, `methods`, `models`, `passive_scoop`, `profiles`, `puppy`, `quadcopter`, `raised_load_cart`, `review`, `robotsquare`, `routine_joints`, `stack_audit`, `standard_sugo`, `step_plan`, `studio_waits`, `track3r`, `track3r_wiring`, `triple_torque`, `upright_rover_core`, `variant_steps`, `vehicle_sections`, `wiring`, `wytch3` |
-| Brick Studio | `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport` |
+| Brick Studio | `capture`, `classroom_guides`, `studio`, `studio_exchange`, `studio_execution`, `studio_indent`, `studio_keep`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `windows` |
 
 The model-specific device cases are in `device_profiles`. The catalogue
 image check moved from `loop_limits` to `catalogue_images`. Guide inventory

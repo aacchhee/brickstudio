@@ -62,6 +62,7 @@ jobs:
       - run: GITHUB_SHA="$REVISION" python classroom/build.py
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
       - run: npm --prefix studio test
+      - run: node studio/test-updates.cjs
       - run: node classroom/test.cjs
       - name: Stage the tested website for GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1

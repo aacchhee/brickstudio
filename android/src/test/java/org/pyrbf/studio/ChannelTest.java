@@ -35,7 +35,12 @@ public class ChannelTest {
 
     @Test public void badLengthsAndTruncation() {
         for (var bytes : new byte[][]{{2,0},{0,4},{6,0,1}}) {
-            assertThrows(IOException.class, () -> channel(bytes).exchange(new byte[]{1}));
+            var link = channel(bytes);
+            assertThrows(IOException.class, () -> link.exchange(new byte[]{1}));
+            assertTrue(link.failed());
+            int writes = sent.size();
+            assertThrows(IOException.class, () -> link.exchange(new byte[]{2}));
+            assertEquals(writes, sent.size());
         }
     }
 
