@@ -50,9 +50,13 @@ Run `node studio/test-values.cjs` for number, name and text entry, pointer drops
 Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
 updates and rollback on both host adapters. It changes the simulator inside the
 compiler archive, checks its output offline and rejects a mismatched archive,
-a broken compiler and a drive plan with the wrong motor mask. It ends the browser
-on an editor that hangs, closes a good one early, runs a start out of time and
-takes storage away. Both packaged
+a broken compiler and a drive plan with the wrong motor mask. It then runs the cases in
+`studio/test-starts.cjs`, which follow the table in [STUDIO.md](STUDIO.md#building-and-reviewing):
+which copy opens after good, slow, hanging, failing and early closed starts, with two
+windows, without room or a store and with damaged records, and what becomes of a
+lesson that a copy cannot read. Run one part alone with
+`node studio/test-starts.cjs rules`, `lessons` or `starts`, and add words from the
+names of its cases to choose among the last two. Both packaged
 WebViews check sound and drive plans through the installed runner without
 connecting to a brick. The installed WebView checks also exercise the
 piano, direction and speed, menus and example lessons at larger text sizes.

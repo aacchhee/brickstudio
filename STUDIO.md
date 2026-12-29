@@ -279,15 +279,30 @@ Edit model instructions using the [step plan standard](https://github.com/aacchh
 
 The packaged editor runs [a Pyodide worker](studio/shell/engine.js) from local files. It handles Check, simulation and conversion offline. The native runner still needs Python and the EV3 driver for device checks, transfer, Stop and monitoring. A versioned handoff carries the compiled image and port requirements. No local web server is needed.
 
-Each startup checks the app manifest at `https://aacchhee.github.io/brickstudio/app-v1/manifest.json` after the editor is ready. The project's HTTPS Pages deployment is the trusted publisher. Its maintainers can ship code that runs with the editor’s permissions. SHA-256 checks detect incomplete or inconsistent files. They cannot protect against a compromised publisher. The updater requires a newer source commit time, matching bridge and execution plan versions and the complete file list. It fetches changed files, verifies them before activation, then tries the full bundle on a later launch. A failed startup returns to the last working copy or the installed seed.
+Each start checks the app manifest at `https://aacchhee.github.io/brickstudio/app-v1/manifest.json`, whatever becomes of the copy that runs. The project's HTTPS Pages deployment is the trusted publisher. Its maintainers can ship code that runs with the editor’s permissions. SHA-256 checks detect incomplete or inconsistent files. They cannot protect against a compromised publisher. The updater requires a newer source commit time, matching bridge and execution plan versions and the complete file list. It fetches changed files, verifies them and tries the full bundle at the next start.
 
-Each start of a downloaded copy is noted before its code runs. A good start clears the note.
+The app can hold three copies. The installed copy came with the app. The active copy is a downloaded one that has proved itself. A new copy waits for its first start. The newest one opens. [updates.js](studio/shell/updates.js) chooses it and [engine.js](studio/shell/engine.js) runs it. An update cannot repair these two files, so keep their rules few.
 
-- A new copy that did not finish starting twice is rejected at the third start.
-- A copy that worked before is rejected only after five unfinished starts in a row. One good start clears the count.
-- A start that takes more than 45 seconds shows a message with **Try again**. Two in a row reject a downloaded copy.
-- A rejected copy stays out while the website offers the same files. A corrected publication is downloaded.
-- Without free storage for the note, or without a store, the installed copy opens.
+Each start is noted before any code of the copy runs. The note goes away five seconds after the editor is ready, and not before the check for updates has ended. A copy that hangs earlier has not proved itself and cannot keep a corrected one out. After a start that did not end well, the app first looks for a newer version. It waits up to 10 seconds, and up to a minute after two such starts.
+
+| What happens | New copy | Active copy | Installed copy |
+| --- | --- | --- | --- |
+| Good start | Becomes the active copy | The count ends | The count ends |
+| Hangs, crashes, takes over 45 seconds or is closed early | Left out after 2 starts in a row | Left out after 5 in a row | Always stays. After 5 in a row the lesson is put aside |
+| Error | Tried once more without asking, then refused until its files change | The same | Tried once more. Then the lesson is put aside. Then a message with **Try again** |
+| Another window is still starting | Waits. This window opens the active or installed copy | Opens and is not counted | Opens and is not counted |
+| No room for the note | Waits | Opens. If that start does not end well, the installed copy is next | Opens |
+| No store, or no answer in 6 seconds | Waits | Waits | Opens |
+| Record damaged or unreadable | Removed. Later versions get in | Removed. Later versions get in | |
+| Newer publication | Is replaced | Stays until the new copy has proved itself | Stays |
+| Equal or older publication, or offline | Opens as before | Opens as before | Opens as before |
+| New installed app | Not used any more | Not used any more | The new one opens |
+
+A copy that was left out gets another chance with the next publication, even with the same files. A slow device or an app closed too soon can leave out a good copy.
+
+Nothing in a stored lesson keeps the editor from opening. A program with an unknown block, field or choice, or damaged text, is put aside unchanged under a key of its own, `lesson-aside-1` and so on. The other programs open as before. A notice offers it as a file. Once a copy runs that can read it, the notice offers to open it again. **Open code** also takes such a file. Without room to put it aside, the lesson stays in its place and nothing replaces it.
+
+Leave `localStorage` alone until the database has answered. A page on a local file that uses it earlier can get a storage that is not connected to the device, and then nothing it writes is kept.
 
 A rollback does not touch saved programs. The editor, compiler and compatible EV3 library update together. A native interface change needs a new app build. A missing feed leaves offline editing available. The guide reader checks separately in an isolated frame. Uncached images and direct Ask AI calls require connectivity.
 
