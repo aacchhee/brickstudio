@@ -196,28 +196,29 @@ async function checkRules(browser) {
     assert.deepEqual(await records(page),{active:revision});
   }
   const cases={
-    async 'a new copy gets two starts, and another chance with the next publication'() {
+    async 'a new copy gets two starts, then needs different files'() {
       await offer(2);
       assert.deepEqual(await begin(),['pending',2,0]);
       assert.deepEqual(await begin(),['pending',2,1]);
       assert.deepEqual(await records(page),{pending:2,starts:2});
       assert.deepEqual(await begin(),installed());
-      assert.deepEqual(await records(page),{starts:1,skipped:2});
+      assert.deepEqual(await records(page),{starts:1,rejected:1});
       feed.publish(2);
       assert.equal(await fetched(),1);
-      // The same files count again once they are published again.
       feed.publish(3,{number:2});
+      assert.equal(await fetched(),1);
+      feed.publish(3);
       assert.equal(await fetched(),2);
-      assert.deepEqual(await records(page),{pending:3,starts:1,skipped:2});
+      assert.deepEqual(await records(page),{pending:3,starts:1,rejected:1});
       assert.deepEqual(await begin(),['pending',3,0]);
       assert.equal(await accept(),true);
-      assert.deepEqual(await records(page),{active:3,skipped:2});
+      assert.deepEqual(await records(page),{active:3,rejected:1});
     },
     async 'a copy that worked before gets five starts'() {
       await proved(2);
       for (const starts of [0,1,2,3,4]) assert.deepEqual(await begin(),['active',2,starts]);
       assert.deepEqual(await begin(),installed());
-      assert.deepEqual(await records(page),{starts:1,skipped:2});
+      assert.deepEqual(await records(page),{starts:1,rejected:1});
     },
     async 'a good start ends the count'() {
       await proved(2);
@@ -232,7 +233,7 @@ async function checkRules(browser) {
       await begin();
       assert.deepEqual(await begin(),['pending',3,1]);
       assert.deepEqual(await begin(),['active',2,0]);
-      assert.deepEqual(await records(page),{active:2,starts:1,skipped:3});
+      assert.deepEqual(await records(page),{active:2,starts:1,rejected:1});
     },
     async 'the installed copy is never dropped'() {
       for (let starts=0;starts<12;starts++) assert.deepEqual(await begin(),installed(starts));
@@ -336,13 +337,16 @@ async function checkRules(browser) {
       // With no room anywhere the installed copy opens.
       assert.deepEqual(await begin('full no-room-here'),installed());
       assert.deepEqual(await records(page),{pending:3,active:2});
-      // A copy that has used up its starts is dropped without room as well.
+      // Without room for the refusal the installed copy opens. Try the removal again next time.
       await page.evaluate(id=>store(put=>put({seed:studioUpdates.local.id,id,starts:2},'trial')),idOf(feed.publish(3)));
       feed.manifest='offline';
       await page.evaluate(()=>localStorage.clear());
-      assert.deepEqual(await begin('full'),['active',2,0]);
-      assert.deepEqual(await records(page),{active:2});
-      await page.goto(rules);
+      assert.deepEqual(await begin('full'),installed());
+      assert.deepEqual(await records(page),{active:2,pending:3,starts:2});
+      assert.deepEqual(await begin(),['active',2,0]);
+      assert.deepEqual(await records(page),{active:2,starts:1,rejected:1});
+      await fresh();
+      await proved(2);
       await offer(3);
       // A copy that proved itself is not counted, even if there is no room to keep it as such.
       assert.deepEqual(await begin('no-room-for-active'),['pending',3,0]);
@@ -668,7 +672,7 @@ async function checkStarts(only=[]) {
         feed.requests=[];
         assert.deepEqual(await launch(),[0,lesson]);
         assert.deepEqual(feed.requests,['manifest.json']);
-        assert.deepEqual(await records(page),{skipped:2});
+        assert.deepEqual(await records(page),{rejected:1});
       }
     },
     async 'a corrected version gets in at the start after one that hung'() {
@@ -681,6 +685,16 @@ async function checkStarts(only=[]) {
         assert.deepEqual(await records(page),{active:4});
         feed.manifest='offline';
       }
+    },
+    async 'repeated clean closes during startup cost no tries'() {
+      await offer(2);
+      for (let i=0;i<4;i++) {
+        await page.goto(at(file,'slow'));
+        await page.waitForFunction(()=>window.stalled);
+        assert.deepEqual(await kept(),{pending:2,starts:1});
+      }
+      assert.deepEqual(await launch(),[2,lesson]);
+      assert.deepEqual(await records(page),{active:2});
     },
     async 'closing early or a crash does not lose a copy that worked before'() {
       await proved(4);
@@ -702,7 +716,7 @@ async function checkStarts(only=[]) {
       for (let count=0;count<5;count++) await hang();
       assert.deepEqual(await kept(),{active:6,starts:5});
       assert.deepEqual(await launch(),[0,lesson]);
-      assert.deepEqual(await records(page),{skipped:6});
+      assert.deepEqual(await records(page),{rejected:1});
     },
     async 'a copy that hangs soon after it is ready has not proved itself'() {
       // Here the quiet seconds have their real length.
@@ -751,7 +765,7 @@ async function checkStarts(only=[]) {
       await message();
       assert.deepEqual(await records(page),{pending:4,active:3,starts:2});
       assert.deepEqual(await launch(),[3,lesson]);
-      assert.deepEqual(await records(page),{active:3,skipped:4});
+      assert.deepEqual(await records(page),{active:3,rejected:1});
     },
     async 'one slow start in each of two windows is not two in a row'() {
       await proved(2);
@@ -770,7 +784,9 @@ async function checkStarts(only=[]) {
       await proved(2);
       await offer(3);
       assert.deepEqual(await launch('full'),[2,lesson]);
+      feed.requests=[];
       assert.deepEqual(await launch('no-store'),[0,lesson]);
+      assert.deepEqual(feed.requests,['manifest.json']);
       assert.deepEqual(await launch('silent-store'),[0,lesson]);
       await page.goto(at(file,'silent-records'));
       await ready();
@@ -964,6 +980,20 @@ async function checkLessons(browser,only=[]) {
       // With the open program put aside, another one shows.
       await begin({'lesson-v1':lesson(unknown,{tabs:{current:1,list:[list[0],{name:'open.py',dirty:true}]}})});
       assert.deepEqual((await editorShows()).slice(0,3),['first.py',true,'robot.wait(1)']);
+    },
+    async 'a damaged background tab or a future format keeps every character'() {
+      const tabs={current:0,list:[{name:'a.py'},{name:'b.py',state:{python:true,code:'robot.wait(5)',blocks:null}}]};
+      for (const text of [lesson(blocks,{tabs}),lesson(blocks,{future:5}),lesson([]),
+        lesson(change(data=>{ data.blocks.languageVersion=99; })),
+        lesson(change(data=>{ motor(data).fields.UNKNOWN=0; })),
+        lesson(change(data=>{ delete motor(data).id; motor(data).fields.UNKNOWN='new'; })),
+        lesson(change(data=>{ motor(data).future='save me'; }))]) {
+        await begin({'lesson-v1':text});
+        assert.deepEqual(Object.values(await aside()),[text]);
+        await page.click('#kept .act');
+        await page.waitForSelector('#kept',{state:'hidden'});
+        assert.equal(await page.evaluate(()=>sent.at(-1).source),text);
+      }
     },
     async 'a lesson that cannot be read says so in four languages and is saved as a file'() {
       const texts=['{"python":false,"blo','null','5','[]','{}',lesson(5),lesson(unknown)];

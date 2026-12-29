@@ -194,7 +194,7 @@ class Bridge:
             if len(raw) > 8_000_000:
                 raise ValueError("tooLarge")
             req = json.loads(raw)
-            if len(raw) > 120000 and req.get("method") != "exportCsv" and not (
+            if len(raw) > 120000 and req.get("method") not in ("exportCsv", "export") and not (
                     len(raw) <= 2_000_000 and req.get("method") in ("play", "direct", "upload") and "compiled" in req):
                 raise ValueError("tooLarge")
             # A Play may already hold the device lock. Only signal this run.

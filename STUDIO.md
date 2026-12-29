@@ -302,7 +302,8 @@ Each start is noted before any code of the copy runs. The note goes away five se
 | What happens | New copy | Active copy | Installed copy |
 | --- | --- | --- | --- |
 | Good start | Becomes the active copy | The count ends | The count ends |
-| Hangs, crashes, takes over 45 seconds or is closed early | Left out after 2 starts in a row | Left out after 5 in a row | Always stays. After 5 in a row the lesson is put aside |
+| Closed normally before startup finishes | Keeps its tries | Keeps its tries | Keeps its tries |
+| Hangs, crashes or takes over 45 seconds | Left out after 2 starts in a row | Left out after 5 in a row | Always stays. After 5 in a row the lesson is put aside |
 | Error | Tried once more without asking, then refused until its files change | The same | Tried once more. Then the lesson is put aside. Then a message with **Try again** |
 | Another window is still starting | Waits. This window opens the active or installed copy | Opens and is not counted | Opens and is not counted |
 | No room for the note | Waits | Opens. If that start does not end well, the installed copy is next | Opens |
@@ -312,7 +313,7 @@ Each start is noted before any code of the copy runs. The note goes away five se
 | Equal or older publication, or offline | Opens as before | Opens as before | Opens as before |
 | New installed app | Not used any more | Not used any more | The new one opens |
 
-A copy that was left out gets another chance with the next publication, even with the same files. A slow device or an app closed too soon can leave out a good copy.
+After repeated failures the app remembers the files of the last 20 failed copies. A new publication with those files stays out. A corrected copy can enter. A responsive window records an early close on pagehide. A forced shutdown without that signal looks like a crash.
 
 Nothing in a stored lesson keeps the editor from opening. A program with an unknown block, field or choice, or damaged text, is put aside unchanged under a key of its own, `lesson-aside-1` and so on. The other programs open as before. A notice offers it as a file. Once a copy runs that can read it, the notice offers to open it again. **Open code** also takes such a file. Without room to put it aside, the lesson stays in its place and nothing replaces it.
 

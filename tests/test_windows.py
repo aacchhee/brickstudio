@@ -295,6 +295,11 @@ class WindowsBridge(unittest.TestCase):
                 self.assertEqual(self.request("open"), {"error": "file"})
                 path.write_text("x" * (MAX_SOURCE_CHARS + 1), encoding="utf-8")
                 self.assertEqual(self.request("open"), {"error": "tooLarge"})
+                # A stored workspace can be much larger than the Python it contains.
+                saved = json.dumps({"blocks": {}, "code": "x" * 150000})
+                choose.return_value = str(path)
+                self.assertEqual(self.request("export", source=saved), {"name": path.name})
+                self.assertEqual(path.read_text(encoding="utf-8"), saved)
                 choose.return_value = str(csv)
                 source = "elapsed_ms,A_deg\n0,5\n"
                 self.assertEqual(self.request("export", source=source), {"error": "file"})

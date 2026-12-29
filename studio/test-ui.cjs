@@ -637,7 +637,7 @@ let browser, page, file;
     const back = (await send('convert',{program:editor.read()})).source;
     $('port').value = '4';
     fields();
-    const rows = [...$('sensorFields').children].slice(-2), {options} = rows[1].querySelector('select');
+    const rows = [...$('sensorFields').children].slice(-4), {options} = rows[1].querySelector('select');
     const panel = [...rows.map(row => row.firstChild.textContent),options.length,options[8].text];
     const heard = async codes => (await send('simulate',{program:editor.read(),inputs:codes,seconds:1})).events
       .some(e => e[1] === 'tone');
@@ -658,10 +658,13 @@ let browser, page, file;
     return {same,words,back:back === source,panel,tones,modes,old:editor.read()[0].body[0].args[0].op,picture};
   });
   assert.ok(far.same && far.back);
+  for (const text of ["robot.remote_is ('red up', channel=3)", "robot.remote(4, 2+1)",
+      '{"op":"remote_is","args":["red up","pressed",{"op":"variable","args":["p"]},4]}'])
+    assert.deepEqual(await page.evaluate(value=>remoteChannels(value),text),[1,2,3,4]);
   assert.deepEqual(far.words.slice(1),['repeat while (remote button beacon is released · port 4 · channel 1)',
     'if (remote button blue down is pressed · port 4 · channel 2) then','beep 523 Hz for 0.1 s',
     'repeat while (touch sensor 1 is pressed)','wait 0.1 s']);
-  assert.deepEqual(far.panel,['Remote, channel 1','Remote, channel 2',12,'8 · red down + blue down']);
+  assert.deepEqual(far.panel,['Remote, channel 1','Remote, channel 2','Remote, channel 3','Remote, channel 4',12,'8 · red down + blue down']);
   assert.deepEqual(far.tones,[true,true,false]);
   assert.deepEqual(far.modes,["while not robot.pressed(1, 'pressed'):","while robot.pressed(1, 'pressed'):",'while True:','while not True:']);
   assert.equal(far.old,'remote_is');

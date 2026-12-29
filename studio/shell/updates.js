@@ -43,7 +43,7 @@ window.studioUpdates = (() => {
   // active    the last copy that proved itself
   // trial     the unfinished starts in a row of the copy that ran last
   // rejected  copies that failed with an error, by content
-  // skipped   the last publication given up after unfinished starts
+  // skipped   an earlier loader's publication number
   const keys=['pending','active','trial','rejected','skipped'];
   const database=Promise.race([new Promise((resolve,reject)=>{
     const request=indexedDB.open('brick-studio-runtime',1);
@@ -135,7 +135,6 @@ window.studioUpdates = (() => {
     return new Uint8Array(await new Blob(parts).arrayBuffer());
   }
   async function refresh(current) {
-    if (!await database) return;
     const controller=new AbortController();
     const limit=ms=>setTimeout(()=>controller.abort(),ms);
     let timer=limit(10000);
@@ -179,8 +178,12 @@ window.studioUpdates = (() => {
   async function select(slots=['pending','active']) {
     const found=await change((s,found)=>found,PATIENCE);
     const noted=copy=>{
-      const {seed,id,starts,fault}=found.trial || {};
-      return seed===seedId && id===copy.id && Number.isSafeInteger(starts) ? {...copy,starts,fault} : {...copy,starts:0};
+      const {seed,id,starts,fault,ticket}=found.trial || {};
+      if (seed!==seedId || id!==copy.id || !Number.isSafeInteger(starts) || starts<1) return {...copy,starts:0};
+      // A responsive window can leave a receipt on its way out. A frozen one cannot.
+      let closed=false;
+      try { closed=!!ticket && localStorage.getItem('start-closed')===ticket; } catch {}
+      return {...copy,starts:closed ? starts-1 : starts,fault};
     };
     for (const slot of slots) {
       const stored=found[slot];
@@ -195,6 +198,11 @@ window.studioUpdates = (() => {
   }
   // A start that hangs cannot report itself. Write it down before any of the
   // copy runs, and take the note away once the copy has proved itself.
+  let ticket;
+  function closing() {
+    // pagehide does not wait for an IndexedDB transaction. Match just this attempt.
+    try { if (ticket) localStorage.setItem('start-closed',ticket); } catch {}
+  }
   async function start() {
     // Leave localStorage alone until the database has answered. Before that
     // the page can get a storage that is not connected to the device.
@@ -204,11 +212,9 @@ window.studioUpdates = (() => {
       // While one window tries a new copy, a second one opens a copy that has worked before.
       if (!await alone) return record.slot==='pending' ? await select(['active']) : record;
       if (record.starts>=tries[record.slot]) {
-        const {revision}=record.manifest;
+        // A later publication can have exactly the same broken files.
+        // Keep the refusal and remove the copy together, or try again when there is room.
         await change((s,found)=>drop(s,found,record),PATIENCE);
-        // Only a later publication is fetched again, then also with the same files.
-        await change((s,found)=>s.put({seed:seedId,revision:Math.max(givenUp(found),revision)},'skipped'),PATIENCE)
-          .catch(()=>{ /* No room, so the same one cannot come back either. */ });
         record=await select();
       }
       if (record.starts) {
@@ -217,9 +223,10 @@ window.studioUpdates = (() => {
         record=await select();
       }
       try {
-        await change(s=>s.put({seed:seedId,id:record.id,starts:record.starts+1},'trial'),PATIENCE);
+        ticket=crypto.randomUUID();
+        await change(s=>s.put({seed:seedId,id:record.id,starts:record.starts+1,ticket},'trial'),PATIENCE);
         return record;
-      } catch { /* No room for the note. */ }
+      } catch { ticket=null; }
       // Then a new copy waits. One that has worked before still opens, with a smaller note
       // elsewhere. If this start does not end well either, the installed copy is next.
       record=await select(['active']);
@@ -232,11 +239,13 @@ window.studioUpdates = (() => {
   }
   function drop(s,found,record) {
     if (same(found[record.slot],record)) s.delete(record.slot);
-    s.delete('trial');
+    if (found.trial?.id===record.id) s.delete('trial');
+    s.put([...refused(found).filter(id=>id!==record.id),record.id].slice(-20),'rejected');
   }
   // The copy has proved itself. It becomes the active one, also when another
   // window gave up on it meanwhile.
   async function accept(record) {
+    ticket=null;
     // End the count also when there is no room to keep the copy.
     await change((s,{trial})=>{ if (trial?.id===record.id) s.delete('trial'); }).catch(()=>{});
     try { localStorage.removeItem('start-unfinished'); } catch { /* Not available. */ }
@@ -253,16 +262,14 @@ window.studioUpdates = (() => {
   // refuses a downloaded copy until its files change. Running out of time only
   // counts as an unfinished start, because a slow device can do that to a good copy.
   async function fail(record,tooSlow) {
+    ticket=null;
     const counts=await alone;
     release();
     if (!counts || tooSlow) return false;
     try {
       return await change((s,found)=>{
         if (!record.fault) s.put({seed:seedId,id:record.id,starts:record.starts+1,fault:1},'trial');
-        else if (record.slot) {
-          drop(s,found,record);
-          s.put([...refused(found).filter(id=>id!==record.id),record.id].slice(-20),'rejected');
-        }
+        else if (record.slot) drop(s,found,record);
         return !record.fault || Boolean(record.slot);
       },PATIENCE);
     } catch {
@@ -270,5 +277,5 @@ window.studioUpdates = (() => {
       return Boolean(record.slot);
     }
   }
-  return {start,bytes,check,accept,fail,select,refresh,local};
+  return {start,closing,bytes,check,accept,fail,select,refresh,local};
 })();

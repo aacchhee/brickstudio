@@ -92,6 +92,7 @@ function compilerWorker() {
   async function boot() {
     // Choosing a copy has time limits of its own. This one only makes sure that something appears.
     limit(120000);
+    window.addEventListener('pagehide',updates.closing);
     current=await updates.start();
     if (recovering) return;
     limit(45000);

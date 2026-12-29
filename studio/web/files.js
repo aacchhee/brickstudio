@@ -8,12 +8,19 @@ function foreignLesson(text) {
 function programsIn(text,earlier) {
   const {tabs,...open} = JSON.parse(text);
   const {list,current} = tabs || earlier || {list:[{name:'my_lesson.py',dirty:true}],current:0};
-  const found = list.map(({name,dirty,state},i) => ({name,dirty,current:i === current,...(i === current ? open : state)}));
-  if (!found.some(program => program.current)) throw Error('No open program');
-  return found.filter(program => program.current || program.blocks).map(({python,code='',blocks,...tab}) => {
-    if (typeof tab.name !== 'string' || typeof code !== 'string' || typeof blocks !== 'object' || !blocks)
-      throw Error('Not a program');
-    return {...tab,state:{python:Boolean(python),code,blocks}};
+  if (!Number.isInteger(current) || current<0 || current>=list.length) throw Error('No open program');
+  // A damaged background tab can still contain the only copy of a student's text.
+  // Keep the entire record if splitting it would lose information.
+  const only=(value,keys)=>value && Object.keys(value).every(key=>keys.includes(key));
+  if (tabs && !only(tabs,['list','current'])) throw Error('Unknown tab data');
+  return list.map((tab,i) => {
+    if (!only(tab,['name','dirty','state']) || (i===current && tab.state!=null)) throw Error('Unknown tab');
+    const state=i===current ? open : tab.state;
+    if (!only(state,['python','code','blocks'])) throw Error('Unknown program');
+    const {python=false,code='',blocks}=state;
+    if (typeof tab.name !== 'string' || typeof python !== 'boolean' || typeof code !== 'string' ||
+        !blocks || typeof blocks !== 'object' || Array.isArray(blocks)) throw Error('Not a program');
+    return {name:tab.name,dirty:tab.dirty,current:i===current,state:{python,code,blocks}};
   });
 }
 // Return the stored programs that this copy reads completely. Put each other one aside, unchanged
@@ -34,7 +41,8 @@ function sortPrograms(reads) {
   } catch { putAside(text); }
   programs = programs.filter(({name,dirty,state}) => {
     const fits = reads(state.blocks);
-    if (!fits) putAside(JSON.stringify({...state,tabs:{current:0,list:[{name,dirty}]}}));
+    if (!fits) putAside(programs.length===1 && !localStorage.getItem('lesson-tabs') ?
+      text : JSON.stringify({...state,tabs:{current:0,list:[{name,dirty}]}}));
     return fits;
   });
   if (!programs.length) localStorage.removeItem('lesson-v1');

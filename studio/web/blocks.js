@@ -414,6 +414,14 @@ function createEditor(commands, groups) {
     try {
       const copy = upgradeWorkspace(data,upgradeShadows);
       if (!Object.keys(copy).every(part => B.registry.hasItem(SERIALIZER,part))) return false;
+      if (copy.blocks && (copy.blocks.languageVersion ?? 0)!==0) return false;
+      const keys = new Set(['type','id','x','y','collapsed','deletable','movable','editable','enabled',
+        'disabledReasons','inline','data','extraState','icons','fields','inputs','next']);
+      everyBlock(copy,block => {
+        if (!Object.keys(block).every(key => keys.has(key))) throw Error('Unknown block data');
+        // An older file need not have IDs. Give the trial copy IDs so we can check its fields.
+        block.id ||= B.utils.idGenerator.genUid();
+      });
       B.serialization.workspaces.load(copy,trial);
       let whole = true;
       everyBlock(copy,({id,fields,extraState}) => {
@@ -424,7 +432,7 @@ function createEditor(commands, groups) {
         if (!Object.keys(extraState || {}).every(key => key in own)) whole = false;
         for (const [name,value] of Object.entries(fields || {})) {
           const now = b.getFieldValue(name);
-          if (value !== null && String(now) !== String(value) && Number(now) !== Number(value)) whole = false;
+          if (!b.getField(name) || (String(now) !== String(value) && Number(now) !== Number(value))) whole = false;
         }
       });
       return whole;

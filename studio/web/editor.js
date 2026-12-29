@@ -439,20 +439,16 @@ const rareSensors = {
 function lessonText() {
   try { return python ? $('code').value : JSON.stringify(editor.read(true)); } catch { return ''; }
 }
-// The channels that the lesson names. A variable or no channel at all counts as channel 1.
+// Ports and channels can be expressions. Let the student set any channel in either view.
 function remoteChannels(text) {
-  const calls = [...text.matchAll(/\bremote(_is)?(?:\(|","args":\[)([^()[\]]*)/g)];
-  return new Set(calls.map(([,named,inputs]) => {
-    const parts = inputs.split(','), channel = parts.find(part => part.includes('channel')) ?? parts[named ? 3 : 1];
-    return Number(channel?.match(/\b[2-4]\b/)?.[0] ?? 1);
-  }));
+  return /\bremote(?:_is)?(?:\s*\(|")/.test(text) ? [1,2,3,4] : [];
 }
 function fields() {
   $('sensorFields').replaceChildren();
   const text = lessonText(), none = t('noColor');
   const rows = [...Object.entries(sensors),...Object.entries(rareSensors).filter(([,[op]]) => text.includes(op))]
     .map(([key,[title,lo,hi]]) => [key,t(key),Array.isArray(lo) ? lo.map(txt => txt === 'None' ? none : choice(txt.toLowerCase())) : lo,hi]);
-  for (const channel of [...remoteChannels(text)].sort()) {
+  for (const channel of remoteChannels(text)) {
     const names = remoteKeys.map((keys,i) => i+' · '+(keys.map(choice).join(' + ') || choice('none')));
     rows.push([channel === 1 ? 'remote' : `remote_${channel}_`,t('remote',{channel}),names]);
   }
