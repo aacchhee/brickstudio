@@ -229,10 +229,13 @@ window.studioUpdates = (() => {
   async function start() {
     // Leave localStorage alone until the database has answered. Before that
     // the page can get a storage that is not connected to the device.
+    // A second window never owns recovery, even if the store fails to open or read.
+    if (!await alone) {
+      const working=await select(['active']).catch(()=>local);
+      return {...working,secondary:true};
+    }
     if (!await database) return local;
     try {
-      // While one window tries a new copy, a second one opens a copy that has worked before.
-      if (!await alone) return {...await select(['active']),secondary:true};
       // A short note from a full store still counts when space has returned.
       if (localStorage.getItem('start-unfinished')) return local;
       let record=await select(['pending','active'],true);

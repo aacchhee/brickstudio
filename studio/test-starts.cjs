@@ -571,7 +571,10 @@ async function checkRules(browser) {
       assert.deepEqual(await begin(),['pending',3,0]);
       const other=await context.newPage();
       // While the first window tries a new copy, others open one that worked before.
-      for (let i=0;i<3;i++) assert.deepEqual(await begin('',other),installed());
+      for (const fault of ['no-store','silent-records fast','']) {
+        assert.deepEqual(await begin(fault,other),installed());
+        assert.equal(await other.evaluate(()=>copy.secondary),true);
+      }
       assert.equal(await fail(false,other),false);
       assert.equal(await fail(true,other),false);
       assert.deepEqual(await records(page),{pending:3,starts:1});
