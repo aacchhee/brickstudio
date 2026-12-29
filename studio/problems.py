@@ -51,6 +51,7 @@ SYNTAX = [(re.compile(pattern), code) for pattern, code in (
 )]
 ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"(?P<op>\w+) is not on the virtual brick", "Virtual"),
+    (r"The list has 0 items", "EmptyList"),
     (r"The list has (?P<count>\d+) items", "ListItem"),
     (r"not in the list", "NotInList"),
     (r"Only numbers can be sorted", "SortText"),

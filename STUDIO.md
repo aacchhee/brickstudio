@@ -133,6 +133,8 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 
 Under **Variables**, `3 in scores` is **is in**, `scores.index(3) + 1` is **position of**, and `sum(scores)`, `max(scores)` and `min(scores)` share one block with a menu. Blocks count list positions from 1 and Python counts from 0, so a plain `scores.index(3)` opens as the position minus 1. **position of** stops the program when the value is not in the list. `int(x)` is **without decimals** in the maths block.
 
+Two things can change when blocks become Python, so that the text means the same. A list that no block fills gets a line that makes it, `robot.delete_all('scores')`. A name gets a number when it would hide something the text needs: a block of the student's own called `max` becomes `max_2` if the lesson also uses **larger of**. The same goes for `min`, `sum` and `int`, for a searched or added-up list called `time`, `math`, `random` or `studio`, and for an input with the name of such a list.
+
 Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting a list or counting in it. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 
 These do not run on the EV3 and are explained in the Problems bar: `class`, dictionaries, sets, lists inside lists, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.

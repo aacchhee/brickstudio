@@ -10,10 +10,12 @@ from ev3libs.reader import BUILTINS, LIST_OPERATIONS, node
 from .catalog import BLOCKS, SHARED
 from .comments import preserve
 from .notes import named
+from .reader import MODULES
 
 
 HEAD = "from studio import classroom, ClassroomRobot\n\n\n@classroom\ndef lesson(robot: ClassroomRobot):\n"
 DEFAULT_INPUT = BLOCKS["call"]["args"]["arguments"]
+LIST_READERS = {"contains", "find", "total", "lowest", "highest"}
 TAIL = '\n\n\nif __name__ == "__main__":\n    lesson.run()\n'
 
 
@@ -97,12 +99,81 @@ def counting(before, loop):
     return {"op": "count", "args": [name, start, stop, step], "body": inside[1:]}
 
 
+def lists_read(steps):
+    return {b["args"][-1] for b in steps if b["op"] in LIST_READERS}
+
+
+def renamed(value, roles, new):
+    """A copy with new names. Roles say where a step holds a name of this kind."""
+    if not isinstance(value, dict):
+        return value
+    out = dict(value, args=[renamed(v, roles, new) for v in value["args"]])
+    at = roles.get(value["op"])
+    if at is not None:
+        out["args"][at] = new.get(value["args"][at], value["args"][at])
+    for field in ("body", "otherwise"):
+        if field in value:
+            out[field] = [renamed(b, roles, new) for b in value[field]]
+    return out
+
+
+FUNCTION_NAMES = {"define": 0, "call": 0, "result": 0}
+VARIABLE_NAMES = {"set": 0, "change": 0, "variable": 0}
+LIST_NAMES = {**{op: next(i for i, v in enumerate(BLOCKS[op]["args"].values()) if str(v).startswith("@"))
+                 for op in LIST_OPERATIONS}, **dict.fromkeys(LIST_READERS, -1)}
+
+
+def distinct(program):
+    """Give a number to names that would mean something else in the text.
+
+    max(5, 6) must stay the larger of two values when the student has a block called max.
+    A list called time hides the module, and an input called scores hides the list."""
+    steps = list(every(program))
+    spelled = {SHARED[b["op"]] for b in steps if b["op"] in SHARED}
+    if not spelled:
+        return program
+    inputs = {b["args"][0]: parameters(b["args"][1]) for b in program if b["op"] == "define"}
+    taken = {*BUILTINS, *MODULES, *inputs, *(p for ps in inputs.values() for p in ps),
+             *(v for b in steps for v in b["args"] if isinstance(v, str))}
+
+    def fresh(names):
+        new = {}
+        for name in sorted(names):
+            number = 2
+            while f"{name[:28]}_{number}" in taken:
+                number += 1
+            new[name] = f"{name[:28]}_{number}"
+            taken.add(new[name])
+        return new
+
+    functions, lists = fresh(spelled & set(inputs)), fresh(lists_read(steps) & set(MODULES))
+    if functions:
+        program = [renamed(s, FUNCTION_NAMES, functions) for s in program]
+    if lists:
+        program = [renamed(s, LIST_NAMES, lists) for s in program]
+    out = []
+    for stack in program:
+        if stack["op"] == "define":
+            own = parameters(stack["args"][1])
+            hidden = fresh(lists_read(every(stack["body"])) & set(own))
+            if hidden:
+                stack = renamed(stack, VARIABLE_NAMES, hidden)
+                stack["args"][1] = ", ".join(hidden.get(p, p) for p in own)
+        out.append(stack)
+    return out
+
+
+def prepared(program):
+    """The steps that the text spells out, with the same meaning as the blocks."""
+    return with_lists(distinct(program))
+
+
 def with_lists(stacks):
     """Python must make a list before it can add it up or look in it. Blocks need not."""
     steps = list(every(stacks))
     made = {name for b in steps if b["op"] in LIST_OPERATIONS
             for name, default in zip(b["args"], BLOCKS[b["op"]]["args"].values()) if str(default).startswith("@")}
-    read = {b["args"][-1] for b in steps if b["op"] in ("contains", "find", "total", "lowest", "highest")}
+    read = lists_read(steps)
     empty = [node("delete_all", name) for name in sorted(read - made)]
     if not empty:
         return stacks
@@ -135,7 +206,7 @@ def to_python(program, previous=None, bare=False):
     """The lesson as a file for any Python editor. Bare text is what Brick Studio shows."""
     validate(program)
     source = getattr(program, "source", "")
-    stacks = with_lists(natural(named(program)))
+    stacks = natural(named(prepared(program)))
     starts = [s for s in stacks if s["op"] == "start"]
     if len(stacks) == 1 and starts:
         text = suite(stacks[0]["body"])

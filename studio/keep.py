@@ -12,7 +12,7 @@ from textwrap import indent
 import tokenize
 
 from .comments import tokens
-from .language import HEAD, TAIL, natural, render, stacks_of, tidy, to_python, validate
+from .language import HEAD, TAIL, natural, prepared, render, stacks_of, tidy, to_python, validate
 from .reader import main_guard
 
 
@@ -26,6 +26,7 @@ def edited(program, previous):
     if not previous or not previous.strip():
         return to_python(program, bare=True)
     wrapped = is_wrapped(previous)
+    program = prepared(program)
     plain = to_python(program, bare=not wrapped)
     try:
         text = Text(previous).revise(program)

@@ -203,6 +203,59 @@ if __name__ == "__main__":
         self.assertEqual([e[2] for e in Lesson(from_python(source)).simulate()["events"]], [2, 1, 18, -3])
         self.assertEqual(from_python(to_python(reply["program"])), reply["program"])
 
+    def test_own_names_do_not_change_what_a_step_does(self):
+        def step(op, *args, **more):
+            return dict(op=op, args=list(args), **more)
+
+        def written(program):
+            events = respond(dict(method="simulate", program=program))["events"]
+            return [e[2] for e in events if e[1] == "write"]
+
+        fill = step("append", 4, "s")
+        steps = dict(max=[step("most", 5, 6), step("highest", "s")], min=[step("least", 5, 6), step("lowest", "s")],
+                     sum=[step("total", "s")], int=[step("trunc", step("divide", 7, 2))])
+        cases = []
+        for name, values in steps.items():
+            for params, inputs in (("a", 3), ("a, b", step("args", 3, 1))):
+                for value in values:
+                    cases.append([step("define", name, params, body=[step("return", 99)]),
+                                  step("start", body=[fill, step("write", value, 1),
+                                                      step("write", step("result", name, inputs), 2)])])
+        for name in ("time", "math", "random", "studio"):
+            cases.append([step("start", body=[step("append", 4, name), step("write", step("find", 4, name), 1),
+                                              step("write", step("total", name), 1)])])
+        cases.append([step("define", "show", "s, t", body=[step("change", "s", 1), step("write", step("total", "s"), 1),
+                                                          step("write", step("variable", "s"), 2)]),
+                      step("start", body=[fill, step("call", "show", step("args", 7, 8))])])
+        for program in cases:
+            with self.subTest(program):
+                before = written(program)
+                source = respond(dict(method="convert", program=program))["source"]
+                back = respond(dict(method="convert", source=source))["program"]
+                self.assertEqual(written(back), before)
+                self.assertEqual(respond(dict(method="convert", program=back, previous=source))["source"], source)
+        # Without such a step the name stays.
+        self.assertIn("def max(a)", to_python([cases[0][0], step("start", body=[step("wait", 1)])]))
+
+    def test_a_new_list_step_keeps_the_text_of_the_student(self):
+        source = "# My robot\nspeed  =  30      # slow\n\nrobot.write( speed , 1 )\n"
+        program = respond(dict(method="convert", source=source))["program"]
+        program[0]["body"].append(dict(op="write", args=[dict(op="total", args=["scores"]), 2]))
+        text = respond(dict(method="convert", program=program, previous=source))["source"]
+        for line in source.splitlines():
+            self.assertIn(line, text.splitlines())
+        self.assertIn("robot.delete_all('scores')", text)
+        self.assertIn("robot.write(sum(scores), 2)", text)
+        # An own block that must change its name keeps the lines around it.
+        source = "def max(a, b):\n    return  99  # mine\n\n\nx  =  max(3, 1)\nrobot.write( x , 1 )\n"
+        program = respond(dict(method="convert", source=source))["program"]
+        start = next(stack for stack in program if stack["op"] == "start")
+        start["body"].append(dict(op="write", args=[dict(op="most", args=[5, 6]), 2]))
+        text = respond(dict(method="convert", program=program, previous=source))["source"]
+        for line in ("def max_2(a, b):", "    return  99  # mine", "x = max_2(3, 1)", "robot.write( x , 1 )",
+                     "robot.write(max(5, 6), 2)"):
+            self.assertIn(line, text.splitlines())
+
     def test_a_list_that_nothing_fills_is_made_first(self):
         def step(op, *args, **more):
             return dict(op=op, args=list(args), **more)
