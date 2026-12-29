@@ -117,9 +117,16 @@ def numbered(program):
     tunings = [b["args"][1] if b["op"] == "set" else None for b in every(program)
                if b["op"] in ("set", "change") and b["args"][0] == TUNING]
     initial = bool(tunings) and needs_default(program, TUNING)
-    if initial:
-        tunings.append(440)
     fixed = [hz for hz in tunings if type(hz) in (int, float)]
+    # An event may need 440 Hz at startup, but a note after an unconditional
+    # tuning assignment in its own stack cannot still use the default.
+    after_tuning = set()
+    if initial and len(fixed) == len(tunings):
+        for stack in program:
+            for i, step in enumerate(stack["body"]):
+                if step["op"] == "set" and step["args"][0] == TUNING:
+                    after_tuning.update(id(b) for b in every(stack["body"][i + 1:]) if b["op"] == "note")
+                    break
 
     def change(block):
         if block["op"] != "note":
@@ -136,7 +143,8 @@ def numbered(program):
             factor = node("math", "exp", steps)
         else:
             factor = 2 ** ((pitch - A4) / 12)
-            if len(fixed) == len(tunings) and not any(250 <= round(hz * factor) <= 10000 for hz in fixed):
+            possible = [*fixed, 440] if initial and id(block) not in after_tuning else fixed
+            if len(fixed) == len(tunings) and not any(250 <= round(hz * factor) <= 10000 for hz in possible):
                 refuse("use a frequency of 250 to 10000 Hz", block)
         hz = node("round", node("multiply", node("variable", TUNING), factor))
         return dict(block, op="beep", args=[hz, seconds])
