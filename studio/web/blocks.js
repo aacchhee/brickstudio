@@ -413,14 +413,30 @@ function createEditor(commands, groups) {
   // Whether a stored workspace opens here with nothing left out. Blockly refuses an unknown
   // block or input. It drops an unknown field or choice without a word, so look for each one.
   function reads(data) {
-    const trial = new B.Workspace(), {SERIALIZER} = B.registry.Type;
+    const trial = new B.Workspace();
     try {
       // Check before upgrading. An upgrade may replace fields and connections entirely.
       function only(object,allowed) {
         if (!object || typeof object!=='object' || Array.isArray(object) ||
             !Object.keys(object).every(key=>allowed.includes(key))) throw Error('Unknown lesson data');
       }
-      if (!Object.keys(data).every(part => B.registry.hasItem(SERIALIZER,part))) return false;
+      // Only read workspace parts used by this editor. A registered Blockly
+      // serializer can accept future properties and silently omit them on save.
+      only(data,['blocks','workspaceComments','variables']);
+      function comment(note,extra) {
+        only(note,['text','height','width','x','y',...extra]);
+        for (const [key,value] of Object.entries(note)) {
+          const expected=['text','id'].includes(key) ? 'string' :
+            ['height','width','x','y'].includes(key) ? 'number' : 'boolean';
+          if (typeof value!==expected) throw Error('Unknown comment data');
+        }
+      }
+      for (const note of data.workspaceComments || [])
+        comment(note,['id','collapsed','editable','movable','deletable']);
+      for (const variable of data.variables || []) {
+        only(variable,['name','type','id']);
+        if (Object.values(variable).some(value=>typeof value!=='string')) return false;
+      }
       if ('blocks' in data) {
         only(data.blocks,['languageVersion','blocks']);
         if ((data.blocks.languageVersion ?? 0)!==0 || !Array.isArray(data.blocks.blocks)) return false;
@@ -432,7 +448,10 @@ function createEditor(commands, groups) {
         // All lesson fields are scalar. Blockly would silently turn [5] into 5.
         for (const value of Object.values(block.fields || {}))
           if (!['string','number','boolean'].includes(typeof value)) throw Error('Unknown field value');
-        if (block.icons?.comment) only(block.icons.comment,['text','pinned','height','width','x','y']);
+        if (block.icons) {
+          only(block.icons,['comment']);
+          if ('comment' in block.icons) comment(block.icons.comment,['pinned']);
+        }
         if ('next' in block) only(block.next,['block']);
         for (const input of Object.values(block.inputs || {})) only(input,['block','shadow']);
         if (!block.extraState && ['ev_define','ev_call'].includes(block.type)) {

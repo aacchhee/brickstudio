@@ -557,6 +557,7 @@ ui:
   finished: "Simulation finished. Nothing was sent to the EV3."
   limitReached: "The simulation reached its time limit. Try a longer preview or check what the program is waiting for."
   example: "Example ready. Choose Simulate to try it."
+  savedDraft: "Saved as a Brick Studio file. Reopen it with Open code. Shorten the program to save it as Python."
   savedLoose: "Python saved. Loose blocks stay in this tab only."
   pickerInterrupted: "Brick Studio restarted during file selection. The file operation did not finish. Try again."
   saved: "Python lesson saved."

@@ -557,6 +557,7 @@ ui:
   finished: "Simulation beendet. Es wurde nichts an den EV3 gesendet."
   limitReached: "Die Simulationszeit ist um. Wähle mehr Zeit oder prüfe, worauf das Programm wartet."
   example: "Beispiel bereit. Wähle „Simulieren“."
+  savedDraft: "Als Brick Studio-Datei gespeichert. Mit „Code öffnen“ wieder öffnen. Kürze das Programm, um es als Python zu speichern."
   savedLoose: "Python gespeichert. Lose Blöcke bleiben nur in diesem Tab."
   pickerInterrupted: "Brick Studio wurde während der Dateiauswahl neu gestartet. Der Vorgang wurde nicht abgeschlossen. Versuche es erneut."
   saved: "Python-Lektion gespeichert."

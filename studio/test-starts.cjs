@@ -373,6 +373,23 @@ async function checkRules(browser) {
         await page.evaluate(()=>studioUpdates.closing());
       }
     },
+    async 'the short note survives a change in available space'() {
+      await proved(2);
+      assert.deepEqual(await begin('full'),['active',2,0]);
+      assert.deepEqual(await begin(),installed());
+      await accept();
+      assert.deepEqual(await begin(),['active',2,0]);
+    },
+    async 'a damaged active record cannot hide a whole download'() {
+      await proved(2);
+      await offer(3);
+      await page.evaluate(()=>store((put,{active})=>{
+        active.manifest.revision+=2;
+        active.changes={};
+        put(active,'active');
+      }));
+      assert.deepEqual(await begin(),['pending',3,0]);
+    },
     async 'a slow start is only an unfinished start'() {
       await offer(2);
       await begin();
@@ -564,6 +581,7 @@ async function checkRules(browser) {
       // The first window counts until its copy has proved itself.
       assert.deepEqual(await begin(),['active',3,0]);
       for (let i=0;i<6;i++) assert.deepEqual(await begin('',other),['active',3,1]);
+      assert.equal(await accept(other),true);
       assert.deepEqual(await records(page),{active:3,starts:1});
       assert.equal(await accept(),true);
       assert.deepEqual(await begin('',other),['active',3,0]);
@@ -1022,6 +1040,8 @@ async function checkLessons(browser,only=[]) {
           {type:'ev_call',fields:{A0:'hello'},inputs:{A1:{shadow:{type:'lit_string',fields:{VALUE:'my work'}}}}}); }),
         array:change(data=>{ motor(data).inputs.A1.shadow.fields.VALUE=[5]; }),
         annotation:change(data=>{ motor(data).icons={comment:{text:'note',future:'new'}}; }),
+        workspaceNote:change(data=>{ data.workspaceComments=[{text:'note',future:'new'}]; }),
+        noteText:change(data=>{ motor(data).icons={comment:{text:{future:'new'}}}; }),
         state:change(data=>{ motor(data).extraState={future:1}; }),
         part:change(data=>{ data.future={}; }),
         damage:{blocks:5}
@@ -1184,6 +1204,12 @@ async function checkLessons(browser,only=[]) {
       assert.equal(JSON.parse((await stored())['lesson-v1']).tabs.list[0].state.code,long);
       await begin({'lesson-v1':lesson(blocks,{python:true,code:long})});
       assert.deepEqual((await editorShows()).slice(0,3),['my_lesson.py',true,long]);
+      await page.evaluate(()=>$('save').onclick());
+      const backup=await page.evaluate(()=>sent.find(entry=>entry.method==='export'));
+      assert.equal(JSON.parse(backup.source).code,long);
+      await begin({});
+      await page.evaluate(async backup=>{ window.chosen=backup; await $('open').onclick(); },backup);
+      assert.equal((await editorShows())[2],long);
     },
     async 'the notice fits on a phone and a tablet'() {
       const list=['one','two','three'].map(name=>({name:name+' with a rather long name.py',dirty:false,state:{python:false,code:'',blocks:unknown}}));

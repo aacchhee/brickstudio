@@ -557,6 +557,7 @@ ui:
   finished: "Simuleringen er ferdig. Ingenting ble sendt til EV3."
   limitReached: "Tiden for simuleringen er ute. Velg lengre tid eller sjekk hva programmet venter på."
   example: "Eksemplet er klart. Velg Simuler."
+  savedDraft: "Lagret som en Brick Studio-fil. Åpne den med Åpne kode. Kort ned programmet for å lagre det som Python."
   savedLoose: "Python er lagret. Løse blokker finnes bare i denne fanen."
   pickerInterrupted: "Brick Studio startet på nytt mens du valgte fil. Handlingen ble ikke fullført. Prøv igjen."
   saved: "Python-leksjonen er lagret."

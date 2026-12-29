@@ -203,9 +203,11 @@ window.studioUpdates = (() => {
     },PATIENCE);
     const {id,starts,fault}=unfinished(found);
     const noted=copy=>id===copy.id ? {...copy,starts,fault} : {...copy,starts:0};
-    for (const slot of slots) {
+    // If the newer record is damaged, try the other slot in this same start.
+    const newest=version(found.pending)>version(found.active) ? 'pending' : 'active';
+    for (const slot of [newest,newest==='active' ? 'pending' : 'active']) {
       const stored=found[slot];
-      if (version(stored)<=(slot==='pending' ? version(found.active) : installed.revision)) continue;
+      if (!slots.includes(slot) || version(stored)<=installed.revision) continue;
       try { return noted({...stored,id:await verify(stored),slot}); }
       catch {
         // Another window may have repaired it while we checked its bytes.
@@ -231,6 +233,8 @@ window.studioUpdates = (() => {
     try {
       // While one window tries a new copy, a second one opens a copy that has worked before.
       if (!await alone) return await select(['active']);
+      // A short note from a full store still counts when space has returned.
+      if (localStorage.getItem('start-unfinished')) return local;
       let record=await select(['pending','active'],true);
       if (record.starts) {
         // The last start did not end well. Look for a repaired version before this copy runs again.
@@ -253,7 +257,6 @@ window.studioUpdates = (() => {
       // elsewhere. If this start does not end well either, the installed copy is next.
       record=await select(['active']);
       if (record.slot) {
-        if (localStorage.getItem('start-unfinished')) return local;
         localStorage.setItem('start-unfinished','1');
         fallback=true;
       }
@@ -278,6 +281,7 @@ window.studioUpdates = (() => {
   // The copy has proved itself. It becomes the active one, also when another
   // window gave up on it meanwhile.
   async function accept(record) {
+    if (!await alone) return;
     ticket=null;
     fallback=false;
     // End the count also when there is no room to keep the copy.

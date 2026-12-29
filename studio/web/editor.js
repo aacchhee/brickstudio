@@ -684,7 +684,18 @@ async function start() {
     files.add('my_lesson.py',() => fill(result));
     status(t('newReady'));
   });
+  const tooLong = text => text.length>40000 && Array.from(text).length>40000;
+  // A large draft may be editable even though the compiler cannot read it.
+  // Use the same portable workspace as the recovery notice, with its own name.
+  async function saveDraft() {
+    if (actionStart!==stopCount) return;
+    const name=files.name, source=JSON.stringify({...capture(),tabs:{current:0,list:[{name,dirty:true}]}});
+    if (source.length>5*1024*1024) throw Error(t('tooLarge'));
+    await send('export',{source,name:name.replace(/\.py$/i,'')+'-studio.py'});
+    status(t('savedDraft'));
+  }
   $('save').onclick = action(async () => {
+    if (python && tooLong($('code').value)) return saveDraft();
     editor.checkWorkspace();
     const raw = python && await checkSource();
     // The file also runs in other Python editors. The lines for that stay out of the student's way here.
@@ -693,6 +704,7 @@ async function start() {
     const {source} = await send('wrap',{source:result.source});
     // A native picker must never open over the result of a physical Stop.
     if (actionStart!==stopCount) return;
+    if (tooLong(source)) return saveDraft();
     const {name} = await send('export',{source,name:files.name});
     const loose = editor.loose().length > 0;
     files.saved(name, loose);
@@ -709,7 +721,7 @@ async function start() {
       reopen(programs);
       return;
     }
-    if (file.source.length>40000 && Array.from(file.source).length>40000) throw Error(t('tooLarge'));
+    if (tooLong(file.source)) throw Error(t('tooLarge'));
     const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;
