@@ -6,7 +6,8 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 
 - Test any infrared remote button for **pressed** or **released** on channels 1–4. Choose **while** or **until** on the repeat block. The EV3 allows extra time for the infrared sensor to change modes.
 - Search a list, add its values, find the largest or smallest value, or drop decimals. If a block edit would rewrite your Python layout, you can cancel before saving.
-
+- Notes and rests start at 120 BPM. Use **Set tempo** to change the speed of the music.
+- Record selected lesson variables and event markers alongside sensor readings in one CSV file.
 - Preview notes on the piano at the selected length and tempo, set A4 once for the tune, and adjust steering and speed in the new panel.
 - On Windows, choose your paired EV3 from a list. **Advanced** still accepts the brick ID. Both apps keep the Bluetooth connection open for Run and Stop. Select the battery and **Disconnect** before switching devices.
 - **Drive until** and **Run motor until** stop when their condition becomes true. If that never happens the robot can keep moving. Include a time limit and keep **Back** on the EV3 within reach.
@@ -14,6 +15,8 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 - Open **Build guides** inside either app. Tap **← Editor** to return to the same lesson. Pictures load as needed. For a classroom without internet, open **Offline guides** in the reader and choose **Download all guides**. Check the remaining size first and keep the app open until it confirms completion. **Update guides** reuses saved pictures. **Remove downloads** keeps your programs. External source links still open a browser.
 
 ## Before you update
+
+**Earlier preview users need to install the new Android or Windows app once.** The recorder uses a new format for sending programs to the brick runner. Older apps keep their working editor and compiler when the website offers this format. Future compatible updates still arrive automatically.
 
 **Android users upgrading from v0.2.1 or a test build should save every tab as a Python file outside the app first.** Use **Save code**, then check the files in Documents. Android rejects an update signed with a different key. Install over an existing preview signed with the same key. If Android reports a signature conflict, check your backup before removing the old installation and use **Open code** after reinstalling. Uninstalling clears the workspace and settings.
 

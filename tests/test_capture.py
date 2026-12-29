@@ -111,6 +111,19 @@ class CaptureTests(TestCase):
                 with self.assertRaisesRegex(ValueError, "captureVariables"):
                     respond(dict(method="compile", **lesson, capture=options | change))
 
+    def test_recording_keeps_timing_and_student_variables_in_both_editors(self):
+        source = ("score = 0\nrobot.note('C4', 60 / tempo_bpm)\nrobot.mark(1)\n"
+                  "tempo_bpm = 60\nrobot.wait(60 / tempo_bpm)")
+        blocks = respond(dict(method="convert", source=source))["program"]
+        for lesson in (dict(source=source), dict(program=blocks)):
+            result = respond(dict(method="simulate", **lesson))
+            self.assertEqual(result["events"][-1], [0.5, "mark", 1])
+            self.assertEqual(result["seconds"], 1.5)
+            options = dict(CONFIG, variables=["score"], events=True)
+            plan = respond(dict(method="compile", **lesson, capture=options, prepare=True))["compiled"]
+            self.assertEqual(plan["settings"], dict(options, only=False))
+            self.assertEqual(plan["version"], 3)
+
     def test_python_locals_stay_private_after_note_conversion(self):
         source = "def play():\n    tone = 0.2\n    robot.note('C4', tone)\nplay()"
         self.assertEqual(respond(dict(method="recordable", source=source))["variables"], {})

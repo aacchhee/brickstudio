@@ -53,6 +53,7 @@ async function check(browser) {
   };
   const manifest=await open(file);
   assert.equal(manifest.library,fs.readFileSync('requirements.txt','utf8').split(/\r?\n/)[0].split('@').pop());
+  assert.equal(manifest.execution,3);
   await save();
   await open(file);
   await verify();
@@ -63,18 +64,32 @@ async function check(browser) {
     const prior=await open(old);
     assert.ok(prior.revision<manifest.revision);
     await save();
+    const feed=page.waitForResponse(origin+'manifest.json');
     online=true;
     await open(old);
     online=false;
-    const update=await page.evaluate(async()=>(await store()).pending?.manifest);
-    assert.equal(update?.revision,manifest.revision);
-    assert.equal(update.library,manifest.library);
-    await open(old);
-    assert.equal(await page.evaluate(async()=>(await store()).active?.manifest.revision),manifest.revision);
-    await verify();
+    const published=await (await feed).json();
+    for (const key of ['revision','library','execution','bridge'])
+      assert.equal(published[key],manifest[key],key);
+    if (prior.execution!==manifest.execution) {
+      // Old runner formats cannot run recordings with variables and markers.
+      assert.equal(await page.evaluate(async()=>!!(await store()).pending),false);
+      await open(old);
+      assert.equal(await page.evaluate(async()=>!!(await store()).active),false);
+      assert.equal(await page.evaluate(()=>$('code').value),lesson);
+      console.log(platform,'previous preview kept its working compiler and lesson');
+    } else {
+      const update=await page.evaluate(async()=>(await store()).pending?.manifest);
+      assert.equal(update?.revision,manifest.revision);
+      assert.equal(update.library,manifest.library);
+      await open(old);
+      assert.equal(await page.evaluate(async()=>(await store()).active?.manifest.revision),manifest.revision);
+      await verify();
+      console.log(platform,'previous preview applied the compatible public feed');
+    }
     await open(file);
     await verify();
-    console.log(platform,'previous preview applied the public feed and kept the lesson through replacement');
+    console.log(platform,'lesson survived app replacement');
   }
   await context.close();
 }

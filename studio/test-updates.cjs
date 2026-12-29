@@ -128,7 +128,7 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
       assert.equal(result,expected);
     }
     for (const bad of [{revision:seed.revision-1},{revision:seed.revision},{bridge:0},
-      {execution:2},{execution:undefined},{library:'old'},{library:'f'.repeat(40)},{files:{}}]) {
+      {execution:1},{execution:2},{execution:4},{execution:undefined},{library:'old'},{library:'f'.repeat(40)},{files:{}}]) {
       await offer({...next,...bad},seed.revision);
       assert.deepEqual(feed.requests,['manifest.json']);
     }
