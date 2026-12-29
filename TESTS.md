@@ -1,6 +1,6 @@
 # Offline test suites
 
-- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/69a03bafeff4b122b3788beaf9475ae8acec11e3/tests) checks
+- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/38ce01c76bef76bb4656650c05bfa3a154b5de54/tests) checks
   commands, device protocols, the inspector, logic, loop limits, motion,
   programs, readings, rehearsal, robot behavior, runtime and upload.
 - [EV3 Models](https://github.com/aacchhee/ev3-models/tree/main/tests) checks
@@ -56,7 +56,7 @@ connecting to a brick. The installed WebView checks also exercise the
 piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
-[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/69a03bafeff4b122b3788beaf9475ae8acec11e3/ev3libs/testing.py).
+[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/38ce01c76bef76bb4656650c05bfa3a154b5de54/ev3libs/testing.py).
 The workflows run Python suites in normal and optimized mode. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 
