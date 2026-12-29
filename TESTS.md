@@ -16,6 +16,8 @@
   the panel for direction and speed,
   step reviews, AI feedback and the full offline website. Android runs unit and
   emulator tests. Windows opens the packaged app and compiles the chime.
+- [Reports](report) checks the service that turns a report from a guide into a GitHub
+  issue, against a stand-in for GitHub.
 
 Shared simulator and wire fixtures live in
 [ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/main/ev3libs/testing.py).
