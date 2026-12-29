@@ -84,8 +84,9 @@ available. Tap the percentage to show the zoom controls. Tap the middle button
 to reset to 100%.
 
 Tap the coloured symbol beside the model name to read the status of this version.
-For guides awaiting confirmation, **I built it** and **Report a problem** are at
-the bottom. For a problem, check the step number before opening the report on GitHub.
+At the last building step, every guide asks whether the build worked. Choose
+**I built it** or **Report a problem**. For a problem, check the step number before
+opening the report on GitHub.
 
 ### Enterprise and Discovery
 
