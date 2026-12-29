@@ -137,6 +137,13 @@ function rover(id) {
   }));
 }
 
+// The card opens the version that has come furthest. These checks read the author's own pages.
+async function openOriginal(book) {
+  await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+  await book.locator('#variantsTab').click();
+  await book.locator('[data-version="simple-sugo"]').click();
+}
+
 // A language chosen while the editor still loads, as on a slow school network, stays chosen.
 async function checkEarlyLanguage(browser,root) {
   const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});
@@ -810,7 +817,7 @@ async function checkTabletGuide(page,root) {
     // A robot shows its picture once it has a drawn guide of ours.
     const drawn=fs.existsSync('studio/guides/own/gyro-boy');
     assert.equal(await book.locator('#portrait img').count(),Number(drawn));
-    assert.equal(await book.locator('#mark').getAttribute('data-colour'),drawn ? 'yellow' : 'red');
+    assert.equal(await book.locator('#mark').getAttribute('data-colour'),drawn ? 'yellow' : 'white');
     await book.locator('#ideasTab').click();
     assert.ok(await book.locator('#ideas li').count()>=3);
     await book.locator('#list').click();
@@ -844,7 +851,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('#downloadGuides').filter({hasText:'Could not save all pictures'}).waitFor();
     await page.waitForFunction(async file=>!!(await caches.match(file)),root+'editor/'+guideFiles[1]);
     missingPicture=null;
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('#savePictures').click();
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
@@ -858,7 +865,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('#list').click();
     await book.locator('#downloadGuides').click();
     await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor({timeout:180000});
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('.sheetPreview img').evaluate(img=>img.decode());
     await book.locator('#savePictures').click();
@@ -889,7 +896,7 @@ async function checkTabletGuide(page,root) {
     await page.locator('.nav-link').filter({hasText:'Build guides'}).click();
     // A reload still shows that everything is stored.
     await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor();
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('#savePictures').filter({hasText:'✓'}).waitFor();
     await book.locator('#list').click();
@@ -922,7 +929,7 @@ async function checkTabletGuide(page,root) {
     await book.locator('header #lang').selectOption('en');
     await book.locator('html[lang="en"]').waitFor();
     await book.locator('#list').click();
-    await book.locator('[data-id="simple-sugo"]').dispatchEvent('click');
+    await openOriginal(book);
     await book.locator('#startBuild').click();
     await book.locator('#seePage').click();
     await book.locator('#page').fill('12');

@@ -60,7 +60,7 @@ async function checkOverview(book,id) {
   assert.equal(await book.locator('#workshop').isVisible(),false,id);
   assert.equal(await start.getAttribute('aria-current'),'step',id);
   assert.ok((await book.locator('#summary').textContent()).trim(),id);
-  if (statusOf(id)?.colour!=='red') {
+  if (['green','yellow'].includes(statusOf(id)?.colour)) {
     assert.equal(await book.locator('#portrait img').count(),1,id);
     assert.ok([3,4].includes(await book.locator('#features li').count()),id);
   }
@@ -105,7 +105,7 @@ async function checkCompactGuide(book) {
         return [
           controls.every(control=>control.getAttribute('aria-label') && control.scrollWidth<=control.clientWidth+1),
           row.every(rect=>visible(rect) && onRow(rect,row[0])),
-          feedback.every(rect=>visible(rect) && onRow(rect,feedback[0])),
+          feedback.length===2 && feedback.every(visible),
           [...document.querySelectorAll('#guideWiring,#ports div,#attribution,#modelDirectory')].every(item=>{
             const rect=item.getBoundingClientRect();
             return rect.left>=0 && rect.right<=viewport+1 && item.scrollWidth<=item.clientWidth+1;
@@ -154,7 +154,8 @@ async function checkCompactGuide(book) {
     const panel=book.locator('#'+await tab.getAttribute('aria-controls'));
     const bounds=await panel.boundingBox();
     const bottom=bounds.y+bounds.height;
-    for (const secondary of ['#modelDirectory','#builtIt','#problem'])
+    // The question about the build stands in the last step itself.
+    for (const secondary of ['#modelDirectory',...id==='buildTab' ? [] : ['#builtIt','#problem']])
       assert.ok((await book.locator(secondary).boundingBox()).y>bottom,id+' '+secondary);
     assert.equal(await toggle.isVisible(),id==='buildTab');
     assert.equal(await ports.isVisible(),id==='buildTab');
@@ -247,7 +248,7 @@ async function checkCompactGuide(book) {
 }
 
 // The list shows one row of each kind, so tests open a robot with an event instead of a visible click.
-// Colours come with words, and a report leaves nothing to type.
+// Marks come with words, and a report leaves nothing to type.
 async function checkReports(book) {
   // Simulate three results for one family without changing the published evidence.
   const original=await book.evaluate(()=>{
@@ -277,19 +278,28 @@ async function checkReports(book) {
   assert.match(report.searchParams.get('body'),/discovery-range · discovery · [a-f0-9]{7} · yellow/);
   await book.locator('#closeReport').click();
   await book.locator('#list').click();
-  const words={green:/^(Follows the official manual|Built with real bricks)/,
-    yellow:/^Our steps, checked but unbuilt/,red:/^Incomplete or unverified/};
+  const words={green:'Built with real bricks',yellow:'Checked, not built yet',red:'Not checked yet',white:'Original guide only'};
   for (const [colour,text] of Object.entries(words)) {
     await book.locator('#colour').selectOption(colour);
     const marks=await book.locator('#cards .mark').evaluateAll(all=>all.map(mark=>mark.getAttribute('aria-label')));
-    assert.ok(marks.length && marks.every(mark=>text.test(mark)),colour);
+    assert.ok(marks.length && marks.every(mark=>mark===text),colour);
+    if (colour==='white') continue;
     assert.equal(await discovery.locator('.mark').getAttribute('data-colour'),colour);
     await discovery.dispatchEvent('click');
     assert.equal(await book.locator('#mark').getAttribute('data-colour'),colour);
     await book.locator('#list').click();
     assert.equal(await book.locator('#cards .grid>button').count(),marks.length);
   }
-  await book.locator('#colour').selectOption('');
+  // Only a guide that is not checked yet warns, in one sentence.
+  for (const [version,warns] of [['discovery',true],['discovery-range',false],['discovery-dual',false]]) {
+    await book.locator('#colour').selectOption('');
+    await discovery.dispatchEvent('click');
+    await book.locator('#variantsTab').click();
+    await book.locator('[data-version='+version+']').click();
+    assert.equal(await book.locator('#unchecked').isVisible(),warns,version);
+    if (warns) assert.equal(await book.locator('#unchecked').textContent(),'This guide is not checked yet. Some steps may not fit.');
+    await book.locator('#list').click();
+  }
   await book.locator('#kit').selectOption('core');
   // Basic and range need just one Core Set. Dual needs an extra colour sensor.
   assert.equal(await discovery.locator('.mark').getAttribute('data-colour'),'yellow');
@@ -396,8 +406,8 @@ async function checkReports(book) {
   await book.locator('#list').click();
   await book.setViewportSize(oldSize);
   await openRobot(book,'homi3',false);
-  assert.equal(await book.locator('#mark').textContent(),"Follows the official manual");
-  assert.equal(await book.locator('#problem').isVisible(),false);
+  assert.equal(await book.locator('#mark').textContent(),"Original guide only");
+  assert.equal(await book.locator('#problem').isVisible(),true);
   // The overview names the set to have ready. The steps leave the room to the drawing.
   assert.equal(await book.locator('#variantsTab').isVisible(),false);
   assert.match(await book.locator('#needs').innerText(),/^Base set\s+Home Set 31313\s+Batteries\s+Best with the rechargeable battery/);
@@ -412,8 +422,7 @@ async function checkReports(book) {
     return url.searchParams;
   };
   {
-      // Only a guide that is not green yet asks for reports.
-      const id=['gyro-boy',...inventory.map(item=>item.id)].find(id=>statusOf(id)?.colour!=='green' && (models[id] || lessons[id]));
+      const id=inventory.map(item=>item.id).find(id=>statusOf(id).colour==='green' && models[id] && !models[id].variantOf);
       const steps=book.locator('#stepNumber'), {colour,text}=statusOf(id);
       await openRobot(book,id);
       assert.equal(await book.locator('#mark').getAttribute('data-colour'),colour);
@@ -686,11 +695,11 @@ async function checkStepPage(book) {
   // A display model is only built, so its report does not ask about moving or programs.
   for (const [id,answers] of [['quadcopter',2],['driving-base',4]]) {
     await open(id);
-    // A green guide asks for no reports.
-    if (statusOf(id).colour==='green') {
-      assert.equal(await book.locator('#feedback').isVisible(),false);
-      continue;
-    }
+    // The finished robot is the moment to tell, so the question stands beside the last building step.
+    const place=()=>book.evaluate(()=>!!document.querySelector('#workshop #feedback.done'));
+    assert.equal(await place(),false,id);
+    await book.locator('#stepNumber').evaluate(steps=>{ steps.selectedIndex=steps.dataset.built-1; steps.onchange(); });
+    assert.equal(await place(),true,id);
     await book.locator('#builtIt').click();
     assert.equal(await book.locator('#reportTicks input').count(),answers,id);
     await book.locator('#closeReport').click();
@@ -824,6 +833,13 @@ module.exports=async book=>{
   assert.match(await book.locator('#cards .grid small').first().innerText(),/^Easy/);
   await book.locator('#clear').click();
   await kinds.first().click();
+  // Words that no name or summary has still find their robots.
+  for (const [word,ids] of [['sumo',['simple-sugo','triple-torque','sambot','flipper-sumo','four-wheel-sumo']],['grip',['robot-arm','gripp3r']],['сумо',['sambot']]]) {
+    await book.locator('#find').fill(word);
+    const found=await book.locator('#cards [data-id]').evaluateAll(cards=>cards.map(card=>card.dataset.id));
+    for (const id of ids) assert.ok(found.includes(id),word+' '+id);
+  }
+  await book.locator('#clear').click();
   assert.equal(await book.locator('#others').count(),0);
   assert.equal(await book.locator('#moreRobots').textContent(),'More proprietary robots');
   assert.equal(await book.locator('#moreRobots').getAttribute('href'),'proprietary.html?lang=en');
@@ -841,7 +857,10 @@ module.exports=async book=>{
     return [img.closest('button').dataset.id,img.getAttribute('src'),img.naturalWidth,img.naturalHeight];
   })));
   for(const [id,file,w,h] of pictures){
-    const [expected,width,height]=cardPicture(id);
+    // A card shows the version that has come furthest, which can have drawings of its own.
+    const order=['green','yellow','red','white'], sure=id=>order.indexOf(statusOf(id).colour);
+    const [best]=[id,...own.filter(other=>models[other].variantOf===id)].sort((a,b)=>sure(a)-sure(b));
+    const [expected,width,height]=cardPicture(best);
     assert.equal(file,expected,id);
     if (width) assert.deepEqual([w,h],[width,height],id);
     else assert.ok(Math.max(w,h)>=1000,id);
@@ -869,9 +888,9 @@ module.exports=async book=>{
   const external=require('./guides/proprietary/links.json');
   const drafts=require('./guides/work-in-progress.json');
   assert.ok(external.length && Object.keys(drafts).length);
-  // Only a guide that still waits for its steps has no picture, and its mark is red.
+  // Only a robot without steps of ours has no picture.
   assert.deepEqual(await book.locator('#cards .grid button:not(:has(.portrait))').evaluateAll(all=>all.filter(card=>
-    card.querySelector('.mark').dataset.colour==='red').map(card=>card.dataset.id).sort()),
+    card.querySelector('.mark').dataset.colour==='white').map(card=>card.dataset.id).sort()),
     publicIds.filter(id=>!cardPicture(id)).sort());
   for (const id of [...external.map(row=>row.id),...Object.keys(drafts)]) assert.ok(!published.includes(id),id);
   assert.deepEqual(published.sort(),publicIds.sort());
