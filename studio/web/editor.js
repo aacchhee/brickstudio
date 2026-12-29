@@ -6,7 +6,7 @@ const samples = {
   loops:"for _ in range(3):\n    robot.drive(0, 1, 'seconds', 20)\n    robot.drive(100, 0.5, 'rotations', 20)",
   message:"with robot.start():\n    robot.broadcast_wait('go')\n    robot.led('green')\nwith robot.receive('go'):\n    robot.image('smile')\n    robot.beep(523, 0.15)"
 };
-let editor, files, problems, python = false, busy = false, ticket = 0, connected = null;
+let editor, files, problems, kept, python = false, busy = false, ticket = 0, connected = null;
 let activeRun, stopping=false, stopCount=0, runId=0;
 const requests = new Map();
 window.complete = (id, result) => {
@@ -552,19 +552,24 @@ async function start() {
     });
   }
   problems = installProblems();
-  let saved;
+  create();
+  // Nothing in a stored lesson may keep the editor from opening.
+  let programs = [], stuck = false;
   try {
+    programs = sortPrograms(editor.reads);
     lastWorkspace=localStorage.getItem('lesson-v1');
-    saved=JSON.parse(lastWorkspace);
-  } catch {}
-  files = installFiles({tabs:saved?.tabs, capture, persist, renamed:name => status(name), show(state) {
-    editor.restore(state.blocks);
-    $('code').value = state.code;
-    switchTo(state.python);
+  } catch { stuck = true; } // Then persist() never replaces the stored lesson.
+  const saved = programs.find(program => program.current) || programs[0];
+  function show({blocks,code,python}) {
+    editor.restore(blocks);
+    $('code').value = code;
+    switchTo(python);
+  }
+  files = installFiles({programs, open:programs.indexOf(saved), capture, persist, renamed:name => status(name), show(state) {
+    show(state);
     welcome();
     status(files.name);
   }});
-  create();
   // The banner and footer can both wrap without a window resize.
   let unseen = false;
   new ResizeObserver(([{contentRect}]) => {
@@ -610,19 +615,30 @@ async function start() {
     };
     apply();
   });
-  if (saved?.blocks) {
-    editor.restore(saved.blocks);
-    $('code').value = saved.code;
+  // Returns whether the device keeps these programs together with the others.
+  function reopen(programs) {
+    for (const {name,dirty,state} of programs) files.add(name,() => show(state),dirty);
+    status(t('restored'));
+    return persist();
+  }
+  kept = installKept({stuck, reads:data => editor.reads(data), open:reopen, async save(name,source) {
+    await send('export',{source,name});
+    status(t('saved'));
+  }});
+  if (saved) {
+    show(saved.state);
     // Earlier versions put the lines for other Python editors into every program. Take them out once.
     if (!localStorage.getItem('own-code-v1')) {
-      const plain = async source => (await send('unwrap',{source})).source;
-      $('code').value = await plain(saved.code || '');
+      // A text that the compiler refuses stays as it is.
+      const plain = source => send('unwrap',{source}).then(result => result.source,() => source);
+      $('code').value = await plain(saved.state.code);
       await files.rewrite(plain);
+      switchTo(python);
     }
-    switchTo(saved.python);
-    if (!saved.tabs && !localStorage.getItem('lesson-tabs')) files.restored();
   } else {
-    editor.load(initial.program);
+    // With a lesson put aside, start with an empty program instead of the first example.
+    if (kept.any) fill(await send('convert',{source:'pass'}));
+    else editor.load(initial.program);
     known = meaning();
     files.starter();
   }
@@ -689,6 +705,14 @@ async function start() {
   $('open').onclick = action(async () => {
     const file = await send('open');
     if (foreignLesson(file.source)) throw Object.assign(Error(t('notPython')),{key:'notPython'});
+    // A program that was put aside and saved as a file still has its blocks.
+    let programs;
+    try { programs = programsIn(file.source); } catch {}
+    if (programs) {
+      if (!programs.every(({state}) => editor.reads(state.blocks))) throw Error(t('keptAside',{name:file.name}));
+      reopen(programs);
+      return;
+    }
     const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;

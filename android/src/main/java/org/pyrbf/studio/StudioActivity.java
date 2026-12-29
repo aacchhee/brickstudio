@@ -198,6 +198,8 @@ public final class StudioActivity extends Activity {
                     return !"file:///android_asset/reader.html".equals(
                         r.getUrl().buildUpon().clearQuery().fragment(null).build().toString());
                 }
+                // The editor reloads itself to go back to a working copy or to try again.
+                if (EDITOR.equals(r.getUrl().toString())) return false;
                 // Links such as where to get an AI key open in the browser.
                 if (r.hasGesture() && "https".equals(r.getUrl().getScheme())) {
                     try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); }

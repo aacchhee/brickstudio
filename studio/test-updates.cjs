@@ -3,11 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'), path=require('node:path');
-const {createHash}=require('node:crypto');
-const {pathToFileURL}=require('node:url');
-const origin='https://aacchhee.github.io/brickstudio/app-v1/';
-const file=pathToFileURL(path.join(__dirname,'dist/native-editor/index.html')).href;
-const hash=b=>createHash('sha256').update(b).digest('hex');
+const {publisher,checkRules,checkStarts,checkLessons,file,hash}=require('./test-starts.cjs');
 const python=process.env.STUDIO_PYTHON || process.env.PYTHON ||
   ['Scripts/python.exe','bin/python'].map(bin=>path.join(__dirname,'../.venv',bin)).find(fs.existsSync) ||
   (process.platform==='win32'?'python':'python3');
@@ -68,8 +64,11 @@ async function guideRace(browser) {
   const browser=await chromium.launch({channel:'chromium'});
   try {
     await guideRace(browser);
-    for (const platform of ['windows','android']) await checkUpdates(browser,platform);
+    // Each has a browser context, and so a store, of its own.
+    await Promise.all(['windows','android'].map(platform=>checkUpdates(browser,platform)));
+    await Promise.all([checkRules(browser),checkLessons(browser)]);
   } finally { await browser.close(); }
+  await checkStarts();
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
 async function checkUpdates(browser,platform) {
@@ -90,24 +89,12 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     await page.addInitScript(platform=>{
       if (platform==='windows') window.pywebview={api:{request:window.parsePlans}};
       else window.mobile={request(id,raw){window.parsePlans(raw).then(answer=>window.complete(id,answer));}};
+      // The quiet seconds after a start are the subject of another test.
+      const wait=window.setTimeout;
+      window.setTimeout=(action,ms,...rest)=>wait(action,ms===5000 ? 50 : ms,...rest);
     },platform);
-    let manifest=null, requests=[];
-    const parts=new Map();
-    await page.route(/^https?:/,route=>{
-      const url=route.request().url();
-      if (!url.startsWith(origin)) return route.abort();
-      const name=url.slice(origin.length);
-      requests.push(name);
-      const headers={'Access-Control-Allow-Origin':'*'};
-      if (name==='manifest.json') {
-        if (manifest==='offline') return route.abort();
-        if (!manifest) return route.fulfill({headers,status:404,body:process.env.STUDIO_OLD_FEED ?
-          fs.readFileSync(process.env.STUDIO_OLD_FEED) : 'Not Found'});
-        return route.fulfill({headers,json:manifest});
-      }
-      if (!parts.has(name)) return route.abort();
-      return route.fulfill({headers,body:parts.get(name)});
-    });
+    const feed=publisher(), {parts}=feed;
+    await page.route(/^https?:/,feed.serve);
     async function launch() {
       await page.goto(file);
       await page.waitForFunction(()=>document.documentElement.dataset.engine==='wasm',null,{timeout:60000});
@@ -123,7 +110,7 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     }
     assert.deepEqual(await launch(),[0,6,1]);
     assert.equal(await updated(),false);
-    assert.deepEqual(requests,['manifest.json']);
+    assert.deepEqual(feed.requests,['manifest.json']);
     const seed=await page.evaluate(()=>studioSeed.manifest);
     const editor=Buffer.from(await page.evaluate(()=>studioSeed.data['editor.js']),'base64');
     const script=Buffer.concat([editor,Buffer.from('\nwindow.revisionTest=1;')]);
@@ -133,11 +120,11 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     next.files['editor.js']=[hash(script),script.length];
     parts.set(name,script);
     async function offer(m,expected) {
-      requests=[];
-      manifest=m;
+      feed.requests=[];
+      feed.manifest=m;
       const result=await page.evaluate(async()=>{
         const u=studioUpdates;
-        try { await u.accept(u.local); } catch {}
+        try { await u.refresh(u.local); } catch {}
         return (await u.select()).manifest.revision;
       });
       assert.equal(result,expected);
@@ -145,11 +132,11 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     for (const bad of [{revision:seed.revision-1},{revision:seed.revision},{bridge:0},
       {execution:2},{execution:undefined},{library:'old'},{library:'f'.repeat(40)},{files:{}}]) {
       await offer({...next,...bad},seed.revision);
-      assert.deepEqual(requests,['manifest.json']);
+      assert.deepEqual(feed.requests,['manifest.json']);
     }
     parts.set(name,Buffer.alloc(script.length));
     await offer(next,seed.revision);
-    assert.deepEqual(requests,['manifest.json',name]);
+    assert.deepEqual(feed.requests,['manifest.json',name]);
     parts.set(name,script);
     const missing=structuredClone(next);
     missing.files['compiler.zip']=[hash('missing'),7];
@@ -160,14 +147,14 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     next.files['compiler.zip']=[hash(archive),archive.length];
     parts.set(hash(archive)+'.bin',archive);
     await offer(next,next.revision);
-    assert.deepEqual(requests,['manifest.json',hash(archive)+'.bin',name]);
+    assert.deepEqual(feed.requests,['manifest.json',hash(archive)+'.bin',name]);
     assert.equal(await page.evaluate(()=>window.revisionTest),undefined);
-    manifest='offline';
+    feed.manifest='offline';
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     assert.equal(await updated(),true);
     assert.deepEqual(probes,[{execution:1}]);
-    manifest={...seed,revision:seed.revision+1};
+    feed.manifest={...seed,revision:seed.revision+1};
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.revision),next.revision);
     // Promote a second working version, reusing the stored compiler.
@@ -175,31 +162,19 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     parts.set(hash(second)+'.bin',second);
     next.files['editor.js']=[hash(second),second.length];
     next.revision++;
-    requests=[];
-    manifest=next;
+    feed.requests=[];
+    feed.manifest=next;
     assert.deepEqual(await launch(),[1,6,1]);
-    assert.deepEqual(requests,['manifest.json',hash(second)+'.bin']);
-    manifest='offline';
+    assert.deepEqual(feed.requests,['manifest.json',hash(second)+'.bin']);
+    feed.manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
-    // A slower window that selected an earlier pending bundle cannot
-    // overwrite the newer active slot or delete a different pending one.
-    manifest=next;
-    const stale=await page.evaluate(async()=>{
-      const u=studioUpdates, current=await u.select();
-      const old={...current,slot:'pending',manifest:{...current.manifest,revision:current.manifest.revision-1}};
-      await u.accept(old);
-      await u.reject({...old,slot:'active'});
-      return (await u.select()).manifest.revision;
-    });
-    assert.equal(stale,next.revision);
     // An identical publication still prevents rollback to intervening bytes.
     next.revision+=2;
     await offer(next,next.revision);
     await offer({...seed,revision:next.revision-1},next.revision);
-    manifest='offline';
+    feed.manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
-    const oldWrite=await page.evaluate(async()=>(await studioUpdates.select()).writeId);
     // A damaged local copy must not block a repair from the same publication.
     await page.evaluate(()=>new Promise((resolve,reject)=>{
       const db=indexedDB.open('brick-studio-runtime',1);
@@ -215,25 +190,21 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
       };
       db.onerror=()=>reject(db.error);
     }));
-    manifest=next;
+    feed.manifest=next;
     assert.deepEqual(await launch(),[0,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'pending');
-    manifest='offline';
+    feed.manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
-    await page.evaluate(async writeId=>{
-      const active=await studioUpdates.select();
-      await studioUpdates.reject({...active,writeId});
-    },oldWrite);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
-    // Correct checksum but not a working compiler. Discard it after startup fails.
+    // Correct checksum but not a working compiler. Discard it after two starts fail.
     const broken=Buffer.from('invalid archive');
-    manifest=structuredClone(next);
-    manifest.revision++;
-    manifest.files['compiler.zip']=[hash(broken),broken.length];
+    feed.manifest=structuredClone(next);
+    feed.manifest.revision++;
+    feed.manifest.files['compiler.zip']=[hash(broken),broken.length];
     parts.set(hash(broken)+'.bin',broken);
     assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'pending');
-    manifest='offline';
+    feed.manifest='offline';
     assert.deepEqual(await launch(),[2,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     // Reject a mismatched library label and an otherwise working compiler
@@ -248,12 +219,12 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
         parts.set(hash(bad)+'.bin',bad);
       }
       await offer(candidate,candidate.revision);
-      manifest='offline';
+      feed.manifest='offline';
       assert.deepEqual(await launch(),[2,6,1]);
       assert.equal(await updated(),true);
       assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.library),next.library);
       await offer(candidate,next.revision);
-      assert.deepEqual(requests,['manifest.json']);
+      assert.deepEqual(feed.requests,['manifest.json']);
     }
     assert.ok(probes.at(-1).error);
     // A stale editor must not pair its code with another window's filename.
@@ -274,6 +245,8 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
         switchTo(true);
       });
     });
+    // The browser hands the change over to the first window a moment later.
+    await page.waitForFunction(()=>localStorage.getItem('lesson-v1').includes('drive.py'));
     assert.equal(await page.evaluate(()=>{
       $('code').value='robot.wait(3)';
       files.touch();

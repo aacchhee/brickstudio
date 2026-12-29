@@ -5,6 +5,12 @@ window.studioUpdates = (() => {
   const origin = 'https://aacchhee.github.io/brickstudio/app-v1/';
   const {manifest:installed,data} = window.studioSeed;
   const names = Object.keys(installed.files);
+  // Starts in a row that may end before the copy has proved itself. An active
+  // copy has worked before, so closing the app early must not lose it so soon.
+  const tries = {pending:2,active:5};
+  // The store gets this long for each answer while the app starts, and a minute later on.
+  const PATIENCE = 6000;
+  const sleep = ms => new Promise(resolve=>setTimeout(resolve,ms));
   const decode = name => {
     const raw = atob(data[name]);
     const result = new Uint8Array(raw.length);
@@ -31,42 +37,74 @@ window.studioUpdates = (() => {
     return manifest.library+':'+names.map(name=>manifest.files[name][0]).join('');
   }
   const seedId=validate(installed);
-  const database = new Promise((resolve,reject)=>{
+  const local={manifest:installed,changes:{},id:seedId};
+  // STUDIO.md has the table of states and events. The store holds
+  // pending   a new copy, not yet proved
+  // active    the last copy that proved itself
+  // trial     the unfinished starts in a row of the copy that ran last
+  // rejected  copies that failed with an error, by content
+  // skipped   the last publication given up after unfinished starts
+  const keys=['pending','active','trial','rejected','skipped'];
+  const database=Promise.race([new Promise((resolve,reject)=>{
     const request=indexedDB.open('brick-studio-runtime',1);
     request.onupgradeneeded=()=>request.result.createObjectStore('bundles');
     request.onsuccess=()=>resolve(request.result);
     request.onblocked=()=>resolve(null);
     request.onerror=()=>reject(request.error);
-  }).catch(()=>null);
-  async function store(action) {
+  }),sleep(PATIENCE)]).catch(()=>null);
+  async function transact(work,patience=60000) {
     const db=await database;
     if (!db) throw Error('Storage unavailable');
-    return new Promise((resolve,reject)=>{
+    await new Promise((resolve,reject)=>{
       const tx=db.transaction('bundles','readwrite');
-      const request=action(tx.objectStore('bundles'));
-      tx.oncomplete=()=>resolve(request?.result);
+      tx.oncomplete=resolve;
       tx.onabort=()=>reject(tx.error);
+      setTimeout(()=>{
+        reject(Error('Storage does not answer'));
+        try { tx.abort(); } catch { /* It has ended. */ }
+      },patience);
+      work(tx.objectStore('bundles'));
     });
   }
-  // Several desktop windows may start at once. Check both slots in the
-  // same write transaction as the change, after any downloads or boot tests.
-  function change(action) {
-    return store(s=>{
-      const pending=s.get('pending'), active=s.get('active'), rejected=s.get('rejected');
-      rejected.onsuccess=()=>action(s,pending.result,active.result,rejected.result);
-    });
+  // Several windows may start at once, so read and write in one transaction. A record that
+  // cannot be read ends it. That record must not hide the others or keep later versions out,
+  // so remove it and begin again.
+  async function change(action,patience) {
+    for (let rounds=keys.length;;rounds--) {
+      const found={}, unreadable=[];
+      let left=keys.length, answer;
+      try {
+        await transact(s=>{
+          for (const key of keys) {
+            const request=s.get(key);
+            request.onsuccess=()=>{
+              found[key]=request.result;
+              if (!--left) answer=action(s,found);
+            };
+            // When a transaction ends early, that says nothing about the records it still had to read.
+            request.onerror=()=>{ if (request.error.name!=='AbortError') unreadable.push(key); };
+          }
+        },patience);
+        return answer;
+      } catch (error) {
+        if (!rounds || !unreadable.length) throw error;
+        await transact(s=>{ for (const key of unreadable) s.delete(key); },patience);
+      }
+    }
   }
+  // A record of an earlier app counts as none.
   function version(record) {
     return record?.seed===seedId && Number.isSafeInteger(record.manifest?.revision)
       ? record.manifest.revision : installed.revision;
   }
   function same(stored,record) {
     return stored?.seed===seedId && stored.writeId===record.writeId &&
-      version(stored)===record.manifest.revision &&
-      validate(stored.manifest)===record.id;
+      version(stored)===record.manifest.revision;
   }
+  const refused=({rejected})=>[].concat(rejected||[]);
+  const givenUp=({skipped})=>skipped?.seed===seedId && Number.isSafeInteger(skipped.revision) ? skipped.revision : 0;
+  // Compare every changed file with the manifest. Returns the identity of the copy.
   async function verify(record) {
-    if (!record || record.seed!==seedId || record.manifest.revision<=installed.revision) return null;
     const id=validate(record.manifest);
     for (const name of names) {
       const [digest,size]=record.manifest.files[name];
@@ -74,33 +112,13 @@ window.studioUpdates = (() => {
       const bytes=record.changes[name];
       if (bytes.byteLength!==size || await hash(bytes)!==digest) throw Error('Bad update');
     }
-    return {...record,id};
+    return id;
   }
-  const local={manifest:installed,changes:{},id:seedId};
   function bytes(record,name) {
     if (record.manifest.files[name][0]===installed.files[name][0]) return decode(name);
     // The compiler worker takes ownership of its buffers. Keep the verified
     // copy intact for promotion to active and for later incremental updates.
     return record.changes[name].slice();
-  }
-  async function read(slot) {
-    let stored;
-    try {
-      stored=await store(s=>s.get(slot));
-      return await verify(stored);
-    } catch {
-      // A damaged entry must not block a fresh copy of the same release.
-      // Another window may have repaired it while we checked its bytes.
-      if (stored?.writeId && stored.seed===seedId) {
-        try {
-          await change((s,queued,active)=>{
-            const latest=slot==='pending'?queued:active;
-            if (latest?.writeId===stored.writeId) s.delete(slot);
-          });
-        } catch { /* Continue with the installed version. */ }
-      }
-      return null;
-    }
   }
   async function download(path,max,signal) {
     const response=await fetch(origin+path,{cache:'no-store',redirect:'error',credentials:'omit',
@@ -117,15 +135,20 @@ window.studioUpdates = (() => {
     return new Uint8Array(await new Blob(parts).arrayBuffer());
   }
   async function refresh(current) {
+    if (!await database) return;
     const controller=new AbortController();
-    const timer=setTimeout(()=>controller.abort(),45000);
+    const limit=ms=>setTimeout(()=>controller.abort(),ms);
+    let timer=limit(10000);
     try {
-      if (!await database) return;
       const manifest=JSON.parse(new TextDecoder().decode(await download('manifest.json',24000,controller.signal)));
+      clearTimeout(timer);
+      timer=limit(40000);
       const id=validate(manifest);
       // Even identical bytes advance the publication revision. Otherwise
       // a delayed older manifest with different bytes could supersede it.
-      if (manifest.revision<=current.manifest.revision || id===await store(s=>s.get('rejected'))) return;
+      const wanted=found=>!refused(found).includes(id) &&
+        manifest.revision>Math.max(version(found.pending),version(found.active),givenUp(found));
+      if (!await change((s,found)=>wanted(found))) return;
       const changes={};
       for (const name of names) {
         const [digest,size]=manifest.files[name];
@@ -135,34 +158,117 @@ window.studioUpdates = (() => {
       }
       const pending={seed:seedId,manifest,changes,writeId:crypto.randomUUID()};
       await verify(pending);
-      await change((s,queued,active,rejected)=>{
-        if (manifest.revision>Math.max(version(queued),version(active)) && rejected!==id)
-          s.put(pending,'pending');
-      });
+      await change((s,found)=>{ if (wanted(found)) s.put(pending,'pending'); });
     } finally { clearTimeout(timer); }
   }
-  async function select() {
-    const candidate=await read('pending');
-    const active=await read('active');
-    if (candidate && (!active || candidate.manifest.revision>active.manifest.revision))
-      return {...candidate,slot:'pending'};
-    return active ? {...active,slot:'active'} : local;
+  // One check for each start. It needs neither the editor nor a copy that works.
+  let checking;
+  const check=current=>checking ||= refresh(current).catch(()=>{ /* Offline, or nothing to use. */ });
+
+  // Only one window at a time counts its starts. The system frees this lock
+  // when the window closes, reloads or crashes.
+  let release=()=>{};
+  const alone=Promise.race([new Promise(resolve=>{
+    navigator.locks.request('brick-studio-start',{ifAvailable:true},lock=>{
+      resolve(Boolean(lock));
+      if (lock) return new Promise(end=>{ release=end; });
+    }).catch(()=>resolve(true));
+  }),sleep(PATIENCE).then(()=>true)]).catch(()=>true);
+
+  // The newest whole copy with its unfinished starts, or else the installed one.
+  async function select(slots=['pending','active']) {
+    const found=await change((s,found)=>found,PATIENCE);
+    const noted=copy=>{
+      const {seed,id,starts,fault}=found.trial || {};
+      return seed===seedId && id===copy.id && Number.isSafeInteger(starts) ? {...copy,starts,fault} : {...copy,starts:0};
+    };
+    for (const slot of slots) {
+      const stored=found[slot];
+      if (version(stored)<=(slot==='pending' ? version(found.active) : installed.revision)) continue;
+      try { return noted({...stored,id:await verify(stored),slot}); }
+      catch {
+        // Another window may have repaired it while we checked its bytes.
+        await change((s,now)=>{ if (same(now[slot],stored)) s.delete(slot); },PATIENCE);
+      }
+    }
+    return noted(local);
   }
+  // A start that hangs cannot report itself. Write it down before any of the
+  // copy runs, and take the note away once the copy has proved itself.
+  async function start() {
+    // Leave localStorage alone until the database has answered. Before that
+    // the page can get a storage that is not connected to the device.
+    if (!await database) return local;
+    try {
+      let record=await select();
+      // While one window tries a new copy, a second one opens a copy that has worked before.
+      if (!await alone) return record.slot==='pending' ? await select(['active']) : record;
+      if (record.starts>=tries[record.slot]) {
+        const {revision}=record.manifest;
+        await change((s,found)=>drop(s,found,record),PATIENCE);
+        // Only a later publication is fetched again, then also with the same files.
+        await change((s,found)=>s.put({seed:seedId,revision:Math.max(givenUp(found),revision)},'skipped'),PATIENCE)
+          .catch(()=>{ /* No room, so the same one cannot come back either. */ });
+        record=await select();
+      }
+      if (record.starts) {
+        // The last start did not end well. Look for a repaired version before this copy runs again.
+        await Promise.race([check(record),sleep(record.starts>1 ? 60000 : 10000)]);
+        record=await select();
+      }
+      try {
+        await change(s=>s.put({seed:seedId,id:record.id,starts:record.starts+1},'trial'),PATIENCE);
+        return record;
+      } catch { /* No room for the note. */ }
+      // Then a new copy waits. One that has worked before still opens, with a smaller note
+      // elsewhere. If this start does not end well either, the installed copy is next.
+      record=await select(['active']);
+      if (record.slot) {
+        if (localStorage.getItem('start-unfinished')) return local;
+        localStorage.setItem('start-unfinished','1');
+      }
+      return record;
+    } catch { return local; }
+  }
+  function drop(s,found,record) {
+    if (same(found[record.slot],record)) s.delete(record.slot);
+    s.delete('trial');
+  }
+  // The copy has proved itself. It becomes the active one, also when another
+  // window gave up on it meanwhile.
   async function accept(record) {
-    if (record.slot==='pending') await change((s,queued,active)=>{
-      if (!same(queued,record) || version(active)>=record.manifest.revision) return;
-      s.put({manifest:record.manifest,changes:record.changes,seed:seedId,writeId:crypto.randomUUID()},'active');
-      s.delete('rejected');
-      s.delete('pending');
-    });
-    await refresh(record);
-  }
-  async function reject(record) {
-    await change((s,queued,active)=>{
-      if (!same(record.slot==='pending'?queued:active,record)) return;
-      s.delete(record.slot);
-      s.put(record.id,'rejected');
+    // End the count also when there is no room to keep the copy.
+    await change((s,{trial})=>{ if (trial?.id===record.id) s.delete('trial'); }).catch(()=>{});
+    try { localStorage.removeItem('start-unfinished'); } catch { /* Not available. */ }
+    release();
+    if (record.slot) await change((s,found)=>{
+      if (version(found.active)<record.manifest.revision)
+        s.put({manifest:record.manifest,changes:record.changes,seed:seedId,writeId:crypto.randomUUID()},'active');
+      if (same(found.pending,record)) s.delete('pending');
+      if (refused(found).includes(record.id)) s.put(refused(found).filter(id=>id!==record.id),'rejected');
     });
   }
-  return {select,bytes,accept,reject,local};
+  // The start failed or ran out of time. Returns whether to open again without asking.
+  // After an error the same copy gets one more try. The second error in a row
+  // refuses a downloaded copy until its files change. Running out of time only
+  // counts as an unfinished start, because a slow device can do that to a good copy.
+  async function fail(record,tooSlow) {
+    const counts=await alone;
+    release();
+    if (!counts || tooSlow) return false;
+    try {
+      return await change((s,found)=>{
+        if (!record.fault) s.put({seed:seedId,id:record.id,starts:record.starts+1,fault:1},'trial');
+        else if (record.slot) {
+          drop(s,found,record);
+          s.put([...refused(found).filter(id=>id!==record.id),record.id].slice(-20),'rejected');
+        }
+        return !record.fault || Boolean(record.slot);
+      },PATIENCE);
+    } catch {
+      // No room. This start is noted all the same, so the same copy cannot fail for ever.
+      return Boolean(record.slot);
+    }
+  }
+  return {start,bytes,check,accept,fail,select,refresh,local};
 })();
