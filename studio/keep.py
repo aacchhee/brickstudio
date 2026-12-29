@@ -12,8 +12,8 @@ from textwrap import indent
 import tokenize
 
 from .comments import preserve, tokens
-from .language import (HEAD, TAIL, meaning, natural, numbered_names, prepared, render, stacks_of, tidy, to_python,
-                       validate, with_lists, written)
+from .language import (HEAD, TAIL, distinct, meaning, natural, needed, numbered_names, prepared, render, stacks_of,
+                       tidy, to_python, validate, with_lists, written)
 from .reader import main_guard
 
 
@@ -26,24 +26,33 @@ def edited(program, previous):
     validate(program)
     if not previous or not previous.strip():
         return to_python(program, bare=True)
-    own, steps = with_lists(program), prepared(program)
-    plain, new = written(steps, bare=not is_wrapped(previous)), numbered_names(own)
-    # A new name rewrites every line that holds it. Try the student's own names first.
-    for attempt in (own, steps) if new else (steps,):
+    own = with_lists(program)
+    plain, new = written(prepared(program), bare=not is_wrapped(previous)), numbered_names(own)
+    goal, notes = meaning(plain, new), comments(previous)
+
+    def kept(names):
+        """The student's text with the changes, if it means the same with these new names."""
         try:
-            text = Text(previous).revise(attempt)
-            if meaning(text, new) == meaning(plain, new) and comments(text) == comments(previous):
-                return text
+            text = Text(previous).revise(distinct(own, names))
+            return text if meaning(text, new) == goal and comments(text) == notes else None
         except (Lost, ValueError, SyntaxError, tokenize.TokenError):
-            pass
-    return preserve(previous, plain)
+            return None
+
+    # A new name rewrites every line that holds it, so the text gets as few as possible.
+    text = kept({})
+    if text is None and new and kept(new) is not None:
+        text = kept(needed(new, kept))
+    return text if text is not None else preserve(previous, plain)
 
 
 def keeps(source):
     """Whether a change in blocks leaves the other lines of this text alone."""
     try:
         text = Text(source)
-        return text.revise(text.program) == source
+        # Blocks get a function of their own for each list that is given to a function.
+        functions = {n.name for n in ast.walk(ast.parse(source)) if isinstance(n, ast.FunctionDef)}
+        return all(s["args"][0] in functions for s in text.program if s["op"] == "define") and text.revise(
+            text.program) == source
     except (Lost, ValueError, SyntaxError, tokenize.TokenError):
         return False
 

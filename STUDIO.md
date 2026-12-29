@@ -71,7 +71,7 @@ if __name__ == "__main__":
 
 1. The editor shows only the student's own lines, whether the program starts in blocks or in Python. The frame above (import, `@classroom`, `def lesson` and the last two lines) is never added there.
 2. A pasted or opened program that has a frame of its own keeps it.
-3. After a visit to the blocks, only lines that were changed there are written anew. Comments, blank lines and quotes stay. If a program can't be kept that way, Studio says so before it switches. [keep.py](studio/keep.py) does this and reads its result again, so the text always means the same as the blocks.
+3. After a visit to the blocks, only lines that were changed there are written anew. Comments, blank lines and quotes stay. If a program can't be kept that way, Studio says so before it switches. A program that gives a list to a function is one of these, because blocks need a copy of the function for each list. [keep.py](studio/keep.py) does this and reads its result again, so the text always means the same as the blocks.
 4. **Save code** puts the frame around the program, so that the file also runs here. Brick Studio takes it off when it opens the file.
 
 **Run Python File** executes all top-level code in the file. Use it only for trusted scripts. To read a student's file as a lesson, use **Simulate the current Studio lesson** in Run and Debug from this trusted checkout, or use the installed environment in a terminal.

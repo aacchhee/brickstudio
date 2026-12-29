@@ -238,7 +238,7 @@ function createEditor(commands, groups) {
     displayText:({block}) => say(block),
     preconditionFn:({block}) => pack().symbols[block.type.slice(3)] ? 'enabled' : 'hidden'});
 
-  const own = installOwnBlocks(workspace,blocks);
+  const own = installOwnBlocks(workspace,commands);
   function stack(body) {
     return body?.length ? {block:body.reduceRight((next,b) => encode(b, next), null)} : undefined;
   }

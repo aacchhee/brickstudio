@@ -16,7 +16,6 @@ from .reader import MODULES
 
 
 HEAD = "from studio import classroom, ClassroomRobot\n\n\n@classroom\ndef lesson(robot: ClassroomRobot):\n"
-SHOWN = {"text", "a", "b"}       # inputs that take any value, as in robot.write(text)
 DEFAULT_INPUT = BLOCKS["call"]["args"]["arguments"]
 LIST_READERS = {"contains", "find", "total", "lowest", "highest"}
 TAIL = '\n\n\nif __name__ == "__main__":\n    lesson.run()\n'
@@ -53,7 +52,12 @@ def natural(program, steps=None):
             return v
         if v["op"] == "result":
             return applied(v)
-        return dict(v, args=[value(x) if key not in SHOWN else stated(x) for key, x in zip(keys(v), v["args"])])
+        return dict(v, args=inputs(v))
+
+    def inputs(step):
+        """In a condition "a or b" can stand as it is."""
+        return [(value if key == "condition" or step["op"] in ("and", "or", "not") else stated)(v)
+                for key, v in zip(keys(step), step["args"])]
 
     def stated(v):
         """In Python "a or b" is one of the two values. The block says yes or no."""
@@ -68,14 +72,12 @@ def natural(program, steps=None):
             values[-1:] = values[-1]["args"]
         if name in callable_ and (len(wanted) == len(values) or not wanted and packed in ("", DEFAULT_INPUT)):
             return {"op": "apply", "args": [name, *(map(stated, values) if wanted else ())]}
-        return {"op": b["op"], "args": [name, value(packed)]}
+        return {"op": b["op"], "args": [name, stated(packed)]}
 
     def body(blocks):
         out = []
         for b in blocks:
-            new = applied(b) if b["op"] == "call" else dict(b, args=[
-                stated(x) if b["op"] in ("set", "return") or key in SHOWN else value(x)
-                for key, x in zip(keys(b), b["args"])])
+            new = applied(b) if b["op"] == "call" else dict(b, args=inputs(b))
             for field in ("body", "otherwise"):
                 if field in b:
                     new[field] = body(b[field])
@@ -91,7 +93,7 @@ def natural(program, steps=None):
         return body(steps)
     out = []
     for stack in program:
-        new = dict(stack, body=body(stack["body"]), args=list(map(value, stack["args"])))
+        new = dict(stack, body=body(stack["body"]), args=inputs(stack))
         if stack["op"] == "define":
             elsewhere = {b["args"][0] for b in every([s for s in program if s is not stack])
                          if b["op"] in ("set", "change", "variable")}
@@ -128,20 +130,20 @@ def lists_read(steps):
     return {b["args"][-1] for b in steps if b["op"] in LIST_READERS}
 
 
-def renamed(value, stack, new):
+def renamed(value, inputs, place, new):
     """A copy with new names. The keys say what a name stands for, and in which function if it is an input."""
     if not isinstance(value, dict):
         return value
-    out = dict(value, args=[renamed(v, stack, new) for v in value["args"]])
+    out = dict(value, args=[renamed(v, inputs, place, new) for v in value["args"]])
     for kind, names in NAMES.items():
         at = names.get(value["op"])
         if at is not None:
             name = value["args"][at]
-            place = stack["args"][0] if kind == "variable" and name in inputs_of(stack) else None
-            out["args"][at] = new.get((kind, place, name), name)
+            owner = place if kind == "variable" and name in inputs else None
+            out["args"][at] = new.get((kind, owner, name), name)
     for field in ("body", "otherwise"):
         if field in value:
-            out[field] = [renamed(b, stack, new) for b in value[field]]
+            out[field] = [renamed(b, inputs, place, new) for b in value[field]]
     return out
 
 
@@ -156,12 +158,15 @@ NAMES = {"variable": {"set": 0, "change": 0, "variable": 0},
 
 
 def distinct(program, new):
-    """The same steps with the new names."""
+    """The same steps with the new names. Some of the functions may have theirs already."""
+    old = {name: key[2] for key, name in new.items() if key[0] == "function"}
     out = []
     for stack in program:
-        fresh = renamed(stack, stack, new)
+        inputs = inputs_of(stack)
+        place = old.get(stack["args"][0], stack["args"][0]) if stack["op"] == "define" else None
+        fresh = renamed(stack, inputs, place, new)
         if stack["op"] == "define":
-            fresh["args"][1] = ", ".join(new.get(("variable", stack["args"][0], p), p) for p in inputs_of(stack))
+            fresh["args"][1] = ", ".join(new.get(("variable", place, p), p) for p in inputs)
         out.append(fresh)
     return out
 
@@ -206,6 +211,20 @@ def meaning(source, new=()):
     return sorted(map(render, distinct(stacks, new) if new else stacks))
 
 
+def needed(new, right):
+    """The new names that a text cannot do without. With all of them it is right."""
+    groups = [list(new)]
+    while groups:
+        group = groups.pop()
+        fewer = {key: name for key, name in new.items() if key not in group}
+        if right(fewer):
+            new = fewer
+        elif len(group) > 1:
+            half = len(group) // 2
+            groups += [group[half:], group[:half]]
+    return new
+
+
 def prepared(program):
     """The steps that the text spells out. They mean the same as the blocks.
 
@@ -228,14 +247,15 @@ def prepared(program):
 
     try:
         goal = read(new)
-    except (ValueError, SyntaxError):
-        return program      # Another step is the reason that the text cannot be read.
-    needed = {} if right({}) else dict(new)
-    for key in list(needed):
-        fewer = {k: name for k, name in needed.items() if k != key}
-        if right(fewer):
-            needed = fewer
-    return distinct(program, needed)
+    except (ValueError, SyntaxError) as error:
+        # Another step is the reason that the text cannot be read. The reader must find that one.
+        try:
+            read({})
+        except (ValueError, SyntaxError) as other:
+            if str(other) == str(error):
+                return program
+        return distinct(program, new)
+    return distinct(program, needed(new, right))
 
 
 def with_lists(stacks):

@@ -275,6 +275,20 @@ if __name__ == "__main__":
                 text = respond(dict(method="convert", program=program, previous=source))["source"]
                 self.assertEqual(text, source.replace("robot.wait(1)", "robot.wait(3)\nrobot.write(int(3.5), 4)"))
 
+    def test_an_input_keeps_its_name_when_its_block_gets_another(self):
+        def step(op, *args, **more):
+            return dict(op=op, args=list(args), **more)
+        x, larger = step("variable", "x"), step("most", 1, 2)
+        text = to_python([step("start", body=[step("set", "x", 1), step("write", larger, 1), step("call", "max", 3)]),
+                          step("define", "max", "x", body=[step("write", x, 2)])], bare=True)
+        self.assertIn("def max_2(x):", text)
+        # Text cannot say "remainder of a text". The reader must meet that step, not a wrong name.
+        text = to_python([step("start", body=[step("append", 1, "s"), step("write", step("item", 1, "s"), 1)]),
+                          step("define", "show", "s", body=[step("write", step("total", "s"), 1), step(
+                              "write", step("mod", step("join", "a", "b"), 2), 2)])], bare=True)
+        with self.assertRaisesRegex(ValueError, "f-string"):
+            from_python(text)
+
     def test_a_list_that_nothing_fills_is_made_first(self):
         def step(op, *args, **more):
             return dict(op=op, args=list(args), **more)

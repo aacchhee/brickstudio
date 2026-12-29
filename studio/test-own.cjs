@@ -156,6 +156,15 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   assert.equal(await page.inputValue('#ownName'),'go_around');
   await page.click('#ownCancel');
 
+  // A name that Python uses for something else is refused. A name that only a block has is free.
+  await edit();
+  for (const [name,free] of [['wait',false],['max',false],['find',true],['tally',true]]) {
+    await page.fill('#ownName',name);
+    assert.equal(await page.isEnabled('#ownDone'),free,name);
+  }
+  await page.click('#ownCancel');
+  await closed();
+
   // A rename follows into the inputs used inside the block.
   const wait = async () => (await read()).find(b => b.op === 'define').body[0].args[0];
   assert.deepEqual(await wait(),{op:'variable',args:['side']});

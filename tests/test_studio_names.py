@@ -1,11 +1,11 @@
 """Every name in every role: blocks, Python, a saved file, the simulator and Check must agree.
 
 One name is used for a variable, a list, a My Block and an input at the same time, in all
-combinations. The suite takes a sample of them. python tests/test_studio_names.py 0 4 runs
-the first of four parts of the whole set.
+combinations, or two names each stand for several things. The suite takes a sample of them.
+python -m tests.test_studio_names 0 4 runs the first of four parts of the whole set.
 """
 
-from itertools import product
+from itertools import chain, product
 import sys
 import unittest
 
@@ -83,6 +83,48 @@ def lessons():
             yield lesson(name, *options, kind, wheels=i % 2)
 
 
+PAIRS = (("max", "x"), ("x", "x_2"), ("max", "max_2"), ("list", "sum"), ("int", "time"), ("score", "greet"), ("g", "g_x"),
+         ("classroom", "lesson"), ("Zähler", "Za\u0308hle"), ("tick", "max"))
+ROLES = tuple(product((False, True), repeat=4))      # variable, list, My Block, input of the other's My Block
+
+
+def pair(names, roles, event):
+    """Two names. Each stands for several things, and each has a My Block that uses the other."""
+    start, stacks = [], []
+    for i, (name, other, (variable, items, block, _), (*_, given)) in enumerate(zip(
+            names, names[::-1], roles, roles[::-1])):
+        read = step("variable", name)
+        if variable:
+            start += [step("set", name, i + 5), step("change", name, 2)]
+        if items:
+            start += [step("append", i + 1, name), step("append", 9, name)]
+            start.append(step("write", step("find", 9, name), 1))
+        # The input of this My Block has the other name.
+        body = [step("write", step("variable", other), 2)] if given else []
+        if variable:
+            body += [step("change", name, 1), step("write", read, 3)]
+        if items:
+            body.append(step("write", step("highest", name), 4))
+        body.append(step("return", step("or", step("variable", other), step("less", 2, 1)) if given else 3))
+        if block:
+            stacks.append(step("define", name, other if given else "", body=body))
+            start.append(step("write", step("or", step("result", name, 4 if given else ""), step("greater", 1, 2)), 5))
+            start.append(step("write", step("result", name, 0 if given else ""), 6))
+        if variable:
+            start.append(step("write", step("most", read, 1), 7))
+        if items:
+            start.append(step("write", step("contains", read if variable else 2, name), 8))
+    if event:
+        start.append(step("broadcast_wait", names[0]))
+        stacks.append(step("receive", names[0], body=[b for b in start if b["op"] == "write"]))
+    return [step("start", body=start), *stacks]
+
+
+def pairs():
+    for names, first, second, event in product(PAIRS, ROLES, ROLES, (False, True)):
+        yield pair(names, (first, second), event)
+
+
 def reply(method, **request):
     return respond(dict(method=method, **request))
 
@@ -150,11 +192,17 @@ class EveryName(unittest.TestCase):
                 with self.subTest(program=program):
                     self.assertEqual(faults(program), [])
 
+    def test_a_sample_of_two_names(self):
+        for i, program in enumerate(pairs()):
+            if i % 251 == 0:
+                with self.subTest(program=program):
+                    self.assertEqual(faults(program), [])
+
 
 if __name__ == "__main__":
     part, parts = map(int, sys.argv[1:])
     count = bad = 0
-    for i, program in enumerate(lessons()):
+    for i, program in enumerate(chain(pairs(), lessons())):
         if i % parts == part:
             count += 1
             try:
