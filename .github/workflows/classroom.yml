@@ -27,7 +27,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-models
-          ref: 1576fcd4f621afd45b081fc401c5398e63cbf668
+          ref: a987442b3462a79bb9e8c91b7e41d6c11ab4377d
           path: .deps/ev3-models
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
@@ -49,3 +49,4 @@ jobs:
       - run: node studio/test-updates.cjs
       - run: node classroom/test.cjs
       - run: node --test report/test.mjs
+      - run: node report/test-form.cjs
