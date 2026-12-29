@@ -326,9 +326,12 @@ function createEditor(commands, groups) {
       }
     }
     let {args} = b;
-    if (b.op === 'until' && args[0]?.op === 'not') {
+    // Match the Python writer. A literal or another "not" would be simplified
+    // by the while menu and change the structure of an untouched lesson.
+    const inner = b.op === 'until' && args[0]?.op === 'not' && args[0].args[0];
+    if (inner?.op && inner.op !== 'not') {
       fields.MODE = 'while';
-      ({args} = args[0]);
+      args = [inner];
     }
     const defaults = Object.values(blocks[b.op].args);
     args.forEach((v,i) => {

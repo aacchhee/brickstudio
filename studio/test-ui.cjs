@@ -668,6 +668,15 @@ let browser, page, file;
   assert.deepEqual(far.tones,[true,true,false]);
   assert.deepEqual(far.modes,["while not robot.pressed(1, 'pressed'):","while robot.pressed(1, 'pressed'):",'while True:','while not True:']);
   assert.equal(far.old,'remote_is');
+  for (const test of ['not not False','not not not (n < 2)','not not True']) {
+    const source = 'n = 0\nwhile '+test+':  # loop\n    n += 1\n';
+    const roundTrip = await page.evaluate(async source => {
+      const {program} = await send('convert',{source});
+      editor.load(program);
+      return {original:program, restored:editor.read()};
+    },source);
+    assert.deepEqual(roundTrip.restored,roundTrip.original,test);
+  }
   assert.deepEqual(far.picture,['red up','red down','blue up','blue down','beacon']);
   // Searching and adding up a list, and int(), from blocks to Python and back.
   const lists = await page.evaluate(async () => {
