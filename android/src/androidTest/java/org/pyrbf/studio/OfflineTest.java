@@ -681,6 +681,17 @@ public final class OfflineTest {
         }
     }
 
+    // Going back to a working copy and Try again reload from inside the page.
+    @Test public void theEditorCanReloadItself() throws Exception {
+        try (var app = fresh()) {
+            eval(app, "window.previousPage = true; location.reload()");
+            until(app, READY + " && !window.previousPage");
+            // The new page has its own channel to Android.
+            eval(app, "studioCore.verifyRunner().then(() => window.answered = true)");
+            until(app, "window.answered === true");
+        }
+    }
+
     @Test public void editorUsesEmbeddedPythonOffline() throws Exception {
         try (var app = fresh()) {
             eval(app, "document.getElementById('scale').click();document.getElementById('larger').click()");
