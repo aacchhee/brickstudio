@@ -14,7 +14,7 @@ const RAW='https://raw.githubusercontent.com/aacchhee/ev3-models/main/robots/';
 const issueOf=(hours,body='',login='guide-reports[bot]')=>({created_at:new Date(Date.now()-hours*36e5).toISOString(),body,user:{login},labels:[],
   html_url:'https://github.com/aacchhee/ev3-models/issues/9'});
 let sent, reports;
-globalThis.fetch=async(url,{method,headers,body})=>{
+globalThis.fetch=async(url,{method,headers,body}={})=>{
   if (url.startsWith(RAW)) {
     const list=lists[url.slice(RAW.length).replace('/profile.json','')];
     return list ? Response.json(list) : new Response('404: Not Found',{status:404});
@@ -55,6 +55,9 @@ test('keeps strangers\' words inside a code block',async()=>{
   const [,inside,...rest]=created().body.split('```');
   assert.equal(rest.length,1);
   assert.match(inside,/^text\nhi @aacchhee ''' # big <img/);
+  // The first link gives the issue its robot label, so ours stands before theirs.
+  await send({...good,note:'https://github.com/aacchhee/ev3-models/tree/main/robots/rac3r'});
+  assert.equal(created().body.match(/https:\/\/github\.com\/[^\s<>)\]]+/)[0],'https://github.com/aacchhee/ev3-models/tree/main/robots/bobb3e');
   assert.ok(!/[\u202E]/.test(inside) && inside.split('\n').every(line=>line.length<=81));
 });
 test('refuses everything else without asking GitHub',async()=>{
@@ -88,16 +91,18 @@ test('says note where the guide has notes',async()=>{
   assert.equal(created().title,'Problem: bobb3e · overview');
 });
 test('stops reading a body that is too long',async()=>{
-  let read=0;
+  let read=0, left=false;
   const body=new ReadableStream({pull(stream) {
     read++;
     stream.enqueue(new Uint8Array(1000));
     if (read===1000) stream.close();
-  }});
+  },cancel() { left=true; }});
   assert.equal((await handle(new Request('https://reports.example/',{method:'POST',body,duplex:'half'}),{app})).status,400);
-  assert.ok(read<10,read+' parts read');
-  const told={method:'POST',headers:new Headers({'content-length':'200000000'}),get body() { throw Error('read'); }};
+  assert.ok(left && read<10,read+' parts read');
+  let touched=0;
+  const told={method:'POST',headers:new Headers({'content-length':'200000000'}),get body() { touched++; return new Blob([JSON.stringify(good)]).stream(); }};
   assert.equal((await handle(told,{app})).status,400);
+  assert.equal(touched,0);
   // The longest report that the form can send.
   assert.equal((await send({...good,note:'\u0001"\\'.repeat(99)+'end'})).status,201);
 });
@@ -139,15 +144,31 @@ test('says so when GitHub does not answer',async()=>{
   assert.equal(failed.status,502);
   assert.equal(failed.headers.get('access-control-allow-origin'),'*');
 });
-test('does not wait for GitHub for ever',{timeout:5000},async()=>{
+// A limit that is missing shows as an answer that never comes, and that must not hang the test itself.
+const soon=async answer=>{
+  let timer;
+  const late=new Promise((_,reject)=>{ timer=setTimeout(()=>reject(Error('No answer after 2 seconds')),2000); });
+  try { return await Promise.race([answer,late]); } finally { clearTimeout(timer); }
+};
+test('does not wait for GitHub for ever',async()=>{
   const real=globalThis.fetch;
-  for (const silent of ['raw.githubusercontent.com','api.github.com']) {
-    globalThis.fetch=(url,init)=>url.includes(silent) ? new Promise((_,reject)=>init.signal.addEventListener('abort',()=>reject(init.signal.reason))) : real(url,init);
-    // Something has to keep the test running, because the time limit alone does not.
-    const running=setInterval(()=>{},50);
-    const answer=await send(good,{wait:100});
-    clearInterval(running);
-    assert.equal(answer.status,502,silent);
+  try {
+    for (const silent of ['raw.githubusercontent.com','/installation','/access_tokens','/issues?','/issues']) {
+      const mute=url=>silent==='/issues' ? url.endsWith(silent) : url.includes(silent);
+      globalThis.fetch=(url,init={})=>!mute(url) ? real(url,init) :
+        new Promise((_,reject)=>init.signal?.addEventListener('abort',()=>reject(init.signal.reason)));
+      assert.equal((await soon(send(good,{wait:100}))).status,502,silent);
+    }
+  } finally {
+    globalThis.fetch=real;
   }
-  globalThis.fetch=real;
+});
+test('does not wait for the end of a report for ever',async()=>{
+  let left=false;
+  const body=new ReadableStream({start:stream=>stream.enqueue(new TextEncoder().encode(JSON.stringify(good))),cancel() { left=true; }});
+  sent=[];
+  const answer=await soon(handle(new Request('https://reports.example/',{method:'POST',body,duplex:'half'}),{app,wait:100}));
+  assert.equal(answer.status,400);
+  assert.ok(left);
+  assert.equal(sent.length,0);
 });

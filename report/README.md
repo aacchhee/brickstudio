@@ -20,11 +20,14 @@ Every report gets the label **to be confirmed**. The GitHub button in the guide 
    - Turn off builds for other branches than `main`.
    - Under the Worker's Settings, Variables and Secrets, add two values of the type **Secret**:
      `GITHUB_APP_ID` with the Client ID, and `GITHUB_APP_KEY` with the whole text of the `.pem` file.
-4. **Guide.** Put the Worker's address into `REPORTS` in `studio/guides/reader.js` of ev3-models.
+4. **Apps.** The Android and Windows apps show the guide in a closed frame that lets nothing out by itself. Add the Worker's
+   address to the content policy in `studio/reader-frame.js`, as `connect-src https://...; `, and release the apps.
+   An app without it, also every app that is already installed, goes on showing only the GitHub button.
+5. **Guide.** Put the Worker's address into `REPORTS` in `studio/guides/reader.js` of ev3-models.
    While it is empty, the guide shows only the GitHub button. The website is built from one fixed commit of ev3-models,
    so the form appears when that commit is moved to one with the address. `studio/stage-dependencies.cjs` and the
    workflows name it.
-5. Send one report from a guide and close the issue it opens.
+6. Send one report from a guide on the website and one from an app, and close the issues they open.
 
 The key has no end date. If it ever leaks, delete it on the bot's page, generate a new one and replace the secret.
 To stop all reports at once, suspend the bot's installation or empty `REPORTS`.
@@ -34,7 +37,10 @@ To stop all reports at once, suspend the bot's installation or empty `REPORTS`.
 Known ticks, a step or note number, and at most 300 characters of text. The robot and guide must stand in the robot's
 `profile.json` on the main branch of ev3-models, so a new robot needs no change here.
 The text goes into a code block, where GitHub makes no links, pictures or mentions.
-A report that is sent again because the answer got lost opens no second issue.
+A report that is sent again because the answer got lost normally opens no second issue. This check is soft too: a report
+that comes again while the first one is still on its way to GitHub can open two.
+The service does not know how many steps a guide has, so somebody who writes to it without the form can name a step
+that does not exist.
 
 All readers together can send about 20 reports a minute and 50 a day. Both limits are soft. Cloudflare counts the
 minute in each of its places separately and not exactly. The day counts the bot's issues that exist, with or without the
@@ -53,12 +59,7 @@ After that the guide points to the GitHub button.
 ## Move it to another server
 
 `service.js` uses only `Request`, `Response`, `fetch` and `node:crypto`. On a server with Node, a few lines around
-`handle()` replace `worker.js`, with the same two secrets and a limit of its own in `free()`. Then change `REPORTS`.
-
-## The apps
-
-The apps show the guide in a closed frame. Its content policy needs the Worker's address under `connect-src`.
-Without it, the form says that no answer came, and the GitHub button still works.
+`handle()` replace `worker.js`, with the same two secrets and a limit of its own in `free()`. Then change `REPORTS`, and the address in the apps first.
 
 ## Test
 

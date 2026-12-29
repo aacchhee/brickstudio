@@ -24,15 +24,19 @@ const texts={failed:/^No answer came/,busy:/^Many reports/,trouble:/^The report 
   const {handle}=await import('./service.js');
   const browser=await chromium.launch(), book=await browser.newPage({viewport:{width:1280,height:900}}), errors=[];
   book.on('pageerror',error=>errors.push(error.message));
+  // The page as it is built, with an address in it.
+  const switchedOn=()=>{
+    const page=fs.readFileSync(path.join(pages,'build.html'),'utf8');
+    assert.equal(page.split("const REPORTS='").length,2);
+    return page.replace(/const REPORTS='[^']*'/,"const REPORTS='"+SERVICE+"'");
+  };
   await book.route(GUIDE+'**',route=>{
     const file=path.join(pages,decodeURIComponent(new URL(route.request().url()).pathname));
     if (!fs.existsSync(file)) return route.fulfill({status:404});
     if (!file.endsWith('build.html')) return route.fulfill({path:file});
-    const page=fs.readFileSync(file,'utf8');
-    assert.equal(page.split("const REPORTS='").length,2);
-    return route.fulfill({contentType:'text/html',body:page.replace(/const REPORTS='[^']*'/,"const REPORTS='"+SERVICE+"'")});
+    return route.fulfill({contentType:'text/html',body:switchedOn()});
   });
-  await book.route(SERVICE,async route=>{
+  const serve=async route=>{
     const now=mode;
     if (now==='silent') return;
     if (now==='held') await new Promise(done=>{ release=done; });
@@ -42,7 +46,8 @@ const texts={failed:/^No answer came/,busy:/^Many reports/,trouble:/^The report 
       {app:{id:'a',key:now==='trouble' ? 'no key' : key},free:()=>now!=='busy'});
     if (now==='lost') return route.abort();
     return route.fulfill({status:answer.status,headers:Object.fromEntries(answer.headers),body:await answer.text()});
-  });
+  };
+  await book.route(SERVICE,serve);
   const at=id=>book.locator(id), note=at('#reportNote'), send=at('#reportSend'), state=at('#reportState');
   const close=()=>at('#closeReport').click(), says=word=>state.filter({hasText:texts[word]}).waitFor({timeout:5000});
   const github=async()=>new URL(await at('#reportOpen').getAttribute('href')).searchParams;
@@ -126,12 +131,41 @@ const texts={failed:/^No answer came/,busy:/^Many reports/,trouble:/^The report 
   await says('sent');
   assert.deepEqual(issues.slice(1).map(({body})=>body.split('```')[1]),['text\none\n','text\ntwo\n']);
   await close();
-  // Words that were never sent are still there after closing.
+  // What was never sent is still there after closing, and stays with the step it was written for.
+  const steps=at('#reportStep select'), tick=n=>at('#reportTicks input').nth(n);
+  await at('#startBuild').click();
+  await at('#stepNumber').selectOption('4');
   await at('#problem').click();
+  assert.equal(await steps.inputValue(),'5');
+  await tick(2).check();
   await note.fill('later');
   await close();
+  await at('#stepNumber').selectOption('6');
   await at('#problem').click();
-  assert.equal(await note.inputValue(),'later');
+  assert.deepEqual([await note.inputValue(),await steps.inputValue(),await tick(2).isChecked()],['later','5',true]);
+  // The same after a failed sending and one more letter.
+  mode='offline';
+  await send.click();
+  await says('failed');
+  await note.press('End');
+  await book.keyboard.type('!');
+  await close();
+  await at('#problem').click();
+  assert.deepEqual([await note.inputValue(),await steps.inputValue(),await tick(2).isChecked()],['later!','5',true]);
+  mode='ok';
+  await send.click();
+  await says('sent');
+  assert.match(issues.at(-1).title,/ · step 5$/);
+  assert.match(issues.at(-1).body,/- \[x\] The parts list is wrong/);
+  await close();
+  // An emptied form starts again at the step on the screen.
+  await at('#problem').click();
+  assert.equal(await steps.inputValue(),'7');
+  await steps.selectOption('3');
+  await close();
+  await at('#problem').click();
+  assert.equal(await steps.inputValue(),'7');
+  await note.fill('silence');
 
   // Without any answer the form gives up after 20 seconds, here shortened.
   await book.evaluate(()=>{ const real=AbortSignal.timeout; AbortSignal.timeout=wait=>{ window.waited=wait; AbortSignal.timeout=real; return AbortSignal.timeout(300); }; });
@@ -195,6 +229,41 @@ const texts={failed:/^No answer came/,busy:/^Many reports/,trouble:/^The report 
     assert.ok(new URL(own).searchParams.get('body').includes('/robots/'+folder+'\n'),robot);
     assert.ok(fs.existsSync(path.join(models,'robots',folder,'robot.json')),folder);
     await close();
+  }
+
+  // The apps show the page in their closed frame. The form appears there only when the frame lets the report out.
+  const frame=fs.readFileSync(path.join(__dirname,'../studio/reader-frame.js'),'utf8');
+  const opened="; base-uri ";
+  assert.equal(frame.split(opened).length,2);
+  for (const [address,shown] of [[null,false],['https://elsewhere.example',false],[SERVICE.slice(0,-1),true]]) {
+    const app=await browser.newPage({viewport:{width:1024,height:768}});
+    await app.route('**/*',route=>{
+      const {hostname,pathname}=new URL(route.request().url());
+      const script=address ? frame.replace(opened,'; connect-src '+address+opened) : frame;
+      if (route.request().url()===SERVICE) return serve(route);
+      if (hostname!=='guide.example') return route.fulfill({status:404});
+      if (pathname==='/frame.html') return route.fulfill({contentType:'text/html',body:'<!doctype html><script>'+script+'</script>'});
+      return route.fulfill({contentType:'text/html',body:'<!doctype html><script>addEventListener("message",event=>{ if (event.data.guide==="load") event.source.postMessage({html:window.page},"*"); })</script>'});
+    });
+    await app.goto(GUIDE+'app.html');
+    await app.evaluate(html=>{
+      window.page=html;
+      document.body.innerHTML='<iframe sandbox="allow-scripts" src="/frame.html?app=1&lang=en" style="width:1000px;height:740px"></iframe>';
+    },switchedOn());
+    const inside=app.frameLocator('iframe');
+    await inside.locator('#cards [data-id=bobb3e]').first().dispatchEvent('click');
+    await inside.locator('#problem').click();
+    assert.equal(await inside.locator('#reportOpen').isVisible(),true);
+    assert.equal(await inside.locator('#reportSend').isVisible(),shown,String(address));
+    assert.match(await inside.locator('#reportHelp').textContent(),shown ? /^Do you have a GitHub account/ : /^Tick what fits/);
+    if (shown) {
+      issues=[];
+      await inside.locator('#reportTicks input').first().check();
+      await inside.locator('#reportSend').click();
+      await inside.locator('#reportState').filter({hasText:texts.sent}).waitFor({timeout:5000});
+      assert.match(issues[0].body,/^Sent from the app,/);
+    }
+    await app.close();
   }
   assert.deepEqual(errors,[]);
   await browser.close();

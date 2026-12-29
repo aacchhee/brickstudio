@@ -34,17 +34,25 @@ function quote(note) {
   const plain=note.replace(/[\p{C}\p{Z}]+/gu,' ').replaceAll('`',"'").trim();
   return plain && ['','```text',...plain.match(/.{1,80}(?: |$)|.{1,80}/gu).map(line=>line.trim()),'```'].join('\n');
 }
-// Stops at the first byte too many, so nobody can fill the memory.
-async function read(request) {
+// Stops at the first byte too many and when the time is up, so nobody can fill the memory or hold the line.
+async function read(request,signal) {
   if (Number(request.headers.get('content-length'))>BYTES) return;
-  const parts=[];
-  let size=0;
-  for await (const part of request.body) {
-    size+=part.length;
-    if (size>BYTES) return;
-    parts.push(part);
+  const reader=request.body.getReader(), parts=[];
+  const stop=()=>reader.cancel().catch(()=>{});
+  signal.addEventListener('abort',stop);
+  try {
+    for (let size=0;;) {
+      const {done,value}=await reader.read();
+      // Stopping ends the reading as if the body were complete.
+      if (signal.aborted) return;
+      if (done) return JSON.parse(Buffer.concat(parts).toString());
+      size+=value.length;
+      if (size>BYTES) return void stop();
+      parts.push(value);
+    }
+  } finally {
+    signal.removeEventListener('abort',stop);
   }
-  return JSON.parse(Buffer.concat(parts).toString());
 }
 const is=(text,shape)=>typeof text==='string' && shape.test(text);
 // Only values of a known shape get through.
@@ -75,27 +83,28 @@ function issue({id,kind,folder,robot,guide,unit,step,ticks,note,edition,label,fr
     labels:[LABEL],
     body:['Sent from the '+from+', not confirmed yet.','',
       ...Object.entries(TICKS[kind]).map(([key,text])=>'- ['+(ticks.includes(key) ? 'x' : ' ')+'] '+text),
-      ...words ? [words] : [],'',
+      '',
+      // Before the words, because the first link gives the issue its robot label.
       '[Robot files](https://github.com/'+OWNER+'/'+REPO+'/tree/main/robots/'+folder+')',
-      '','`'+robot+' · '+guide+' · '+edition+' · '+label+'`',mark(id)].join('\n'),
+      ...words ? [words] : [],'','`'+robot+' · '+guide+' · '+edition+' · '+label+'`',mark(id)].join('\n'),
   };
 }
 
 const headers={'access-control-allow-origin':'*','access-control-allow-headers':'content-type','cache-control':'no-store'};
 const answer=(status,body)=>Response.json(body,{status,headers});
 // app = {id, key} of the GitHub App. free() says whether the host has room for one more report right now.
-// wait is the time in milliseconds for everything that GitHub has to do.
+// wait is the time in milliseconds for reading the report and for everything that GitHub has to do.
 export async function handle(request,{app,free=()=>true,wait=15000}) {
   if (request.method==='OPTIONS') return new Response(null,{status:204,headers});
   if (request.method!=='POST') return answer(405,{error:'method'});
+  const signal=AbortSignal.timeout(wait);
   let report;
   try {
-    report=await read(request);
+    report=await read(request,signal);
   } catch {}
   if (!report || !fits(report)) return answer(400,{error:'report'});
   try {
     if (!await free()) return answer(429,{error:'busy'});
-    const signal=AbortSignal.timeout(wait);
     if (!await known(report,signal)) return answer(400,{error:'report'});
     const own='/repos/'+OWNER+'/'+REPO, me=appToken(app);
     const {id,app_slug:name}=await github(own+'/installation',me,signal);
