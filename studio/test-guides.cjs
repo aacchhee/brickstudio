@@ -467,7 +467,7 @@ async function checkReports(book) {
     assert.equal(await book.locator('#link').isVisible(),linked,id);
     if (!linked) assert.equal(await book.locator('#link').getAttribute('href'),null);
     const credits=await book.locator('#credits').textContent(), credit=[model.credit].flat()[0];
-    if (model.license==='https://creativecommons.org/licenses/by-sa/4.0/' || !model.designer && model.license)
+    if (model.license)
       assert.ok(credits.startsWith(credit.replace(/ · CC BY-NC-SA 4\.0$/,'')),id);
     else if (model.designer) assert.ok(credits.startsWith(model.designer+' · LEGO · '),id);
     else assert.match(credits,/^Model inspired by Fllcasts .*LDraw\.org/);
@@ -1038,7 +1038,7 @@ module.exports=async book=>{
   // The skipped DroidBot Jr pages show one loose part, a turn that the step before already shows, or pins that our guide fits later.
   // SamBot's pages 30 to 32 hang the EV3 on arms that block the battery. Our steps mount it otherwise, without them.
   for (const [id,count,pages,from,skipped,plain=0] of [['droidbot-jr',79,62,3,[3,19,23,29,36,37,43,44,45,56,60]],['sambot',67,50,2,[30,31,32]],
-    ['im-possible-too',85,59,2,[]],['seesaw',43,16,2,[],1],['nxt-driving-base',36,24,1,[]]]) {
+    ['im-possible-too',89,59,2,[]],['seesaw',43,16,2,[],1],['nxt-driving-base',36,24,1,[]]]) {
     const rows=await book.locator('#guide-'+id+' .chapter:not([data-service]) .step').evaluateAll(rows=>rows.map(row=>[row.dataset.step,row.dataset.plate||'',Number(row.dataset.page)]));
     assert.equal(rows.length,count,id);
     // DroidBot Jr's drawings are named after what each step adds, the others after its number.

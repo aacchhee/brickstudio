@@ -13,6 +13,7 @@ module.exports=async book=>{
   await book.locator('#lang').selectOption('en');
 
   // Paper carries the mark, and the warning of a guide that is not checked.
+  const checked=await book.evaluate(()=>{ const before=status.nxtbot; status.nxtbot='review-pending'; drawCards(); return before; });
   for (const [id,mark,warns] of [['nxtbot','Not checked yet',true],['bobb3e','Built with real bricks',false]]) {
     await open(id);
     await book.evaluate(()=>dispatchEvent(new Event('beforeprint')));
@@ -32,6 +33,7 @@ module.exports=async book=>{
       warns ? ['This guide is not checked yet. Some steps may not fit.'] : [],id);
     await book.evaluate(()=>dispatchEvent(new Event('afterprint')));
   }
+  await book.evaluate(before=>{ status.nxtbot=before; drawCards(); },checked);
 
   // The question moves to the last building step and back, and the keyboard focus goes with it.
   await open('nxtbot');
