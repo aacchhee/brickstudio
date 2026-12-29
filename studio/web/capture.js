@@ -37,6 +37,7 @@ function setupRecording() {
   async function programControls() {
     const grid=$('variableChoices');
     grid.replaceChildren();
+    $('recordEvents').checked=false;
     inspected=null;
     try {
       const lesson=active();
@@ -100,7 +101,7 @@ function setupRecording() {
     if (!connected) return;
     for (const [id,key] of Object.entries({dataTitle:'captureTitle',dataPeriod:'capturePeriod',
       dataSeconds:'captureSeconds',stopHint:'captureHint',sampleData:'captureOnly',runData:'capturePlay',
-      programTitle:'captureOptions',dataFiles:'captureFiles',refreshData:'captureRefresh'})) $(id).textContent=t(key);
+      programTitle:'captureOptions',eventHint:'captureEvents',dataFiles:'captureFiles',refreshData:'captureRefresh'})) $(id).textContent=t(key);
     $('closeData').ariaLabel=t('wireClose');
     files.replaceChildren();
     controls(null);
@@ -135,6 +136,7 @@ function setupRecording() {
           await programControls();
           throw Error(t('captureCheck'));
         }
+        lesson.capture.events=$('recordEvents').checked;
         lesson.capture.variables=Array.from($('variableChoices').querySelectorAll('input:checked'),box=>box.value);
       }
       const {mask}=await send('compile',lesson);

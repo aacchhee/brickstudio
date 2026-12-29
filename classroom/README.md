@@ -222,6 +222,15 @@ assigning it a role.
   appears as `v_power`. Use ASCII names. Blank cells mean the lesson has
   not assigned a value yet. False is 0 and true is 1. Reopen the dialog
   after editing to choose from the updated lesson.
+  Select **Record markers** to record up to 1024 events, even with no
+  variables selected. In Events, add **mark event** or write `robot.mark(2)`.
+  Use whole codes from 1 to 16,777,215. The simulator shows the markers.
+  On a normal run, the robot checks the code and continues.
+  A marker records a software step. It cannot tell when a wheel really moved.
+  In the CSV, samples have zeros in `event` and `event_seq`. Each marker
+  gets its own row, sequence number and variable values. Its sensor fields
+  are blank. The EV3 stops with an incomplete file if the buffer fills
+  and another marker arrives.
   The EV3 ends the run when the lesson finishes or the recording
   limit is reached, whichever comes first. Back interrupts it and can leave
   an incomplete recording.
@@ -236,5 +245,5 @@ graph or computer control loop. For longer recordings, check free space
 and choose a slower interval if needed. Use the actual elapsed milliseconds,
 including gaps. For example, a 50 ms request permits up to 240 readings
 in 12 seconds. Sensor updates can be slower. See the [channel and timing
-reference](https://github.com/aacchhee/ev3-libs/blob/404796b3f59090bda03e576ef390764fafb77779/CAPTURE.md).
+reference](https://github.com/aacchhee/ev3-libs/blob/b0f19f4067d00f7d82283e02add5f170ed0dd881/CAPTURE.md).
 Hardware timing and transfer reliability still need classroom bench testing.

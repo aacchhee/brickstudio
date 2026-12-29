@@ -15,7 +15,7 @@ async function check(browser) {
   const context=await browser.newContext();
   await context.addInitScript(prepare);
   await context.addInitScript(platform=>{
-    const request=async raw=>JSON.stringify(JSON.parse(raw).method==='validatePlans' ? {execution:2} : {});
+    const request=async raw=>JSON.stringify(JSON.parse(raw).method==='validatePlans' ? {execution:3} : {});
     if (platform==='android') window.mobile={request(id,raw){request(raw).then(answer=>window.complete(id,answer));}};
     else addEventListener('DOMContentLoaded',()=>{window.pywebview={api:{request}};},{once:true});
   },platform);

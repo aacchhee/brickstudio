@@ -127,7 +127,7 @@ async function runCase(browser, profile, lang) {
   await page.exposeFunction('nativeCall', async raw => {
     const request = JSON.parse(raw);
     assert.ok(!['init','compile','convert','wrap','unwrap','simulate','check','practice','problems'].includes(request.method));
-    if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,2);
+    if (['play','direct','upload'].includes(request.method)) assert.equal(request.compiled.version,3);
     if (stillRunning && (request.method==='runs' || (request.method==='play' && request.capture && captureName===null))) {
       if (request.method===heldReply?.method) await heldReply.wait;
       return JSON.stringify({error:'user program already active'});
@@ -752,7 +752,7 @@ async function runCase(browser, profile, lang) {
     assert.equal(requests('export').at(-1).request.name, lessonName);
 
     await click('python');
-    await typePython(page, "ratio = 0.625\nrobot.motor_at('C', 1, 'seconds', 20)");
+    await typePython(page, "ratio = 0.625\nrobot.mark(2)\nrobot.motor_at('C', 1, 'seconds', 20)");
     // Dismissing a pending recording must never launch a motor program.
     for (const dismiss of ['button', 'escape']) {
       await click('recordings');
@@ -760,13 +760,16 @@ async function runCase(browser, profile, lang) {
       const variable=page.locator('#variableChoices label');
       assert.equal(await variable.innerText(),'ratio → v_ratio');
       await variable.locator('input').check();
+      assert.equal(await locator('recordEvents').isChecked(),false);
+      await locator('recordEvents').check();
       const before = requests('compile').length, plays = requests('play').length;
       let finish;
       heldReply = {method:'compile', wait:new Promise(resolve => { finish = resolve; })};
       try {
         await locator('runData').click();
         const pending = await waitForRequest('compile', true, before);
-        assert.deepEqual(pending.request.capture.variables,["ratio"]);
+        assert.deepEqual(pending.request.capture.variables,['ratio']);
+        assert.equal(pending.request.capture.events,true);
         assert.ok(pending.result.mask, JSON.stringify(pending.result));
         if (dismiss === 'button') await locator('closeData').click();
         else await page.keyboard.press('Escape');

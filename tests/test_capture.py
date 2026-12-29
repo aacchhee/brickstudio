@@ -116,3 +116,53 @@ class CaptureTests(TestCase):
         self.assertEqual(respond(dict(method="recordable", source=source))["variables"], {})
         with self.assertRaisesRegex(ValueError, "captureVariables"):
             respond(dict(method="compile", source=source, capture=dict(CONFIG, variables=["tone"])))
+
+    def test_marker_conversion_and_independent_options(self):
+        from base64 import b64decode
+        request = dict(source="gain = 0.5\nrobot.mark(6)\nrobot.mark(6)")
+        blocks = respond(dict(method="convert", **request))["program"]
+        self.assertEqual(blocks[0]["body"][-1], dict(op="mark", args=[6]))
+        self.assertEqual(respond(dict(method="convert", program=blocks))["source"].strip(), request["source"])
+        self.assertEqual(respond(dict(method="simulate", program=blocks))["events"],
+                         [[0, "mark", 6], [0, "mark", 6]])
+        original = respond(dict(method="compile", **request))
+        for events in (True, False):
+            for variables in ([], ["gain"]):
+                config = dict(CONFIG, events=events, variables=variables)
+                reply = respond(dict(method="compile", program=blocks, capture=config, prepare=True))
+                plan = reply["compiled"]
+                self.assertEqual(plan["settings"], dict(config, only=False))
+                header = "elapsed_ms," + ("event,event_seq," if events else "") + "p4_range_mm,B_deg,B_speed_pct"
+                self.assertIn((header + (",v_gain" if variables else "") + "\n").encode(), b64decode(plan["image"]))
+                with self.assertRaisesRegex(ValueError, "captureChannels"):
+                    respond(dict(method="play", compiled=json.loads(json.dumps(plan)), capture=dict(config, events=not events)))
+        self.assertEqual(respond(dict(method="compile", **request)), original)
+        with self.assertRaisesRegex(ValueError, "captureVariables"):
+            respond(dict(method="compile", **request, capture=dict(CONFIG, only=True, events=True)))
+
+    @patch("runner.time.sleep", lambda _: None)
+    def test_prepared_marker_run_interruption_overflow_and_timeout(self):
+        from ev3libs.testing import RUNNING, ACTIVE
+        from outcomes import Result
+        from studio.api import RunFault
+        from tests.test_studio_native import status, ENDED
+
+        request = dict(source="robot.mark(1)", capture=dict(CONFIG, events=True))
+        plan = respond(dict(method="compile", prepare=True, **request))["compiled"]
+        play = dict(method="play", compiled=json.loads(json.dumps(plan)), **request)
+
+        def device(*monitor):
+            return fake_brick(PORTS, IDLE, struct.pack("<ii", 6000, 6000), IDLE, IDLE, RUNNING, *monitor)
+
+        self.assertEqual(respond(play, device(status(RUNNING), ENDED))["running"], "stopped")
+        with self.assertRaises(RunFault) as error:
+            respond(play, device(status(RUNNING, 0, Result.EVENT_FULL, 1), ENDED))
+        self.assertEqual(error.exception.response, {"error": "resultEVENT_FULL"})
+        with patch("runner.WATCH_SECONDS", 0):
+            self.assertTrue(respond(play, device(status(RUNNING)))["running"])
+        stopped = device(ACTIVE, b"", IDLE + bytes(5))
+        self.assertEqual(respond(play, stopped, should_stop=lambda: stopped.send_direct_cmd.call_count >= 6),
+                         {"stopped": True})
+        unready = fake_brick(bytes([125, 0]) * 8)
+        self.assertEqual(respond(play, unready)["error"], "wiringMismatch")
+        unready.write_file.assert_not_called()

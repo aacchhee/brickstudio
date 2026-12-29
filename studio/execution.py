@@ -6,7 +6,7 @@ from hashlib import sha256
 
 # Bump for incompatible changes to the compiler/runner handoff, including
 # device requirements, execution limits, recording and Stop semantics.
-PLAN_VERSION = 2
+PLAN_VERSION = 3
 
 
 def prepare(robot, image, required, tones, capture, *, only=False):
