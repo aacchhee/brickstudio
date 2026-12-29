@@ -15,6 +15,17 @@ function pythonName(text) {
   return /^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(name) && name.length <= 32 && !RESERVED.has(name) ? name : '';
 }
 
+// Every block of a saved workspace, with the shadows that wait under other blocks.
+function everyBlock(data,look) {
+  function visit(b) {
+    for (; b; b=b.next?.block) {
+      look(b);
+      for (const input of Object.values(b.inputs || {})) { visit(input.block); visit(input.shadow); }
+    }
+  }
+  (data.blocks?.blocks || []).forEach(visit);
+}
+
 // Upgrade saved numeric sensor ports and older My Blocks on a copy of the workspace.
 function upgradeWorkspace(data,portMenu) {
   // Use the same JSON format as the lesson store. Some engines exhaust
@@ -24,14 +35,7 @@ function upgradeWorkspace(data,portMenu) {
     const inner = b.inputs?.[key];
     return inner?.block?.type === 'ev_args' ? parts(inner.block) : [inner || {}];
   }) : null;
-  function visit(b,change) {
-    for (; b; b=b.next?.block) {
-      change(b);
-      for (const input of Object.values(b.inputs || {})) { visit(input.block,change); visit(input.shadow,change); }
-    }
-  }
-  const all = change => (copy.blocks?.blocks || []).forEach(b => visit(b,change));
-  all(b => {
+  everyBlock(copy,b => {
     portMenu(b);
     if (b.type !== 'ev_define') return;
     if (!b.extraState) {
@@ -40,7 +44,7 @@ function upgradeWorkspace(data,portMenu) {
     }
     known[b.extraState.name] = b.extraState.params;
   });
-  all(b => {
+  everyBlock(copy,b => {
     if (b.type !== 'ev_call' || b.extraState) return;
     const name = b.fields?.A0 || 'greet', input = b.inputs?.A1 || {}, params = known[name];
     const slots = params && !params.length ? [] : (input.block && parts(input.block)) || [input];

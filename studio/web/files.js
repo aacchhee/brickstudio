@@ -3,21 +3,102 @@
 function foreignLesson(text) {
   return /^\s*(?:<|%PDF-|PK\x03\x04)/.test(text) || text.includes('\0');
 }
-// Several programs can be open. The editor shows one, and the others wait here with their own state.
-function installFiles({tabs, capture, persist, show, renamed}) {
-  const bar = $('tabs');
-  let list = [{name:'my_lesson.py', dirty:false}], current = 0;
-  const valid = tab => tab && typeof tab.name === 'string';
+// The programs in a stored lesson. The open one stands at the top level, beside the list of tabs.
+// Earlier versions kept that list under a key of its own, or had only one program.
+function programsIn(text,earlier) {
+  const {tabs,...open} = JSON.parse(text);
+  const {list,current} = tabs || earlier || {list:[{name:'my_lesson.py',dirty:true}],current:0};
+  const found = list.map(({name,dirty,state},i) => ({name,dirty,current:i === current,...(i === current ? open : state)}));
+  if (!found.some(program => program.current)) throw Error('No open program');
+  return found.filter(program => program.current || program.blocks).map(({python,code='',blocks,...tab}) => {
+    if (typeof tab.name !== 'string' || typeof code !== 'string' || typeof blocks !== 'object' || !blocks)
+      throw Error('Not a program');
+    return {...tab,state:{python:Boolean(python),code,blocks}};
+  });
+}
+// Return the stored programs that this copy reads completely. Put each other one aside, unchanged
+// and under a key of its own. The apps do the same with a lesson that stops their editor, see engine.js.
+// Without room for that this throws, and the stored lesson stays where it is.
+function sortPrograms(reads) {
+  const text = localStorage.getItem('lesson-v1');
+  if (text === null) return [];
+  const putAside = value => {
+    let number = 1;
+    for (let kept; (kept = localStorage.getItem('lesson-aside-'+number)) !== null; number++) if (kept === value) return;
+    localStorage.setItem('lesson-aside-'+number,value);
+  };
+  let programs = [];
   try {
-    const saved = tabs || JSON.parse(localStorage.getItem('lesson-tabs'));
-    if (Array.isArray(saved?.list) && saved.list.length && saved.list.every(valid) && saved.list[saved.current]) {
-      ({list,current} = saved);
-      // The open program is stored at the top level, alongside its tab list.
-      const open = list[current];
-      list = list.filter(tab => tab === open || tab.state?.blocks);
-      current = list.indexOf(open);
-    }
+    try { programs = programsIn(text,JSON.parse(localStorage.getItem('lesson-tabs'))); }
+    catch { programs = programsIn(text); }
+  } catch { putAside(text); }
+  programs = programs.filter(({name,dirty,state}) => {
+    const fits = reads(state.blocks);
+    if (!fits) putAside(JSON.stringify({...state,tabs:{current:0,list:[{name,dirty}]}}));
+    return fits;
+  });
+  if (!programs.length) localStorage.removeItem('lesson-v1');
+  return programs;
+}
+// Say what was put aside. Offer it again once this copy can read it, and until then as a file.
+// A stuck lesson could not be put aside. It is still in its old place, and nothing may replace it.
+function installKept({stuck, reads, open, save}) {
+  let rows = [];
+  try {
+    const keys = Object.keys(localStorage).filter(key => /^lesson-aside-\d+$/.test(key)).sort();
+    if (stuck) keys.push('lesson-v1');
+    rows = keys.map(key => {
+      const text = localStorage.getItem(key);
+      let programs = [], fits = false;
+      try { programs = programsIn(text); } catch {}
+      // Reading may never end. The mark then stays, and the next start leaves this lesson closed.
+      if (programs.length && !localStorage.getItem(key+'-reading')) try {
+        localStorage.setItem(key+'-reading','1');
+        fits = programs.every(({state}) => reads(state.blocks));
+        localStorage.removeItem(key+'-reading');
+      } catch { /* No room for the mark. Offer the file. */ }
+      return {key,text,programs,fits};
+    }).filter(({key,fits}) => fits || !localStorage.getItem(key+'-saved'));
   } catch {}
+  function render() {
+    const box = $('kept');
+    box.hidden = !rows.length;
+    box.replaceChildren(...rows.map(row => {
+      const {key,text,programs,fits} = row, line = document.createElement('div');
+      const words = document.createElement('p'), act = document.createElement('button'), close = document.createElement('button');
+      const name = programs.map(program => program.name).join(', ') || 'my_lesson.py';
+      const done = () => { rows = rows.filter(other => other !== row); render(); };
+      words.textContent = t(fits ? 'keptBack' : 'keptAside',{name});
+      act.className = 'act';
+      act.textContent = t(fits ? 'keptOpen' : 'keptSave');
+      act.onclick = action(async () => {
+        if (!fits) {
+          await save(programs[0]?.name || name,text);
+          try { localStorage.setItem(key+'-saved','1'); } catch { /* It is offered again at the next start. */ }
+        } else {
+          // Only a program that is safe in the open lesson may leave its own place.
+          if (!open(programs)) return;
+          for (const end of ['','-saved','-reading']) localStorage.removeItem(key+end);
+        }
+        done();
+      });
+      close.className = 'close';
+      close.textContent = '×';
+      close.title = close.ariaLabel = t('dismiss');
+      close.onclick = done;
+      line.append(words,act,close);
+      return line;
+    }));
+  }
+  render();
+  return {render,any:rows.length > 0};
+}
+// Several programs can be open. The editor shows one, and the others wait here with their own state.
+function installFiles({programs, open, capture, persist, show, renamed}) {
+  const bar = $('tabs');
+  let current = Math.max(0,open);
+  let list = programs.map(({name,dirty,state},i) => ({name,dirty,state:i === current ? undefined : state}));
+  if (!list.length) list = [{name:'my_lesson.py', dirty:false}];
   function clean(text) {
     const name = text.replace(/\.py$/i,'').replace(/[\\/:*?"<>|\u0000-\u001f]/g,' ').trim().slice(0,60);
     return name && name+'.py';
@@ -98,7 +179,7 @@ function installFiles({tabs, capture, persist, show, renamed}) {
     render, snapshot,
     get name() { return list[current].name; },
     // Put a program in a tab of its own. An untouched single program gives up its place.
-    add(name, fill) {
+    add(name, fill, dirty=false) {
       name = clean(name) || 'my_lesson.py';
       if (!list[current].starter || list[current].dirty) {
         name = unused(name);
@@ -106,7 +187,7 @@ function installFiles({tabs, capture, persist, show, renamed}) {
         list.push({name});
         current = list.length-1;
       }
-      list[current] = {name, dirty:false};
+      list[current] = {name, dirty};
       fill();
       render();
     },
@@ -116,7 +197,6 @@ function installFiles({tabs, capture, persist, show, renamed}) {
       if (!list[current].starter) persist();
     },
     starter() { list[current].starter = true; },
-    restored() { list[current].dirty = true; },
     touch() {
       delete list[current].starter;
       if (list[current].dirty) return;

@@ -380,6 +380,30 @@ function createEditor(commands, groups) {
     workspace.clearUndo();
     home();
   };
+  // Whether a stored workspace opens here with nothing left out. Blockly refuses an unknown
+  // block or input. It drops an unknown field or choice without a word, so look for each one.
+  function reads(data) {
+    const trial = new B.Workspace(), {SERIALIZER} = B.registry.Type;
+    try {
+      const copy = upgradeWorkspace(data,upgradeShadows);
+      if (!Object.keys(copy).every(part => B.registry.hasItem(SERIALIZER,part))) return false;
+      B.serialization.workspaces.load(copy,trial);
+      let whole = true;
+      everyBlock(copy,({id,fields,extraState}) => {
+        const b = trial.getBlockById(id);
+        // A shadow under another block is only kept, not opened.
+        if (!b) return;
+        const own = b.saveExtraState?.() || {};
+        if (!Object.keys(extraState || {}).every(key => key in own)) whole = false;
+        for (const [name,value] of Object.entries(fields || {})) {
+          const now = b.getFieldValue(name);
+          if (value !== null && String(now) !== String(value) && Number(now) !== Number(value)) whole = false;
+        }
+      });
+      return whole;
+    } catch { return false; }
+    finally { trial.dispose(); }
+  }
   // Stacks and values that hang under no event have no Python equivalent.
   const attached = b => blocks[b.type.slice(3)]?.kind === 'hat';
   const loose = () => workspace.getTopBlocks(true).filter(b => !attached(b));
@@ -466,7 +490,7 @@ function createEditor(commands, groups) {
     commands, blockAt, outline, own,
     point(id) { mark(workspace.getBlockById(id)); },
     markProblem(path) { mark(path && blockAt(path)); },
-    workspace, restore, checkWorkspace, loose, markLoose,
+    workspace, restore, reads, checkWorkspace, loose, markLoose,
     invalidTempo() {
       if (!workspace.getBlocksByType('ev_rhythm').length && !workspace.getBlocksByType('ev_rest').length)
         return null;
