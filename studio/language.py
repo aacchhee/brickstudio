@@ -3,7 +3,7 @@
 from textwrap import dedent, indent
 from unicodedata import normalize
 
-from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, SourceProgram, every, parameters,
+from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, SourceProgram, event_initializers, every, parameters,
                               render, suite, tidy, validate)
 from ev3libs.language import from_python as parse_python, stacks_of as read_stacks
 from ev3libs.operations import OPERATIONS
@@ -206,9 +206,12 @@ def numbered_names(program):
 
 
 def meaning(source, new=()):
-    """The stacks of a text, with new names if given. Their order on the canvas does not matter."""
+    """The order of executable stacks matters for startup and event polling."""
     stacks = stacks_of(source)
-    return sorted(map(exact, distinct(stacks, new) if new else stacks))
+    if new:
+        stacks = distinct(stacks, new)
+    ordered = [exact(s) for s in stacks if s["op"] != "define"]
+    return ordered + sorted(exact(s) for s in stacks if s["op"] == "define")
 
 
 def exact(step):
@@ -276,10 +279,12 @@ def with_lists(stacks):
     empty = [node("delete_all", name) for name in sorted(read - made)]
     if not empty:
         return stacks
-    start = next((s for s in stacks if s["op"] == "start"), None)
+    start, prefix = event_initializers(stacks)
     if start is None:
         return [node("start", body=empty), *stacks]
-    return [dict(s, body=empty + s["body"]) if s is start else s for s in stacks]
+    # A generated list declaration must not delay settings the first poll needs.
+    body = prefix + empty + start["body"][len(prefix):]
+    return [dict(s, body=body) if s is start else s for s in stacks]
 
 
 def positions(steps):
@@ -322,7 +327,8 @@ def written(program, bare):
 
 
 def from_python(source):
-    return SourceProgram(positions(named(parse_python(source, wrapper_module="studio"))), source)
+    parsed = parse_python(source, wrapper_module="studio")
+    return SourceProgram(positions(named(parsed)), source, parsed.shared)
 
 
 def stacks_of(source, issues=None):

@@ -181,9 +181,21 @@ Students use the URL directly. They need no GitHub account, local
 Python installation or brick. Student files and imported books stay on
 the device. The information menu links to the deployed source, licences and changes.
 
-Each web build fetches the latest published
+By default the web build fetches the latest published
 [CTM Assessment](https://github.com/Erasmus-CTM/ctm-assessment) bundle and logs its
-SHA-256. The site includes the bundle's source manifest and licences. The build
+SHA-256. To use a local archive for both builds, set `CTM_BUNDLE` to the
+absolute path of `ctm-assessment.zip` before running `npm --prefix studio run build`
+and `python classroom/build.py`. The site includes the bundle's source manifest and licences.
+
+The classroom editor opens Python lessons with the local CTM file picker.
+If the published bundle predates the picker, the build takes that one script
+from the [ctm-libs source ZIP](https://codeload.github.com/Erasmus-CTM/ctm-libs/zip/8a3248888db91391d6a67f3fbe9c34b79871030f)
+and verifies its SHA-256. For an offline build with an older `CTM_BUNDLE`,
+also set `CTM_PICKER_BUNDLE` to the absolute path of that ZIP. A bundle
+containing the picker needs no extra archive. The script is cached with
+the editor. Studio checks the lesson locally and saves CSVs as downloads.
+
+The build
 checks the isolation worker's compatibility before adding a versioned offline
 cache. The Studio iframe runs one Pyodide worker with the editor's checked
 JSON methods. It parses student lessons as data. Browser serial I/O stays on
@@ -217,7 +229,21 @@ assigning it a role.
   stays untouched. Try moving a wheel by hand or holding a card in front
   of a sensor.
 - **Run code and record** starts the current block or Python lesson. Clear
-  the path. The EV3 ends the run when the lesson finishes or the recording
+  the path. To include program state, select up to eight shared numbers or
+  flags. The names on the right are CSV headings. For example, `power`
+  appears as `v_power`. Use ASCII names. Blank cells mean the lesson has
+  not assigned a value yet. False is 0 and true is 1. Reopen the dialog
+  after editing to choose from the updated lesson.
+  Select **Record markers** to record up to 1024 events, even with no
+  variables selected. In Events, add **mark event** or write `robot.mark(2)`.
+  Use whole codes from 1 to 16,777,215. The simulator shows the markers.
+  On a normal run, the robot checks the code and continues.
+  A marker records a software step. It cannot tell when a wheel really moved.
+  In the CSV, samples have zeros in `event` and `event_seq`. Each marker
+  gets its own row, sequence number and variable values. Its sensor fields
+  are blank. The EV3 stops with an incomplete file if the buffer fills
+  and another marker arrives.
+  The EV3 ends the run when the lesson finishes or the recording
   limit is reached, whichever comes first. Back interrupts it and can leave
   an incomplete recording.
 - When the EV3 finishes, open **Record data** and choose **Refresh**,
@@ -231,5 +257,5 @@ graph or computer control loop. For longer recordings, check free space
 and choose a slower interval if needed. Use the actual elapsed milliseconds,
 including gaps. For example, a 50 ms request permits up to 240 readings
 in 12 seconds. Sensor updates can be slower. See the [channel and timing
-reference](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/CAPTURE.md).
+reference](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/CAPTURE.md).
 Hardware timing and transfer reliability still need classroom bench testing.

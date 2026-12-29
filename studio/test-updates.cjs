@@ -128,7 +128,7 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
       assert.equal(result,expected);
     }
     for (const bad of [{revision:seed.revision-1},{revision:seed.revision},{bridge:0},
-      {execution:2},{execution:undefined},{library:'old'},{library:'f'.repeat(40)},{files:{}}]) {
+      {execution:1},{execution:2},{execution:4},{execution:undefined},{library:'old'},{library:'f'.repeat(40)},{files:{}}]) {
       await offer({...next,...bad},seed.revision);
       assert.deepEqual(feed.requests,['manifest.json']);
     }
@@ -151,7 +151,7 @@ print((Bridge().request if sys.argv[1]=='windows' else request_json)(sys.stdin.r
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).slot),'active');
     assert.equal(await updated(),true);
-    assert.deepEqual(probes,[{execution:1}]);
+    assert.deepEqual(probes,[{execution:3}]);
     feed.manifest={...seed,revision:seed.revision+1};
     assert.deepEqual(await launch(),[1,6,1]);
     assert.equal(await page.evaluate(async()=>(await studioUpdates.select()).manifest.revision),next.revision);

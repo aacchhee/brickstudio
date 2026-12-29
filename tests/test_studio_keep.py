@@ -250,6 +250,39 @@ class OwnText(unittest.TestCase):
             self.assertEqual(edited(from_python(source), source), source)
             self.assertEqual(respond(dict(method="convert", source=source))["source"], source)
 
+    def test_reordering_conditions_changes_the_first_handler(self):
+        source = """n = 0
+def step():
+    global n
+    n += 1
+    return n == 1
+with robot.when(step()):
+    robot.write('a', 1)
+with robot.when(step()):
+    robot.write('b', 1)
+"""
+        start, definition, first, second = from_python(source)
+        changed = [start, definition, second, first]
+        text = respond(dict(method="convert", program=changed, previous=source))["source"]
+        events = respond(dict(method="simulate", source=text, seconds=.1))["events"]
+        self.assertEqual(events, respond(dict(method="simulate", program=changed, seconds=.1))["events"])
+        self.assertIn("b", events[0])
+
+    def test_reordering_starts_changes_the_values_seen_by_events(self):
+        source = """with robot.start():
+    n = 2
+with robot.start():
+    n = 3
+with robot.when(n == 2):
+    robot.write('go', 2)
+"""
+        first, second, event = from_python(source)
+        changed = [second, first, event]
+        text = respond(dict(method="convert", program=changed, previous=source))["source"]
+        self.assertEqual(from_python(text), changed)
+        self.assertEqual(respond(dict(method="simulate", source=text))["events"],
+                         respond(dict(method="simulate", program=changed))["events"])
+
     def test_only_the_changed_line_is_new(self):
         _, text = change(EVENTS, lambda p: p[1]["body"][0]["args"].__setitem__(0, 800))
         self.assertEqual(text, EVENTS.replace("1000", "800"))

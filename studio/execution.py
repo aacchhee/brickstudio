@@ -6,12 +6,12 @@ from hashlib import sha256
 
 # Bump for incompatible changes to the compiler/runner handoff, including
 # device requirements, execution limits, recording and Stop semantics.
-PLAN_VERSION = 1
+PLAN_VERSION = 3
 
 
-def prepare(robot, image, required, tones, capture):
+def prepare(robot, image, required, tones, capture, *, only=False):
     # Keep native Bluetooth synchronous and interruptible. The worker supplies the
-    # same operands as Robot.run_live and NativeLesson.run_live in ev3-libs 1.2.0.
+    # same operands as Robot.run_live and NativeLesson.run_live in ev3-libs.
     plan = dict(version=PLAN_VERSION, image=b64encode(image).decode("ascii"), digest=sha256(image).hexdigest(),
                 devices=required.devices, pairs=sorted(required.pairs), mask=robot.motor_mask,
                 tones=tones)
@@ -25,13 +25,14 @@ def prepare(robot, image, required, tones, capture):
         plan.update(kind="lesson", count=len(robot._actions), budget=budget, limits=robot._loop_limits())
     if capture:
         plan["recording"] = capture.name
+        plan["settings"] = dict(capture.settings(), only=only)
     return plan
 
 
 class Prepared:
     """Only accept a bounded compiled lesson. No paths or transport commands cross this API."""
 
-    def __init__(self, plan, capture):
+    def __init__(self, plan, capture, *, only=False):
         from sensors import PortRequirements
         self.image = b64decode(plan["image"], validate=True)
         self.motor_mask = plan["mask"]
@@ -73,9 +74,11 @@ class Prepared:
         if capture:
             from ev3libs.capture import NAME
             capture.name = plan["recording"]
-            if not NAME.fullmatch(capture.name) or capture.name.encode() not in self.image:
+            if (plan.get("settings") != dict(capture.settings(), only=only)
+                    or not NAME.fullmatch(capture.name) or capture.name.encode() not in self.image
+                    or capture.header.encode() not in self.image):
                 raise ValueError("captureChannels")
-        elif "recording" in plan:
+        elif "recording" in plan or "settings" in plan:
             raise ValueError("captureChannels")
 
     def steps(self, *, lang):

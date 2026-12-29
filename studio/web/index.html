@@ -188,10 +188,13 @@
         <label><span id="dataSeconds"></span><input type="number" id="secondsData" min="1" step="1" value="60" required></label>
       </div>
       <p id="stopHint"></p>
-      <div class="dataHeading">
-        <button id="sampleData" type="button"></button>
+      <button id="sampleData" type="button"></button>
+      <fieldset id="programData">
+        <legend id="programTitle"></legend>
+        <label><input type="checkbox" id="recordEvents"><span id="eventHint"></span></label>
+        <div id="variableChoices"></div>
         <button id="runData" type="button"></button>
-      </div>
+      </fieldset>
     </form>
     <p id="dataMessage" role="status"></p>
     <button id="stopRecording" class="robotStop" type="button" data-robot disabled><span>Stop</span></button>

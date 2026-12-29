@@ -150,7 +150,7 @@ function compilerWorker() {
       if (current.slot==='pending' && contract.files['compiler.zip'][0]!==updates.local.manifest.files['compiler.zip'][0])
         return verifyRunner();
     });
-    const portable=new Set(['init','check','problems','convert','wrap','unwrap','simulate','compile','practice']);
+    const portable=new Set(['init','check','problems','convert','wrap','unwrap','simulate','compile','practice','recordable']);
     let checked;
     function key({source,program,capture}) { return JSON.stringify({source,program,capture}); }
     window.studioCore={

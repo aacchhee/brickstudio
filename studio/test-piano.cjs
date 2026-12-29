@@ -76,6 +76,42 @@ async function check({name,language,viewport,touch}) {
   const beats = count => ({op:'divide',args:[count*60,{op:'variable',args:['tempo_bpm']}]});
   const note = (pitch,count) => ({op:'note',args:[pitch,beats(count)]});
   const tempo = {op:'set',args:['tempo_bpm',120]}, last = {op:'wait',args:[1]};
+  // The first note and rest need no tempo block, even after reopening.
+  const simple = [note('C4',1),{op:'wait',args:[beats(.5)]}];
+  await load(simple);
+  const result = await page.evaluate(async () => {
+    const saved = JSON.parse(JSON.stringify(editor.snapshot()));
+    editor.restore(saved);
+    const program = editor.read();
+    const {problems} = await send('check',{program});
+    const {events,seconds} = await send('simulate',{program});
+    const {digest} = await send('compile',{program});
+    return {problems,duration:events[0][3],seconds,digest};
+  });
+  assert.deepEqual(result.problems,[]);
+  assert.equal(result.duration,.5);
+  assert.equal(result.seconds,.75);
+  assert.ok(result.digest);
+  assert.deepEqual(await body(),simple);
+
+  // Reordering two Start stacks in Python changes what the timer and note see.
+  const reordered = await page.evaluate(async () => {
+    const source = (first,second) => `with robot.start():
+    tempo_bpm = ${first}
+with robot.start():
+    tempo_bpm = ${second}
+with robot.when_timer(60 / tempo_bpm):
+    robot.note('A4', 60 / tempo_bpm)
+`;
+    editor.load((await send('convert',{source:source(60,120)})).program);
+    $('code').value = source(120,60);
+    switchTo(true);
+    await convert();
+    const program = editor.read();
+    const {events} = await send('simulate',{program,seconds:2});
+    return [python,program.slice(0,2).map(s=>s.body[0].args[1]),events.find(e=>e[1]==='tone')[3]];
+  });
+  assert.deepEqual(reordered,[false,[120,60],1]);
   await load([tempo,note('C4',1),last]);
 
   // One key changes the note. The tap that opens the piano must not press a key.

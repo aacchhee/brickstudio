@@ -1,6 +1,6 @@
 # Offline test suites
 
-- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/9a23ef96f23e4605a3058256bbc40ecdad16ae19/tests) checks
+- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/100bab01a2e1b5c012811d82f6c84a98f984adc5/tests) checks
   commands, device protocols, the inspector, logic, loop limits, motion,
   programs, readings, rehearsal, robot behavior, runtime and upload.
 - [EV3 Models](https://github.com/aacchhee/ev3-models/tree/main/tests) checks
@@ -66,7 +66,7 @@ connecting to a brick. The installed WebView checks also exercise the
 piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
-[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/ev3libs/testing.py).
+[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/ev3libs/testing.py).
 The workflows run Python suites in normal and optimized mode. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 
@@ -78,7 +78,7 @@ The names below omit the `test_` prefix and `.py` suffix.
 | --- | --- |
 | EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
 | EV3 Models | `assembly_plan`, `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `checked_motors`, `classroom_guides`, `community`, `compact_bot`, `cor3`, `device_profiles`, `discovery_build`, `droidbot_2`, `droidbot_jr`, `education`, `egg_decorator_core`, `endeavour`, `enterprise_build`, `enterprise_wiring`, `ev3lessons`, `ev3ram_candy_machine`, `ev3ram_clock_2`, `examples`, `flipper_wiring`, `fllcasts`, `guidance`, `methods`, `models`, `passive_scoop`, `profiles`, `public_chapters`, `puppy`, `quadcopter`, `raised_load_cart`, `review`, `robotsquare`, `routine_joints`, `seesaw_cables`, `stack_audit`, `standard_sugo`, `step_plan`, `studio_waits`, `track3r`, `track3r_wiring`, `triple_torque`, `upright_rover_core`, `variant_steps`, `vehicle_sections`, `wiring`, `wytch3` |
-| Brick Studio | `capture`, `classroom_guides`, `studio`, `studio_exchange`, `studio_execution`, `studio_indent`, `studio_keep`, `studio_names`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `studio_values`, `windows` |
+| Brick Studio | `capture`, `classroom_guides`, `lesson_edits`, `studio`, `studio_exchange`, `studio_execution`, `studio_indent`, `studio_keep`, `studio_names`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport`, `studio_values`, `windows` |
 
 The model-specific device cases are in `device_profiles`. The catalogue
 image check moved from `loop_limits` to `catalogue_images`. Guide inventory

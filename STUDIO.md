@@ -95,7 +95,7 @@ A lesson that reads only once at startup will see the initial value. Use a wait 
 
 ## Block coverage and boundaries
 
-The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 121 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
+The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 122 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
 
 | Palette | In the menu | Offline behavior |
 | --- | ---: | --- |
@@ -103,7 +103,7 @@ The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://
 | Movement | 8 | Driving until a condition, wheel selection, steering and tank moves, start, stop, speed and braking |
 | Display | 8 | Temporary and persistent images, line or coordinate text, lines, dots, clear and status light |
 | Sound | 7 | Four local effect presets, timed and continuous tones, note names, stop and volume |
-| Events | 11 | Start, sensor and timer edges, conditions, receiving, sending and waiting for messages |
+| Events | 12 | Start, sensor and timer edges, conditions, messages and recording markers with `robot.mark(code)` |
 | Control | 9 | Wait, repeats, forever, until or while, branches and stopping stacks |
 | Sensors | 24 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote buttons and beacon, touch, distance, gyro, buttons and timer |
 | Operators | 17 | Arithmetic, comparisons, logic, random, strings, rounding, maths and the larger or smaller of two values |
@@ -155,13 +155,13 @@ Tap a note to open the piano. **Change note** edits the current note. **Play a t
 
 A note is a letter with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. Python uses the same names, as in `robot.note('G#5', 0.5)`. The EV3 plays notes from C4 to D♯9. Write the name in the note itself. A variable or a list can't hold a note name yet. Older programs with MIDI numbers, such as `robot.note(60, 0.5)`, still work, and their blocks show the names. [notes.py](studio/notes.py) translates names for the simulator and the EV3.
 
-**Set tempo** sets the number of quarter notes per minute (BPM). Put it above **play** or **wait** when you use note lengths. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. The longest are 1½, 2 and 4 whole notes. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
+Notes and rests start at **120 beats per minute** (BPM). Use **Set tempo** only when you want a different speed. It changes the notes and rests that follow. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. The longest are 1½, 2 and 4 whole notes. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
 
 **Move all notes so that A4 = 440 Hz** shifts the whole scale. Every note after it follows, and the block shows how many semitones that is. At 494 Hz a tune sounds two semitones higher, at 880 Hz one octave higher. Tones in Hz stay as they are. In Python this is `a4_hz = 494`.
 
 The piano previews the selected note length using the preceding tempo, or 120 BPM by default. Use Simulate for values calculated at run time.
 
-These Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `a4_hz` and the duration in seconds (for example, `60 / tempo_bpm`). The former blocks **set pitch**, **pitch** and **frequency** are no longer in the drawer. Programs that use them still open and sound the same. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
+These Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `a4_hz` and the duration in seconds (for example, `60 / tempo_bpm`). Brick Studio supplies the initial `tempo_bpm` for these durations when you run the lesson. The former blocks **set pitch**, **pitch** and **frequency** are no longer in the drawer. Programs that use them still open and sound the same. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
 
 In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
 
@@ -233,7 +233,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -346,7 +346,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 

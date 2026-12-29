@@ -302,6 +302,24 @@ if __name__ == "__main__":
         filled = to_python([step("start", body=[step("append", 3, "s"), total])], bare=True)
         self.assertNotIn("delete_all", filled)
 
+    def test_empty_lists_preserve_the_first_event_poll_after_conversion(self):
+        from ev3libs.reader import node
+        total = node("total", "scores")
+        for stacks in (
+            [node("start", body=[node("set", "n", 2), node("set", "reward", total)]),
+             node("when_timer", node("divide", 1, node("variable", "n")), body=[node("write", "go", 2)])],
+            [node("start", body=[node("set", "tempo_bpm", 60), node("write", total, 1)]),
+             node("when", node("equal", node("variable", "tempo_bpm"), 120),
+                  body=[node("note", "A4", node("divide", 30, node("variable", "tempo_bpm")))])],
+        ):
+            with self.subTest(stacks=stacks):
+                text = respond(dict(method="convert", program=stacks))["source"]
+                self.assertEqual(from_python(text)[0]["body"][1], node("delete_all", "scores"))
+                before = respond(dict(method="simulate", program=stacks, seconds=.6))["events"]
+                after = respond(dict(method="simulate", source=text, seconds=.6))["events"]
+                self.assertEqual(after, before)
+                self.assertTrue(respond(dict(method="compile", source=text))["size"])
+
     def test_a_function_that_calls_itself_is_explained(self):
         reply = respond(dict(method="check", source="def f(n):\n    return f(n - 1)\nx = f(3)"))
         self.assertTrue(reply["problems"])
