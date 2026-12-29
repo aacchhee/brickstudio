@@ -1,6 +1,7 @@
 """Convert lesson programs to Python for the editor and for exported files."""
 
 from textwrap import dedent, indent
+from unicodedata import normalize
 
 from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, SourceProgram, every, parameters,
                               render, suite, tidy, validate)
@@ -123,49 +124,63 @@ LIST_NAMES = {**{op: next(i for i, v in enumerate(BLOCKS[op]["args"].values()) i
                  for op in LIST_OPERATIONS}, **dict.fromkeys(LIST_READERS, -1)}
 
 
-def distinct(program):
-    """Give a number to names that would mean something else in the text.
+def clashes(program):
+    """New names for those that would mean something else in the text: functions, lists, and inputs by function.
 
     max(5, 6) must stay the larger of two values when the student has a block called max.
-    A list called time hides the module, and an input called scores hides the list."""
+    A list needs a name of its own beside variables and modules, and an input called scores hides the list."""
     steps = list(every(program))
     spelled = {SHARED[b["op"]] for b in steps if b["op"] in SHARED}
-    if not spelled:
-        return program
     inputs = {b["args"][0]: parameters(b["args"][1]) for b in program if b["op"] == "define"}
     taken = {*BUILTINS, *MODULES, *inputs, *(p for ps in inputs.values() for p in ps),
-             *(v for b in steps for v in b["args"] if isinstance(v, str))}
+             *(normalize("NFKC", v) for b in steps for v in b["args"] if isinstance(v, str))}
 
     def fresh(names):
         new = {}
         for name in sorted(names):
-            number = 2
-            while f"{name[:28]}_{number}" in taken:
+            number, start = 2, normalize("NFKC", name)[:28]
+            while f"{start}_{number}" in taken:
                 number += 1
-            new[name] = f"{name[:28]}_{number}"
+            new[name] = f"{start}_{number}"
             taken.add(new[name])
         return new
 
-    functions, lists = fresh(spelled & set(inputs)), fresh(lists_read(steps) & set(MODULES))
-    if functions:
-        program = [renamed(s, FUNCTION_NAMES, functions) for s in program]
-    if lists:
-        program = [renamed(s, LIST_NAMES, lists) for s in program]
+    variables = {normalize("NFKC", b["args"][0]) for stack in program for b in every([stack])
+                 if b["op"] in VARIABLE_NAMES
+                 and not (stack["op"] == "define" and b["args"][0] in inputs[stack["args"][0]])}
+    lists = {b["args"][LIST_NAMES[b["op"]]] for b in steps if b["op"] in LIST_NAMES}
+
+    # Python reads a name in its composed form, but not the text in robot.append(1, 'name').
+    def composed(names):
+        return {name: normalize("NFKC", name) for name in names if normalize("NFKC", name) != name}
+
+    double = {name for name in lists if normalize("NFKC", name) in variables
+              or name in composed(lists) and normalize("NFKC", name) in lists}
+    return ({**composed(inputs), **fresh(spelled & set(inputs))},
+            {**composed(lists), **fresh(double | lists_read(steps) & set(MODULES))},
+            {b["args"][0]: hidden for b in program if b["op"] == "define"
+             and (hidden := fresh(lists_read(every(b["body"])) & set(inputs[b["args"][0]])))})
+
+
+def distinct(program, new):
+    """The same steps with the new names."""
+    functions, lists, inputs = new
     out = []
     for stack in program:
-        if stack["op"] == "define":
-            own = parameters(stack["args"][1])
-            hidden = fresh(lists_read(every(stack["body"])) & set(own))
-            if hidden:
-                stack = renamed(stack, VARIABLE_NAMES, hidden)
-                stack["args"][1] = ", ".join(hidden.get(p, p) for p in own)
+        hidden = inputs.get(stack["args"][0]) if stack["op"] == "define" else None
+        if hidden:
+            stack = renamed(stack, VARIABLE_NAMES, hidden)
+            stack["args"][1] = ", ".join(hidden.get(p, p) for p in parameters(stack["args"][1]))
+        for roles, names in ((FUNCTION_NAMES, functions), (LIST_NAMES, lists)):
+            if names:
+                stack = renamed(stack, roles, names)
         out.append(stack)
     return out
 
 
 def prepared(program):
     """The steps that the text spells out, with the same meaning as the blocks."""
-    return with_lists(distinct(program))
+    return with_lists(distinct(program, clashes(program)))
 
 
 def with_lists(stacks):

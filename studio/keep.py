@@ -12,7 +12,8 @@ from textwrap import indent
 import tokenize
 
 from .comments import tokens
-from .language import HEAD, TAIL, natural, prepared, render, stacks_of, tidy, to_python, validate
+from .language import (HEAD, TAIL, clashes, distinct, natural, prepared, render, stacks_of, tidy, to_python,
+                       validate, with_lists)
 from .reader import main_guard
 
 
@@ -26,14 +27,16 @@ def edited(program, previous):
     if not previous or not previous.strip():
         return to_python(program, bare=True)
     wrapped = is_wrapped(previous)
-    program = prepared(program)
     plain = to_python(program, bare=not wrapped)
-    try:
-        text = Text(previous).revise(program)
-        if meaning(text) == meaning(plain) and comments(text) == comments(previous):
-            return text
-    except (Lost, ValueError, SyntaxError, tokenize.TokenError):
-        pass
+    goal, new = meaning(plain), clashes(program)
+    # A new name rewrites every line that holds it. Try the student's own names first.
+    for steps, names in ((with_lists(program), new), (prepared(program), None)):
+        try:
+            text = Text(previous).revise(steps)
+            if meaning(text, names) == goal and comments(text) == comments(previous):
+                return text
+        except (Lost, ValueError, SyntaxError, tokenize.TokenError):
+            pass
     return to_python(program, previous, bare=not wrapped)
 
 
@@ -46,9 +49,10 @@ def keeps(source):
         return False
 
 
-def meaning(source):
-    """The stacks of a text. Their order on the canvas does not matter."""
-    return sorted(map(render, stacks_of(source)))
+def meaning(source, names=None):
+    """The stacks of a text, with new names if given. Their order on the canvas does not matter."""
+    stacks = stacks_of(source)
+    return sorted(map(render, distinct(stacks, names) if names else stacks))
 
 
 def comments(source):

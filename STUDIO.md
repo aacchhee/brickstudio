@@ -133,7 +133,7 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 
 Under **Variables**, `3 in scores` is **is in**, `scores.index(3) + 1` is **position of**, and `sum(scores)`, `max(scores)` and `min(scores)` share one block with a menu. Blocks count list positions from 1 and Python counts from 0, so a plain `scores.index(3)` opens as the position minus 1. **position of** stops the program when the value is not in the list. `int(x)` is **without decimals** in the maths block.
 
-Two things can change when blocks become Python, so that the text means the same. A list that no block fills gets a line that makes it, `robot.delete_all('scores')`. A name gets a number when it would hide something the text needs: a block of the student's own called `max` becomes `max_2` if the lesson also uses **larger of**. The same goes for `min`, `sum` and `int`, for a searched or added-up list called `time`, `math`, `random` or `studio`, and for an input with the name of such a list.
+Two things can change when blocks become Python, so that the text means the same. A list that no block fills gets a line that makes it, `robot.delete_all('scores')`. A name gets a number when it would mean something else in the text: a block of the student's own called `max` becomes `max_2` if the lesson also uses **larger of**. The same goes for `min`, `sum` and `int`, for a list with the name of a variable or called `time`, `math`, `random` or `studio`, and for an input with the name of a list that is searched or added up. Names in a text that already means the same stay.
 
 Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting a list or counting in it. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 
@@ -167,7 +167,7 @@ In Python, `robot.motor_to('D', 360, 15)` runs motor D to 360° at 15% speed. `r
 - If the condition is already true, nothing moves.
 - If it never comes true, the motors go on until **Stop** or **Back**. For a time limit use **reset timer** first and add **or timer > 10** to the condition.
 - Speed and steering are read again on the way. With a sensor in the steering slot, one block follows a line. The EV3 gets a new command only when the whole speed or steering in it changes.
-- The EV3 does not notice a blocked or unplugged motor during this block. Watch the robot and be ready to press **Stop** or **Back**.
+- The EV3 may not notice a blocked or unplugged motor during this block. With a fixed speed and steering it does not. With a calculated one, the next new command finds an unplugged motor and ends the program. Watch the robot and be ready to press **Stop** or **Back**.
 - The wheels chosen when the drive starts are used until it ends, also if another stack chooses other wheels meanwhile.
 - If another stack stops this one, the motors go on until a stop block or the end of the program.
 

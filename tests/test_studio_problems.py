@@ -173,6 +173,7 @@ class ProblemTest(unittest.TestCase):
                 ("robot.append(1, 'a')\nrobot.delete(5, 'a')", 2, "ListItem"),
                 ("robot.wait(1)\nrobot.delete(1, 'a')", 2, "EmptyList"),
                 ("a = []\nx = max(a)", 2, "EmptyList"), ("a = [1]\nx = a.index(5)", 2, "NotInList"),
+                ("a = ['b']\nx = sum(a)", 2, "NotNumber"),
                 ("x = 0\nrobot.write(1 / x, 1)", 2, "NoAnswer"),
                 ("for _ in range(2):\n    robot.beep(100, 1)", 2, "Range")]:
             with self.subTest(source):

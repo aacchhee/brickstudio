@@ -227,6 +227,12 @@ if __name__ == "__main__":
         cases.append([step("define", "show", "s, t", body=[step("change", "s", 1), step("write", step("total", "s"), 1),
                                                           step("write", step("variable", "s"), 2)]),
                       step("start", body=[fill, step("call", "show", step("args", 7, 8))])])
+        # A list and a variable of one name, and a list whose ä is written as two characters.
+        cases.append([step("start", body=[step("set", "s", 3), fill, step("write", step("total", "s"), 1),
+                                          step("write", step("size", "s"), 1), step("write", step("variable", "s"), 2)])])
+        cases.append([step("start", body=[step("append", 4, "Za\u0308hler"),
+                                          step("write", step("find", 4, "Za\u0308hler"), 1),
+                                          step("write", step("total", "Za\u0308hler"), 1)])])
         for program in cases:
             with self.subTest(program):
                 before = written(program)
@@ -255,6 +261,19 @@ if __name__ == "__main__":
         for line in ("def max_2(a, b):", "    return  99  # mine", "x = max_2(3, 1)", "robot.write( x , 1 )",
                      "robot.write(max(5, 6), 2)"):
             self.assertIn(line, text.splitlines())
+
+    def test_names_change_only_where_the_meaning_would(self):
+        for source in ("time = [4, 2]   # points\nfor t in time:   # each\n    robot.write( t , 1 )\n"
+                       "robot.write( max(time) , 2 )\nrobot.wait(1)\n",
+                       "def min(a, b):\n    return 7\n\n\ns = [1, 2]\ns.insert(9, 5)\nrobot.write( min(1, 2) , 1 )\n"
+                       "robot.write( int(2.7) , 2 )\nrobot.wait(1)\n"):
+            with self.subTest(source):
+                program = respond(dict(method="convert", source=source))["program"]
+                start = next(stack for stack in program if stack["op"] == "start")
+                start["body"][-1]["args"][0] = 3
+                start["body"].append(dict(op="write", args=[dict(op="trunc", args=[3.5]), 4]))
+                text = respond(dict(method="convert", program=program, previous=source))["source"]
+                self.assertEqual(text, source.replace("robot.wait(1)", "robot.wait(3)\nrobot.write(int(3.5), 4)"))
 
     def test_a_list_that_nothing_fills_is_made_first(self):
         def step(op, *args, **more):
