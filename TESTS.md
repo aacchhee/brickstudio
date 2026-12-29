@@ -1,6 +1,6 @@
 # Offline test suites
 
-- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/412982399ed6483d792670a99322062f3f563564/tests) checks
+- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/69a03bafeff4b122b3788beaf9475ae8acec11e3/tests) checks
   commands, device protocols, the inspector, logic, loop limits, motion,
   programs, readings, rehearsal, robot behavior, runtime and upload.
 - [EV3 Models](https://github.com/aacchhee/ev3-models/tree/main/tests) checks
@@ -31,6 +31,8 @@
   Windows tests cover the paired brick list, identical names, keyboard entry,
   a fragmented first Run over one connection, a stale probe and recovery
   without automatically repeating a Run.
+- [Reports](report) checks the service that turns a report from a guide into a GitHub
+  issue, against a stand-in for GitHub.
 - After staging, install Playwright Chromium as in [README](README.md) and run
   `node studio/test-apps.cjs`. This tests the native editor in four languages at
   phone and tablet sizes and emulated Windows display scales of 100%, 150% and
@@ -54,7 +56,7 @@ connecting to a brick. The installed WebView checks also exercise the
 piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
-[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/412982399ed6483d792670a99322062f3f563564/ev3libs/testing.py).
+[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/69a03bafeff4b122b3788beaf9475ae8acec11e3/ev3libs/testing.py).
 The workflows run Python suites in normal and optimized mode. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 
