@@ -59,9 +59,9 @@ function createEditor(commands, groups) {
   if (!B.registry.hasItem(B.registry.Type.FIELD,'field_name')) {
     B.fieldRegistry.register('field_name',class extends B.FieldTextInput {
       isFullBlockField() { return false; }
-      // Some keyboards write ä as two characters. Both spellings are one name.
+      // Some keyboards write ä as two characters. Python takes both spellings for one name.
       doClassValidation_(text) {
-        return super.doClassValidation_(text)?.normalize('NFC');
+        return super.doClassValidation_(text)?.normalize('NFKC');
       }
       initView() {
         super.initView();

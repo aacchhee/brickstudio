@@ -133,7 +133,9 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 
 Under **Variables**, `3 in scores` is **is in**, `scores.index(3) + 1` is **position of**, and `sum(scores)`, `max(scores)` and `min(scores)` share one block with a menu. Blocks count list positions from 1 and Python counts from 0, so a plain `scores.index(3)` opens as the position minus 1. **position of** stops the program when the value is not in the list. `int(x)` is **without decimals** in the maths block.
 
-Two things can change when blocks become Python, so that the text means the same. A list that no block fills gets a line that makes it, `robot.delete_all('scores')`. A name gets a number when it would mean something else in the text: a block of the student's own called `max` becomes `max_2` if the lesson also uses **larger of**. The same goes for `min`, `sum` and `int`, for a list with the name of a variable or called `time`, `math`, `random` or `studio`, and for an input with the name of a list that is searched or added up. Names in a text that already means the same stay.
+Two things can change when blocks become Python, so that the text means the same. A list that no block fills gets a line that makes it, `robot.delete_all('scores')`. And there is one rule for names: a name stays if the text means the same with it, and otherwise one of the two things with that name gets a number. A block of the student's own called `max` becomes `max_2` if the lesson also uses **larger of**. Brick Studio reads the text back to decide this, for variables, lists, blocks and inputs alike. `tests/test_studio_names.py` goes through the combinations.
+
+In calculations yes counts as 1 and no as 0, as in Python. **change by** adds text to text. **and** and **or** answer yes or no, so the text has `bool(a or b)` where Python itself would give one of the two values.
 
 Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting a list or counting in it. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 

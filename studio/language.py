@@ -6,6 +6,7 @@ from unicodedata import normalize
 from ev3libs.language import (MAX_SOURCE_CHARS, OPS, Located, SourceProgram, every, parameters,
                               render, suite, tidy, validate)
 from ev3libs.language import from_python as parse_python, stacks_of as read_stacks
+from ev3libs.operations import OPERATIONS
 from ev3libs.reader import BUILTINS, LIST_OPERATIONS, node
 
 from .catalog import BLOCKS, SHARED
@@ -15,6 +16,7 @@ from .reader import MODULES
 
 
 HEAD = "from studio import classroom, ClassroomRobot\n\n\n@classroom\ndef lesson(robot: ClassroomRobot):\n"
+SHOWN = {"text", "a", "b"}       # inputs that take any value, as in robot.write(text)
 DEFAULT_INPUT = BLOCKS["call"]["args"]["arguments"]
 LIST_READERS = {"contains", "find", "total", "lowest", "highest"}
 TAIL = '\n\n\nif __name__ == "__main__":\n    lesson.run()\n'
@@ -23,6 +25,17 @@ TAIL = '\n\n\nif __name__ == "__main__":\n    lesson.run()\n'
 def python_only(program):
     """The steps that blocks cannot show."""
     return [b for b in every(program) if b["op"] not in BLOCKS and b["op"] not in SHARED]
+
+
+def keys(step):
+    return OPERATIONS[step["op"]]["args"]
+
+
+def sure(v):
+    """Is this value yes or no, also when Python works it out?"""
+    if not isinstance(v, dict):
+        return isinstance(v, bool)
+    return all(map(sure, v["args"])) if v["op"] in ("and", "or") else OPERATIONS[v["op"]]["kind"] == "bool"
 
 
 def natural(program, steps=None):
@@ -36,8 +49,17 @@ def natural(program, steps=None):
                  and f != "lesson"}
 
     def value(v):
-        return dict(v, args=list(map(value, v["args"]))) if isinstance(v, dict) and v["op"] != "result" else (
-            applied(v) if isinstance(v, dict) else v)
+        if not isinstance(v, dict):
+            return v
+        if v["op"] == "result":
+            return applied(v)
+        return dict(v, args=[value(x) if key not in SHOWN else stated(x) for key, x in zip(keys(v), v["args"])])
+
+    def stated(v):
+        """In Python "a or b" is one of the two values. The block says yes or no."""
+        new = value(v)
+        return {"op": "apply", "args": ["bool", new]} if isinstance(v, dict) and v["op"] in ("and", "or") and not sure(
+            v) else new
 
     def applied(b):
         name, packed = b["args"]
@@ -45,13 +67,15 @@ def natural(program, steps=None):
         while isinstance(values[-1], dict) and values[-1]["op"] == "args":
             values[-1:] = values[-1]["args"]
         if name in callable_ and (len(wanted) == len(values) or not wanted and packed in ("", DEFAULT_INPUT)):
-            return {"op": "apply", "args": [name, *(map(value, values) if wanted else ())]}
+            return {"op": "apply", "args": [name, *(map(stated, values) if wanted else ())]}
         return {"op": b["op"], "args": [name, value(packed)]}
 
     def body(blocks):
         out = []
         for b in blocks:
-            new = applied(b) if b["op"] == "call" else dict(b, args=list(map(value, b["args"])))
+            new = applied(b) if b["op"] == "call" else dict(b, args=[
+                stated(x) if b["op"] in ("set", "return") or key in SHOWN else value(x)
+                for key, x in zip(keys(b), b["args"])])
             for field in ("body", "otherwise"):
                 if field in b:
                     new[field] = body(b[field])
@@ -104,83 +128,114 @@ def lists_read(steps):
     return {b["args"][-1] for b in steps if b["op"] in LIST_READERS}
 
 
-def renamed(value, roles, new):
-    """A copy with new names. Roles say where a step holds a name of this kind."""
+def renamed(value, stack, new):
+    """A copy with new names. The keys say what a name stands for, and in which function if it is an input."""
     if not isinstance(value, dict):
         return value
-    out = dict(value, args=[renamed(v, roles, new) for v in value["args"]])
-    at = roles.get(value["op"])
-    if at is not None:
-        out["args"][at] = new.get(value["args"][at], value["args"][at])
+    out = dict(value, args=[renamed(v, stack, new) for v in value["args"]])
+    for kind, names in NAMES.items():
+        at = names.get(value["op"])
+        if at is not None:
+            name = value["args"][at]
+            place = stack["args"][0] if kind == "variable" and name in inputs_of(stack) else None
+            out["args"][at] = new.get((kind, place, name), name)
     for field in ("body", "otherwise"):
         if field in value:
-            out[field] = [renamed(b, roles, new) for b in value[field]]
+            out[field] = [renamed(b, stack, new) for b in value[field]]
     return out
 
 
-FUNCTION_NAMES = {"define": 0, "call": 0, "result": 0}
-VARIABLE_NAMES = {"set": 0, "change": 0, "variable": 0}
-LIST_NAMES = {**{op: next(i for i, v in enumerate(BLOCKS[op]["args"].values()) if str(v).startswith("@"))
-                 for op in LIST_OPERATIONS}, **dict.fromkeys(LIST_READERS, -1)}
+def inputs_of(stack):
+    return parameters(stack["args"][1]) if stack["op"] == "define" else ()
 
 
-def clashes(program):
-    """New names for those that would mean something else in the text: functions, lists, and inputs by function.
-
-    max(5, 6) must stay the larger of two values when the student has a block called max.
-    A list needs a name of its own beside variables and modules, and an input called scores hides the list."""
-    steps = list(every(program))
-    spelled = {SHARED[b["op"]] for b in steps if b["op"] in SHARED}
-    inputs = {b["args"][0]: parameters(b["args"][1]) for b in program if b["op"] == "define"}
-    taken = {*BUILTINS, *MODULES, *inputs, *(p for ps in inputs.values() for p in ps),
-             *(normalize("NFKC", v) for b in steps for v in b["args"] if isinstance(v, str))}
-
-    def fresh(names):
-        new = {}
-        for name in sorted(names):
-            number, start = 2, normalize("NFKC", name)[:28]
-            while f"{start}_{number}" in taken:
-                number += 1
-            new[name] = f"{start}_{number}"
-            taken.add(new[name])
-        return new
-
-    variables = {normalize("NFKC", b["args"][0]) for stack in program for b in every([stack])
-                 if b["op"] in VARIABLE_NAMES
-                 and not (stack["op"] == "define" and b["args"][0] in inputs[stack["args"][0]])}
-    lists = {b["args"][LIST_NAMES[b["op"]]] for b in steps if b["op"] in LIST_NAMES}
-
-    # Python reads a name in its composed form, but not the text in robot.append(1, 'name').
-    def composed(names):
-        return {name: normalize("NFKC", name) for name in names if normalize("NFKC", name) != name}
-
-    double = {name for name in lists if normalize("NFKC", name) in variables
-              or name in composed(lists) and normalize("NFKC", name) in lists}
-    return ({**composed(inputs), **fresh(spelled & set(inputs))},
-            {**composed(lists), **fresh(double | lists_read(steps) & set(MODULES))},
-            {b["args"][0]: hidden for b in program if b["op"] == "define"
-             and (hidden := fresh(lists_read(every(b["body"])) & set(inputs[b["args"][0]])))})
+NAMES = {"variable": {"set": 0, "change": 0, "variable": 0},
+         "function": {"define": 0, "call": 0, "result": 0},
+         "list": {**{op: next(i for i, v in enumerate(BLOCKS[op]["args"].values()) if str(v).startswith("@"))
+                     for op in LIST_OPERATIONS}, **dict.fromkeys(LIST_READERS, -1)}}
 
 
 def distinct(program, new):
     """The same steps with the new names."""
-    functions, lists, inputs = new
     out = []
     for stack in program:
-        hidden = inputs.get(stack["args"][0]) if stack["op"] == "define" else None
-        if hidden:
-            stack = renamed(stack, VARIABLE_NAMES, hidden)
-            stack["args"][1] = ", ".join(hidden.get(p, p) for p in parameters(stack["args"][1]))
-        for roles, names in ((FUNCTION_NAMES, functions), (LIST_NAMES, lists)):
-            if names:
-                stack = renamed(stack, roles, names)
-        out.append(stack)
+        fresh = renamed(stack, stack, new)
+        if stack["op"] == "define":
+            fresh["args"][1] = ", ".join(new.get(("variable", stack["args"][0], p), p) for p in inputs_of(stack))
+        out.append(fresh)
     return out
 
 
+def names_of(program):
+    """Everything in the lesson that has a name: what it is, the function if it is an input, and the name."""
+    found = set()
+    for stack in program:
+        found |= {("variable", stack["args"][0], name) for name in inputs_of(stack)}
+        for b in every([stack]):
+            found |= {(kind, None, b["args"][at[b["op"]]]) for kind, at in NAMES.items() if b["op"] in at
+                      and (kind != "variable" or b["args"][0] not in inputs_of(stack))}
+    order = {key: i for i, key in enumerate(NAMES)}
+    return sorted(found, key=lambda key: (key[1] is not None, order[key[0]], key[1] or "", key[2]))
+
+
+def composed(program):
+    """Names as Python spells them: ä can be typed as one character or two."""
+    new = {key: normalize("NFKC", key[2]) for key in names_of(program) if normalize("NFKC", key[2]) != key[2]}
+    return distinct(program, new) if new else program
+
+
+def numbered_names(program):
+    """A new name for everything that is called like something else in the lesson, or like a word of Python."""
+    names = names_of(program)
+    words = {*BUILTINS, *MODULES, "lesson", "classroom", "ClassroomRobot", "__name__"}      # see HEAD and TAIL
+    used, seen, new = {name for _, _, name in names}, words, {}
+    for key in names:
+        name, number = key[2], 2
+        if name in seen:
+            while f"{name[:28]}_{number}" in used:
+                number += 1
+            new[key] = f"{name[:28]}_{number}"
+            used.add(new[key])
+        seen.add(name)
+    return new
+
+
+def meaning(source, new=()):
+    """The stacks of a text, with new names if given. Their order on the canvas does not matter."""
+    stacks = stacks_of(source)
+    return sorted(map(render, distinct(stacks, new) if new else stacks))
+
+
 def prepared(program):
-    """The steps that the text spells out, with the same meaning as the blocks."""
-    return with_lists(distinct(program, clashes(program)))
+    """The steps that the text spells out. They mean the same as the blocks.
+
+    With a name of its own for each thing the text is always right. A lesson keeps every name that
+    does not make the text mean something else: max(5, 6) beside a block called max gives max_2."""
+    program = with_lists(program)
+    new = numbered_names(program)
+    if not new:
+        return program
+
+    def read(names):
+        """What the text means, bare and as a file. The other new names are filled in afterwards."""
+        return [meaning(written(distinct(program, names), bare), new) for bare in (True, False)]
+
+    def right(names):
+        try:
+            return read(names) == goal
+        except (ValueError, SyntaxError):
+            return False
+
+    try:
+        goal = read(new)
+    except (ValueError, SyntaxError):
+        return program      # Another step is the reason that the text cannot be read.
+    needed = {} if right({}) else dict(new)
+    for key in list(needed):
+        fewer = {k: name for k, name in needed.items() if k != key}
+        if right(fewer):
+            needed = fewer
+    return distinct(program, needed)
 
 
 def with_lists(stacks):
@@ -221,18 +276,20 @@ def to_python(program, previous=None, bare=False):
     """The lesson as a file for any Python editor. Bare text is what Brick Studio shows."""
     validate(program)
     source = getattr(program, "source", "")
-    stacks = natural(named(prepared(program)))
+    return preserve(previous if previous is not None else source, written(prepared(program), bare))
+
+
+def written(program, bare):
+    """The text of prepared steps."""
+    stacks = natural(named(program))
     starts = [s for s in stacks if s["op"] == "start"]
-    if len(stacks) == 1 and starts:
-        text = suite(stacks[0]["body"])
-    elif bare and len(starts) == 1 and all(s["op"] in ("start", "define") for s in stacks):
+    if len(starts) == 1 and all(s["op"] in ("start", "define") for s in stacks):
         # A program with functions reads like any Python file: the functions first.
-        text = "\n\n\n".join(indent(render(s), "    ") for s in stacks if s["op"] == "define")
-        text += "\n\n\n" + suite(starts[0]["body"])
+        text = "\n\n\n".join([*(indent(render(s), "    ") for s in stacks if s["op"] == "define"),
+                               suite(starts[0]["body"])])
     else:
-        text = "\n\n".join(map(suite, ([s] for s in stacks))) if bare else suite(stacks)
-    text = tidy(dedent(text)) + "\n" if bare else HEAD + text + TAIL
-    return preserve(previous if previous is not None else source, text)
+        text = "\n\n".join(suite([s]) for s in stacks)
+    return tidy(dedent(text)) + "\n" if bare else HEAD + text + TAIL
 
 
 def from_python(source):

@@ -8,7 +8,7 @@ from hashlib import sha256
 from . import Lesson
 from .catalog import BLOCKS, GROUPS, WRITTEN
 from .keep import edited, keeps, unwrap, wrap
-from .language import MAX_SOURCE_CHARS, from_python, node, python_only
+from .language import MAX_SOURCE_CHARS, composed, from_python, node, python_only, validate
 from .problems import ends_moving, find, locate, refused
 
 CHIME = [node("start", body=[node("volume", 20), node("beep", 523, .15),
@@ -18,7 +18,7 @@ CHIME = [node("start", body=[node("volume", 20), node("beep", 523, .15),
 def lesson(request):
     if "source" in request:
         return Lesson(from_python(request["source"]))
-    return Lesson(request["program"])
+    return Lesson(composed(validate(request["program"])))
 
 
 _latest = (None, None, None, None)

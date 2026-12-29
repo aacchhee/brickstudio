@@ -59,9 +59,7 @@ BLOCKS = {
 BLOCKS["note"]["args"] = dict(BLOCKS["note"]["args"], note="C4")
 
 # Python writes these without "robot.". Their blocks stand in web/music.js, some behind one menu.
-# A function of the student can have the same name as the one that Python calls here.
-SHARED = {"most": "max", "least": "min", "highest": "max", "lowest": "min", "total": "sum", "trunc": "int",
-          "contains": None, "find": None}
+SHARED = {"most", "least", "highest", "lowest", "total", "trunc", "contains", "find"}
 
 # What a student wrote, for the message that blocks have no such step.
 WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "decimals": "{:.1f}", "occurs": "count()",

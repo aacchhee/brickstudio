@@ -11,9 +11,9 @@ import re
 from textwrap import indent
 import tokenize
 
-from .comments import tokens
-from .language import (HEAD, TAIL, clashes, distinct, natural, prepared, render, stacks_of, tidy, to_python,
-                       validate, with_lists)
+from .comments import preserve, tokens
+from .language import (HEAD, TAIL, meaning, natural, numbered_names, prepared, render, stacks_of, tidy, to_python,
+                       validate, with_lists, written)
 from .reader import main_guard
 
 
@@ -26,18 +26,17 @@ def edited(program, previous):
     validate(program)
     if not previous or not previous.strip():
         return to_python(program, bare=True)
-    wrapped = is_wrapped(previous)
-    plain = to_python(program, bare=not wrapped)
-    goal, new = meaning(plain), clashes(program)
+    own, steps = with_lists(program), prepared(program)
+    plain, new = written(steps, bare=not is_wrapped(previous)), numbered_names(own)
     # A new name rewrites every line that holds it. Try the student's own names first.
-    for steps, names in ((with_lists(program), new), (prepared(program), None)):
+    for attempt in (own, steps) if new else (steps,):
         try:
-            text = Text(previous).revise(steps)
-            if meaning(text, names) == goal and comments(text) == comments(previous):
+            text = Text(previous).revise(attempt)
+            if meaning(text, new) == meaning(plain, new) and comments(text) == comments(previous):
                 return text
         except (Lost, ValueError, SyntaxError, tokenize.TokenError):
             pass
-    return to_python(program, previous, bare=not wrapped)
+    return preserve(previous, plain)
 
 
 def keeps(source):
@@ -47,12 +46,6 @@ def keeps(source):
         return text.revise(text.program) == source
     except (Lost, ValueError, SyntaxError, tokenize.TokenError):
         return False
-
-
-def meaning(source, names=None):
-    """The stacks of a text, with new names if given. Their order on the canvas does not matter."""
-    stacks = stacks_of(source)
-    return sorted(map(render, distinct(stacks, names) if names else stacks))
 
 
 def comments(source):
