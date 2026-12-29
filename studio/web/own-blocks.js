@@ -36,13 +36,15 @@ function upgradeWorkspace(data,portMenu) {
   function plain(value,keys) {
     if (Object.keys(value).some(key=>!keys.includes(key))) throw Error('Unknown argument data');
   }
-  function parts(input,empty=false) {
+  function parts(input,empty=false,placeholder='Hi') {
     const {block,shadow}=input;
     if (!empty && block?.type!=='ev_args') return [input];
     if (shadow) {
       plain(shadow,['type','id','fields']);
       plain(shadow.fields || {},['VALUE']);
-      if (shadow.type!=='lit_string' || shadow.fields?.VALUE!=='Hi')
+      // The call started with “Hi”. Each pair started with the numbers 1 and 2.
+      const type=typeof placeholder==='string' ? 'lit_string' : 'lit_number';
+      if (shadow.type!==type || shadow.fields?.VALUE!==placeholder)
         throw Error('Unknown argument placeholder');
     }
     if (empty) {
@@ -51,7 +53,7 @@ function upgradeWorkspace(data,portMenu) {
     }
     plain(block,['type','id','inputs']);
     plain(block.inputs || {},['A0','A1']);
-    return ['A0','A1'].flatMap(key=>parts(block.inputs?.[key] || {}));
+    return ['A0','A1'].flatMap((key,i)=>parts(block.inputs?.[key] || {},false,i+1));
   }
   everyBlock(copy,b => {
     portMenu(b);

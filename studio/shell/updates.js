@@ -216,10 +216,13 @@ window.studioUpdates = (() => {
   }
   // A start that hangs cannot report itself. Write it down before any of the
   // copy runs, and take the note away once the copy has proved itself.
-  let ticket;
+  let ticket, fallback=false;
   function closing() {
     // pagehide does not wait for an IndexedDB transaction. Match just this attempt.
-    try { if (ticket) localStorage.setItem('start-closed',ticket); } catch {}
+    try {
+      if (ticket) localStorage.setItem('start-closed',ticket);
+      if (fallback) localStorage.removeItem('start-unfinished');
+    } catch {}
   }
   async function start() {
     // Leave localStorage alone until the database has answered. Before that
@@ -236,6 +239,12 @@ window.studioUpdates = (() => {
       }
       try {
         ticket=crypto.randomUUID();
+        // Reserve space for the close receipt before trying a download. A full
+        // lesson store must not make a normal close look like another crash.
+        if (record.slot) {
+          const last=localStorage.getItem('start-closed');
+          localStorage.setItem('start-closed',last?.length===ticket.length ? last : ' '.repeat(ticket.length));
+        }
         await change(s=>s.put({seed:seedId,id:record.id,slot:record.slot,starts:record.starts+1,
           previousFault:record.fault,ticket},'trial'),PATIENCE);
         return record;
@@ -246,6 +255,7 @@ window.studioUpdates = (() => {
       if (record.slot) {
         if (localStorage.getItem('start-unfinished')) return local;
         localStorage.setItem('start-unfinished','1');
+        fallback=true;
       }
       return record;
     } catch { return local; }
@@ -269,6 +279,7 @@ window.studioUpdates = (() => {
   // window gave up on it meanwhile.
   async function accept(record) {
     ticket=null;
+    fallback=false;
     // End the count also when there is no room to keep the copy.
     await change((s,{trial})=>{ if (trial?.id===record.id) s.delete('trial'); }).catch(()=>{});
     try { localStorage.removeItem('start-unfinished'); } catch { /* Not available. */ }
@@ -286,6 +297,7 @@ window.studioUpdates = (() => {
   // counts as an unfinished start, because a slow device can do that to a good copy.
   async function fail(record,tooSlow) {
     ticket=null;
+    fallback=false;
     const counts=await alone;
     release();
     if (!counts || tooSlow) return false;

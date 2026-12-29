@@ -183,6 +183,19 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   assert.deepEqual((await drawer()).map(row => row[0]).slice(0,3),['ev_result','ev_variable','ev_call']);
   await shot('6-result');
 
+  // The old three-argument form has a numeric placeholder under the inner pair.
+  assert.equal(await page.evaluate(()=>{
+    const number=VALUE=>({shadow:{type:'lit_number',fields:{VALUE}}});
+    const pair=(A0,A1)=>({type:'ev_args',inputs:{A0,A1}});
+    const tail={...number(2),block:pair(number(13),number(14))};
+    const A1={shadow:{type:'lit_string',fields:{VALUE:'Hi'}},block:pair(number(12),tail)};
+    const call={type:'ev_call',fields:{A0:'mix'},inputs:{A1}};
+    const data={blocks:{languageVersion:0,blocks:[{type:'ev_define',fields:{A0:'mix',A1:'a,b,c'}},
+      {type:'ev_start',next:{block:call}}]}};
+    if (!editor.reads(data)) return false;
+    tail.shadow.fields.VALUE=27;
+    return !editor.reads(data);
+  }),true);
   // A lesson saved before the slots existed.
   await page.evaluate(() => {
     const text = VALUE => ({shadow:{type:'lit_string',fields:{VALUE}}});

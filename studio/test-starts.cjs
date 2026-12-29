@@ -74,10 +74,14 @@ function prepare() {
     const parse=JSON.parse;
     JSON.parse=(...args)=>{
       const value=parse(...args);
-      if (value?.blocks?.endless) Object.defineProperty(value.blocks,'endless',{enumerable:true,get() {
-        console.log('hanging editor');
-        for (;;);
-      }});
+      // Hang inside a known part of a workspace. Unknown keys are put aside before reading.
+      if (value?.blocks?.endless) {
+        delete value.blocks.endless;
+        Object.defineProperty(value.blocks,'blocks',{enumerable:true,get() {
+          console.log('hanging editor');
+          for (;;);
+        }});
+      }
       return value;
     };
   }
@@ -354,6 +358,20 @@ async function checkRules(browser) {
       const {rejected}=await page.evaluate(()=>store());
       assert.equal(rejected.length,20);
       assert.equal(rejected.at(-1),idOf(feed.publish(2)));
+    },
+    async 'closing with a full lesson store cannot reject a download'() {
+      await offer(2);
+      for (let n=0;n<3;n++) {
+        assert.deepEqual(await begin('no-room-here'),installed());
+        await page.evaluate(()=>studioUpdates.closing());
+      }
+      assert.deepEqual(await records(page),{pending:2});
+      assert.deepEqual(await begin(),['pending',2,0]);
+      await accept();
+      for (let n=0;n<2;n++) {
+        assert.deepEqual(await begin('full'),['active',2,0]);
+        await page.evaluate(()=>studioUpdates.closing());
+      }
     },
     async 'a slow start is only an unfinished start'() {
       await offer(2);

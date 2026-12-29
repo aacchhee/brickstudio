@@ -306,6 +306,7 @@ Each start is noted before any code of the copy runs. The note goes away five se
 | Hangs, crashes or takes over 45 seconds | Left out after 2 starts in a row | Left out after 5 in a row | Always stays. After 5 in a row the lesson is put aside |
 | Error | Tried once more without asking, then refused until its files change | The same | Tried once more. Then the lesson is put aside. Then a message with **Try again** |
 | Another window is still starting | Waits. This window opens the active or installed copy | Opens and is not counted | Opens and is not counted |
+| No room for the close receipt | Waits | Opens if the shorter note fits, otherwise waits | Opens |
 | No room for the note | Waits | Opens. If that start does not end well, the installed copy is next | Opens |
 | No store, or no answer in 6 seconds | Waits | Waits | Opens |
 | Record damaged or unreadable | Removed or ignored. Later versions get in | Removed or ignored. Later versions get in | |
