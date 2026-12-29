@@ -332,7 +332,7 @@ Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [ap
 
 ```powershell
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 8c8f5b16a95abe864627f91fb716fc1ad8b54f1b
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 4f17aad8a46451ab2c0537097bebfb1be0ac7f36
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
