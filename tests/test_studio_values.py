@@ -27,6 +27,12 @@ def yes(n):
     return n > 1
 
 
+def bump():
+    global a
+    a += 10
+    return a
+
+
 a = 5
 b = 0
 s = [3, 5, 7]
@@ -35,7 +41,9 @@ PARTS = ("a", "b", "f(2)", "f(0)", "yes(2)", "a > 3", "robot.pressed(1)")
 PAIRS = [f"{x} {word} {y}" for x, y in product(PARTS, PARTS) if x != y for word in ("or", "and")]
 VALUES = [*PAIRS, "a or b or f(1)", "b or f(0) or f(1)", "b and f(0) or f(1)", "(a or f(1)) and f(2)", "not (a or b)",
           "not f(2)", "not (f(0) or b)", "f(1) if a else f(2)", "f(f(0) or 2)", "yes(f(0) or 2) or b", "bool(f(0) or 2)",
-          "f(1) + (b or 4)", "max(b or 4, a and 2)", "(f(2) or 1) > 1 and f(3)", "a < 3 or (f(2) or 1) > 1", "f(3)"]
+          "f(1) + (b or 4)", "max(b or 4, a and 2)", "(f(2) or 1) > 1 and f(3)", "a < 3 or (f(2) or 1) > 1", "f(3)",
+          "bump()", "bump() or 1", "b or bump()", "bump() - a", "a + bump()", "s.pop()", "s.pop() or 1", "b and s.pop()",
+          "s.pop() - len(s)", "len(s) - s.pop()", "s.pop() + s.pop()"]
 PLACES = ("x = {}\nrobot.write(x, 1)", "robot.write({}, 1)", "x = 10\nx += {}\nrobot.write(x, 1)",
           "x = 10\nx -= {}\nrobot.write(x, 1)", "x = 10\nx *= {}\nrobot.write(x, 1)", "robot.write(1 + ({}), 1)",
           "robot.write(({}) * 2, 1)", "robot.write(-({}), 1)", "robot.write(({}) / 2, 1)", "robot.write(7 % (({}) + 1), 1)",
@@ -53,7 +61,8 @@ PLACES = ("x = {}\nrobot.write(x, 1)", "robot.write({}, 1)", "x = 10\nx += {}\nr
           "n = 0\nwhile not (n > 1 or ({})):\n    n += 1\n    robot.write(n, 1)",
           "n = 0\nwhile (({}) or 1) and n < 2:\n    n += 1\n    robot.write(n, 1)", "x, y = {}, 4\nrobot.write(x + y, 1)",
           "robot.write(s[1] if ({}) else 2, 1)", "robot.write(6 if ({}) else 2, 1)", "robot.write(1 if b else {}, 1)",
-          "robot.write(f(6) + ({}), 1)", "robot.write(({}) - f(6), 1)", "x, y = f(6), {}\nrobot.write(x - y, 1)",
+          "robot.write(a + ({}), 1)", "robot.write(({}) + a, 1)", "robot.write(sum(s) + ({}), 1)", "a += {}\nrobot.write(a, 1)",
+          "x, y = a, {}\nrobot.write(x - y, 1)", "s[0] = {}\nrobot.write(sum(s), 1)", "robot.write(f(6) + ({}), 1)", "robot.write(({}) - f(6), 1)", "x, y = f(6), {}\nrobot.write(x - y, 1)",
           "x = y = {}\nrobot.write(x + y, 1)", "s[f(1)] = {}\nrobot.write(s[1], 1)", "s[f(1)] += {}\nrobot.write(s[1], 1)",
           "robot.write(s[({}) % 3], 1)", "s[({}) % 3] = 9\nrobot.write(sum(s), 1)", "s.insert(f(1), {})\nrobot.write(s[1], 1)",
           "robot.write({}, f(2))", "for v in [1, {}, 3]:\n    robot.write(v, 1)", "s = [{}, 2]\nrobot.write(sum(s), 1)",
@@ -234,7 +243,10 @@ def alike(a, b):
 
 def typed_faults(source):
     """Wrong results of a typed lesson. A line that is refused with a reason is right too."""
-    expected = python(source)
+    try:
+        expected = python(source)
+    except (IndexError, ValueError) as error:       # the lesson stops there
+        expected = str(error)
     try:
         back = reply("convert", source=source)
         out = respond(dict(method="simulate", source=source))
@@ -242,7 +254,7 @@ def typed_faults(source):
     except ValueError as error:
         return None if error.args else ["refused without a reason"]
     lines = out["problem"]["code"] if "problem" in out else [e[1:] for e in out["events"]]
-    found = [] if alike(lines, expected) else [f"Python {expected}, simulated {lines}"]
+    found = [] if alike(lines, expected) or isinstance(lines, str) and isinstance(expected, str) else [f"Python {expected}, simulated {lines}"]
     if "pythonOnly" not in back and shown(back["program"]) != lines:
         found.append(f"simulated {lines}, as blocks {shown(back['program'])}")
     return found
