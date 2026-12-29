@@ -160,6 +160,9 @@ class Tuning(unittest.TestCase):
         source = "x = robot.timer()\na4_hz = 100\nwith robot.when_timer(1):\n    robot.note('A4', 1)"
         self.assertEqual(problems(source), [(4, "Tone")])
         self.assertEqual(tones(source.replace("= 100", "= 494")), [494])
+        for expr in ("40 + 2", "robot.timer()", "abs(-42)"):
+            helpers = f"def calc():\n    return {expr}\ndef other():\n    return calc()\n"
+            self.assertEqual(problems(helpers + source.replace("robot.timer()", "other()")), [(8, "Tone")])
         delayed = source.replace("x = robot.timer()", "robot.wait(2)")
         self.assertEqual(tones(delayed), [440])
         paused = "def pause():\n    robot.wait(2)\n    return 0\n" + source.replace("robot.timer()", "pause()")

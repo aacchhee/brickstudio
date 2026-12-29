@@ -9,6 +9,7 @@ Notes and rests measured in beats start at 120 BPM.
 import re
 
 from ev3libs.language import event_initializers, every, parameters
+from ev3libs.loops import THINKING, steps
 from ev3libs.reader import node
 
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -114,17 +115,27 @@ def notes_before_tuning(program):
     first = next((s for s in program if s["op"] == "start"), None)
     # A condition can run before Start. Its body runs after the initial
     # assignments, unless Start can pause before reaching the tuning.
-    immediate = {name for name, fn in functions.items()
-                 if all(b["op"] in ("set", "return") and not any(isinstance(a, dict) for a in b["args"])
-                        for b in fn["body"])}
+    def can_pause(prefix):
+        # Calculations, including nested return expressions, take no simulated
+        # time. Follow calls once, without recursing through student code.
+        pending, seen = [prefix], set()
+        while pending:
+            body = pending.pop()
+            if any(b["op"] not in THINKING | {"volume"} or b["op"] in ("forever", "until")
+                   for b in steps(body)):
+                return True
+            for b in every(body):
+                if b["op"] in ("call", "result") and b["args"][0] not in seen:
+                    name = b["args"][0]
+                    seen.add(name)
+                    if name in functions:
+                        pending.append(functions[name]["body"])
+        return False
+
     sets_early = False
-    for step in first["body"] if first else ():
+    for index, step in enumerate(first["body"] if first else ()):
         if step["op"] == "set" and step["args"][0] == TUNING:
-            sets_early = True
-            break
-        if step["op"] not in ("set", "volume", "delete_all"):
-            break
-        if any(v["op"] == "result" and v["args"][0] not in immediate for v in every([step])):
+            sets_early = not can_pause(first["body"][:index])
             break
     pending = [s for s in program if s["op"] != "define"]
     notes = set()
