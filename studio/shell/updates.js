@@ -238,12 +238,12 @@ window.studioUpdates = (() => {
     // Leave localStorage alone until the database has answered. Before that
     // the page can get a storage that is not connected to the device.
     // A second window never owns recovery, even if the store fails to open or read.
-    const owner=await alone;
+    const [owner,db]=await Promise.all([alone,database]);
     if (!owner) {
-      const working=owner===null ? local : await select(['active']).catch(()=>local);
+      const working=!db || owner===null ? local : await select(['active']).catch(()=>local);
       return {...working,secondary:true};
     }
-    if (!await database) return local;
+    if (!db) return local;
     try {
       // A short note from a full store still counts when space has returned.
       if (localStorage.getItem('start-unfinished')) return local;
