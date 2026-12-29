@@ -34,24 +34,74 @@ function compilerWorker() {
 
 (() => {
   const updates = window.studioUpdates;
-  let current, worker, started=false, recovering=false;
-  async function recover() {
+  let current, worker, timeout, answered=false, started=false, recovering=false;
+  // The editor and its translations may be what failed. These words stand here.
+  const failure = {
+    en:['Brick Studio did not start this time.','Try again'],
+    nb:['Brick Studio startet ikke denne gangen.','Prøv igjen'],
+    de:['Brick Studio ist dieses Mal nicht gestartet.','Noch einmal versuchen'],
+    ru:['В этот раз Brick Studio не запустилась.','Попробовать ещё раз']
+  };
+  function explain() {
+    let language='en';
+    try {
+      const saved=localStorage.getItem('lesson-language');
+      if (Object.hasOwn(failure,saved)) language=saved;
+    } catch {}
+    const [sentence,again]=failure[language];
+    for (const style of document.querySelectorAll('style,link[rel=stylesheet]')) style.remove();
+    document.documentElement.lang=language;
+    const p=document.createElement('p'), button=document.createElement('button');
+    p.setAttribute('role','alert');
+    p.textContent=sentence;
+    button.textContent=again;
+    button.style.cssText='font:inherit;min-height:48px;padding:0 24px';
+    button.onclick=()=>location.reload();
+    document.body.style.cssText='margin:0;padding:32px;background:#172541;color:white;font:18px system-ui';
+    document.body.replaceChildren(p,button);
+  }
+  // Whatever a saved lesson holds, the installed copy has to open. Keep the lesson unchanged
+  // under a key of its own. The editor finds it there and offers it again, see files.js.
+  function putAside() {
+    // The count belongs to the window still starting. Its latest try may succeed.
+    if (current.secondary) return false;
+    try {
+      const lesson=localStorage.getItem('lesson-v1');
+      if (!lesson) return false;
+      let number=1;
+      while (localStorage.getItem('lesson-aside-'+number)!==null) number++;
+      localStorage.setItem('lesson-aside-'+number,lesson);
+      localStorage.removeItem('lesson-v1');
+      return true;
+    } catch { return false; }
+  }
+  async function recover(tooSlow) {
     if (started || recovering) return;
     recovering=true;
+    clearTimeout(timeout);
     worker?.terminate();
-    if (current?.slot) {
-      try { await updates.reject(current); location.reload(); return; } catch {}
-    }
-    const p=document.createElement('p');
-    p.textContent='Brick Studio · WebAssembly / WebView';
-    document.body.replaceChildren(p);
+    const again=current && (await updates.fail(current,tooSlow) ||
+      // The installed copy failed and its compiler works. That leaves the saved lesson.
+      !tooSlow && !current.slot && answered && putAside());
+    if (again) location.reload();
+    else explain();
   }
-  // A failed candidate must not replace a working offline installation.
-  const timeout=setTimeout(recover,45000);
+  const limit=ms=>{
+    clearTimeout(timeout);
+    timeout=setTimeout(()=>recover(true),ms);
+  };
   window.addEventListener('error', event=>{ if (event.error && !started) recover(); });
   async function boot() {
-    current=await updates.select();
+    // Choosing a copy has time limits of its own. This one only makes sure that something appears.
+    limit(120000);
+    window.addEventListener('pagehide',updates.closing);
+    current=await updates.start();
     if (recovering) return;
+    limit(45000);
+    // Look for a newer version whatever becomes of this copy.
+    const looked=updates.check(current);
+    // Five starts in a row did not end well. A lesson can also make the installed copy hang.
+    if (!current.slot && current.starts && current.starts%5===0) putAside();
     const read=name=>updates.bytes(current,name);
     const text=name=>new TextDecoder().decode(read(name));
     const files={};
@@ -96,6 +146,7 @@ function compilerWorker() {
       if (result.execution!==contract.execution) throw Error('Incompatible execution plan');
     }
     const ready=invoke({files,contract},Object.values(files).map(a=>a.buffer)).then(()=>{
+      answered=true;
       if (current.slot==='pending' && contract.files['compiler.zip'][0]!==updates.local.manifest.files['compiler.zip'][0])
         return verifyRunner();
     });
@@ -135,9 +186,12 @@ function compilerWorker() {
         started=true;
         clearTimeout(timeout);
         document.documentElement.dataset.engine='wasm';
-        window.studioRefresh=updates.accept(current).catch(()=>{ /* Stay on this version offline. */ });
+        // The copy has proved itself after five quiet seconds, and not before the update check
+        // has ended. A copy that hangs earlier is counted, so it cannot keep a repaired one out.
+        window.studioRefresh=Promise.all([looked,new Promise(resolve=>setTimeout(resolve,5000))])
+          .then(()=>updates.accept(current)).catch(()=>{ /* No room. Try again at the next start. */ });
       },
-      failed:recover
+      failed:()=>recover()
     };
     const html=new DOMParser().parseFromString(text('index.html'),'text/html');
     for (const link of html.querySelectorAll('link[rel=stylesheet]')) {
@@ -154,5 +208,5 @@ function compilerWorker() {
     }
     await ready;
   }
-  boot().catch(recover);
+  boot().catch(()=>recover());
 })();

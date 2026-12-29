@@ -231,5 +231,5 @@ graph or computer control loop. For longer recordings, check free space
 and choose a slower interval if needed. Use the actual elapsed milliseconds,
 including gaps. For example, a 50 ms request permits up to 240 readings
 in 12 seconds. Sensor updates can be slower. See the [channel and timing
-reference](https://github.com/aacchhee/ev3-libs/blob/38ce01c76bef76bb4656650c05bfa3a154b5de54/CAPTURE.md).
+reference](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/CAPTURE.md).
 Hardware timing and transfer reliability still need classroom bench testing.

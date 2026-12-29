@@ -66,6 +66,14 @@ class Tuning(unittest.TestCase):
         self.assertEqual(tones("a4_hz = 440\n" + notes), tones(notes))
         self.assertEqual(problems("a4_hz = 880\n" + notes), [])
 
+    def test_a_list_that_blocks_make_first_hides_no_low_note(self):
+        low = [{"op": "start", "args": [], "body": [
+            {"op": "set", "args": ["a4_hz", 100]}, {"op": "note", "args": ["A4", 1]},
+            {"op": "write", "args": [{"op": "contains", "args": [1, "s"]}, 1]}]}]
+        text = respond(dict(method="convert", program=low))["source"]
+        self.assertIn("robot.delete_all('s')", text)
+        self.assertEqual([code for _, code in problems(text)], ["Tone"])
+
     def test_beeps_stay(self):
         self.assertEqual(tones("a4_hz = 880\nrobot.beep(523, 0.1)"), [523])
 

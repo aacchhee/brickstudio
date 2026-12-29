@@ -156,6 +156,15 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   assert.equal(await page.inputValue('#ownName'),'go_around');
   await page.click('#ownCancel');
 
+  // A name that Python uses for something else is refused. A name that only a block has is free.
+  await edit();
+  for (const [name,free] of [['wait',false],['max',false],['find',true],['tally',true]]) {
+    await page.fill('#ownName',name);
+    assert.equal(await page.isEnabled('#ownDone'),free,name);
+  }
+  await page.click('#ownCancel');
+  await closed();
+
   // A rename follows into the inputs used inside the block.
   const wait = async () => (await read()).find(b => b.op === 'define').body[0].args[0];
   assert.deepEqual(await wait(),{op:'variable',args:['side']});
@@ -174,6 +183,19 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   assert.deepEqual((await drawer()).map(row => row[0]).slice(0,3),['ev_result','ev_variable','ev_call']);
   await shot('6-result');
 
+  // The old three-argument form has a numeric placeholder under the inner pair.
+  assert.equal(await page.evaluate(()=>{
+    const number=VALUE=>({shadow:{type:'lit_number',fields:{VALUE}}});
+    const pair=(A0,A1)=>({type:'ev_args',inputs:{A0,A1}});
+    const tail={...number(2),block:pair(number(13),number(14))};
+    const A1={shadow:{type:'lit_string',fields:{VALUE:'Hi'}},block:pair(number(12),tail)};
+    const call={type:'ev_call',fields:{A0:'mix'},inputs:{A1}};
+    const data={blocks:{languageVersion:0,blocks:[{type:'ev_define',fields:{A0:'mix',A1:'a,b,c'}},
+      {type:'ev_start',next:{block:call}}]}};
+    if (!editor.reads(data)) return false;
+    tail.shadow.fields.VALUE=27;
+    return !editor.reads(data);
+  }),true);
   // A lesson saved before the slots existed.
   await page.evaluate(() => {
     const text = VALUE => ({shadow:{type:'lit_string',fields:{VALUE}}});
@@ -201,6 +223,46 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
     .getInputTargetBlock('A0').setFieldValue(800,'VALUE'));
   await click('python');
   assert.equal(await page.inputValue('#code'),events.replace('1000','800'));
+
+  // A change that does not fit into the typed text is told before the switch. It never blocks the way.
+  await type(page,'def f():\n    robot.write(1, 1)\n    return 5  # five\n\n\nrobot.write( f(), 2)  # show\n');
+  await click('blocks');
+  await page.evaluate(() => editor.workspace.getAllBlocks().find(b => b.type === 'ev_return').dispose(true));
+  await page.click('#python');
+  await page.waitForSelector('#mismatch[open]');
+  assert.equal(await page.textContent('#mismatchText'),await page.evaluate(() => t('layoutBack')));
+  await page.click('#mismatchStay');
+  await done();
+  assert.equal(await page.getAttribute('#blocks','aria-pressed'),'true');
+  const beforeSave = exported;
+  await page.click('#save');
+  await page.waitForSelector('#mismatch[open]');
+  assert.equal(await page.textContent('#mismatchText'),await page.evaluate(() => t('layoutBack')));
+  await page.click('#mismatchStay');
+  await done();
+  assert.equal(exported,beforeSave);
+  await page.click('#save');
+  await page.click('#mismatchSkip');
+  await done();
+  assert.match(exported,/robot\.write\(f\(\), 2\)/);
+  await page.click('#python');
+  await page.click('#mismatchSkip');
+  await done();
+  assert.match(await page.inputValue('#code'),/robot\.write\(f\(\), 2\)  # show/);
+  assert.match(await page.inputValue('#code'),/# five/);
+
+  // A name that a function and the main part both count with gets another name in blocks. Studio says so first.
+  await type(page,'def count(n):\n    for i in range(3):   # three\n        robot.write(n - i, 1)\n\n\n'+
+    'for i in range(3):\n    count(i)\n');
+  await page.click('#blocks');
+  await page.waitForSelector('#mismatch[open]');
+  assert.equal(await page.textContent('#mismatchText'),await page.evaluate(() => t('layoutText')));
+  await page.click('#mismatchSkip');
+  await done();
+  await page.evaluate(() => editor.workspace.getAllBlocks().find(b => b.type === 'ev_repeat')
+    .getInputTargetBlock('A0').setFieldValue(4,'VALUE'));
+  await click('python');
+  assert.match(await page.inputValue('#code'),/# three/);
 
   // Python that has no block stays in Python, and is saved with the lines that other editors need.
   const typed = 'for i in range(3):\n    print(i)   # count\n    if i == 1: break\n';

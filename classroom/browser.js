@@ -67,10 +67,11 @@ window.browserStudio = true;
         try {
           const prefix=await file.slice(0,4096).text();
           if (foreignLesson(prefix)) return resolve({error:'notPython'});
-          if (file.size>160003) return resolve({error:'tooLarge'});
+          const limit=/^\s*\{/.test(prefix) ? 5*1024*1024 : 40000;
+          if (file.size>4*limit+3) return resolve({error:'tooLarge'});
           const source=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
           if (foreignLesson(source)) return resolve({error:'notPython'});
-          resolve(Array.from(source).length>40000?{error:'tooLarge'}:{source,name:file.name});
+          resolve(source.length>limit && Array.from(source).length>limit?{error:'tooLarge'}:{source,name:file.name});
         } catch {resolve({error:'file'});}
       };
       input.click();

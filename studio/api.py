@@ -7,8 +7,8 @@ from hashlib import sha256
 
 from . import Lesson
 from .catalog import BLOCKS, GROUPS, WRITTEN
-from .keep import edited, keeps, unwrap, wrap
-from .language import MAX_SOURCE_CHARS, from_python, node, python_only
+from .keep import keeps, revised, unwrap, wrap
+from .language import MAX_SOURCE_CHARS, composed, every, from_python, node, python_only, validate
 from .problems import ends_moving, find, locate, refused
 
 CHIME = [node("start", body=[node("volume", 20), node("beep", 523, .15),
@@ -18,7 +18,7 @@ CHIME = [node("start", body=[node("volume", 20), node("beep", 523, .15),
 def lesson(request):
     if "source" in request:
         return Lesson(from_python(request["source"]))
-    return Lesson(request["program"])
+    return Lesson(composed(validate(request["program"])))
 
 
 _latest = (None, None, None, None)
@@ -137,13 +137,18 @@ def respond(request, brick=None, *, should_stop=None):
         if missing and "source" in request:
             # Blocks cannot show these steps, so the lesson stays in Python.
             lines = {}
-            for b in missing:
-                lines.setdefault(WRITTEN.get(b["op"], b["op"]), getattr(b, "line", None))
+            unsupported = {id(b) for b in missing}
+            line = None
+            for b in every(project.program):
+                line = getattr(b, "line", line)
+                if id(b) in unsupported:
+                    lines.setdefault(WRITTEN.get(b["op"], b["op"]), line)
             return dict(program=[], source=request["source"],
                         pythonOnly=[dict(name=name, line=line) for name, line in lines.items()])
         if "source" in request:
             return dict(program=project.program, source=request["source"], keeps=keeps(request["source"]))
-        return dict(program=project.program, source=edited(project.program, previous))
+        text, kept = revised(project.program, previous)
+        return dict(program=project.program, source=text, keeps=kept)
     if method == "simulate":
         try:
             project.program = locate(project.program)

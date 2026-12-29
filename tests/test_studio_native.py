@@ -199,6 +199,12 @@ class Rules(unittest.TestCase):
                               "robot.motor('AD', 'clockwise', 1, 'rotations')")
         self.assertEqual((out["angles"]["A"], out["angles"]["D"]), (360, 360))
 
+    def test_one_button_of_the_remote(self):
+        source = ("while not robot.remote_is('beacon'):\n"
+                  "    red = robot.remote_is('red up')\n    blue = robot.remote_is('blue up', 'pressed', 4, 2)")
+        out = self.run_lesson(source, {"remote4": [[0, 0], [1, 5], [2, 9]], "remote_2_4": 11})
+        self.assertEqual((out["variables"], out["complete"]), (dict(red=1, blue=1), True))
+
     def test_new_blocks(self):
         out = self.run_lesson("robot.motor_to('A', -90, 30)\nrobot.line(0, 0, 9, 9)\nrobot.pixel(3, 4)\n"
                               "a = robot.remote(4, 1)\nb = robot.remote(4, 2)\nc = robot.rgb('red', 3)\n"

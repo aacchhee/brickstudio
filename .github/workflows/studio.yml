@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-libs
-          ref: 38ce01c76bef76bb4656650c05bfa3a154b5de54
+          ref: 9a23ef96f23e4605a3058256bbc40ecdad16ae19
           path: .deps/ev3-libs
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-libs
-          ref: 38ce01c76bef76bb4656650c05bfa3a154b5de54
+          ref: 9a23ef96f23e4605a3058256bbc40ecdad16ae19
           path: .deps/ev3-libs
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -146,9 +146,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh run download 52304926211 --name BrickStudio-Android --dir "$RUNNER_TEMP/previous"; then
+          if gh run download 52403534290 --name BrickStudio-Android --dir "$RUNNER_TEMP/previous"; then
             previous="$RUNNER_TEMP/previous/BrickStudio-Android.apk"
-            echo "c701abb3d682808617f3ca664d340b04aca7cabca48fd7531b316d01b31c7fa4  $previous" | sha256sum -c -
+            echo "ef3c0dc44e56bf5393fef10408d5bf4c386235e7c5eb8a3146f7617035974a7b  $previous" | sha256sum -c -
             "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$STUDIO_TEST_STORE" \
               --ks-pass pass:android --out "$RUNNER_TEMP/previous.apk" "$previous"
           else
@@ -156,6 +156,7 @@ jobs:
           fi
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
       - run: node studio/test-updates.cjs
+      - run: node studio/test-starts.cjs
       - run: node studio/test-guide-download.cjs
       - run: node studio/test-values.cjs
       - run: python -m unittest tests.test_studio_execution
@@ -208,6 +209,47 @@ jobs:
       - name: Shut down the test emulator
         if: always()
         run: '"$ANDROID_HOME/platform-tools/adb" -e emu kill || true'
+  packages:
+    if: github.event_name == 'workflow_dispatch'
+    needs: [desktop, android]
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.11"
+      - name: Download the distributions and the earlier signed preview when available
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIVE: ${{ inputs.sign && github.ref == 'refs/heads/main' }}
+        run: |
+          set -euo pipefail
+          for platform in Windows Android; do
+            gh run download "$GITHUB_RUN_ID" --name "BrickStudio-$platform" --dir current
+          done
+          if test -f current/BrickStudio-Android-test.apk; then
+            mv current/BrickStudio-Android-test.apk current/BrickStudio-Android.apk
+          fi
+          if test "$LIVE" = true; then
+            if gh run download 52403534290 --name BrickStudio-Windows --dir preview &&
+               gh run download 52403534290 --name BrickStudio-Android --dir preview; then
+              mv preview previous
+            else
+              echo "::warning::Previous preview unavailable for the public feed test."
+            fi
+          fi
+      - run: python -m pip install pyinstaller==6.17.0
+      - run: python tools/check-packages.py
+      - run: npm --prefix studio ci --ignore-scripts --no-audit
+      - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node studio/test-delivery.cjs windows
+      - run: node studio/test-delivery.cjs android
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     needs: [desktop, android]

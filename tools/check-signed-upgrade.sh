@@ -24,7 +24,7 @@ if ! test -f "$RUNNER_TEMP/previous.apk"; then
     exit 0
 fi
 # Install the original signed preview, not the re-signed instrumentation copy.
-echo "c701abb3d682808617f3ca664d340b04aca7cabca48fd7531b316d01b31c7fa4  $previous" | sha256sum -c -
+echo "ef3c0dc44e56bf5393fef10408d5bf4c386235e7c5eb8a3146f7617035974a7b  $previous" | sha256sum -c -
 "$sdk/apksigner" verify "$previous"
 # Use the same disposable API 35 emulator that passed instrumentation.
 export PATH="$ANDROID_HOME/platform-tools:$PATH"

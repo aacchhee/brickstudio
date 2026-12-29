@@ -27,7 +27,7 @@ OTHER_NAMES = {"forward": "move", "move_forward": "move", "backward": "move", "b
                "run": "start_drive", "turn": "drive", "turn_left": "steer", "turn_right": "steer", "left": "steer",
                "right": "steer", "brake": "stop_moving", "stop_all": "stop_moving", "stop_motors": "stop_moving",
                "stop_motor": "motor_stop", "run_until": "motor_until", "move_until": "drive_until", "run_motor": "motor_at", "start_motor": "motor_start_at",
-               "sleep": "wait", "delay": "wait", "pause": "wait", "touch": "pressed", "is_pressed": "pressed",
+               "sleep": "wait", "delay": "wait", "pause": "wait", "touch": "pressed", "is_pressed": "pressed", "remote_pressed": "remote_is", "remote_button": "remote_is",
                "light": "reflection", "gyro": "angle", "ultrasonic": "distance", "reset_gyro": "reset_angle",
                "show": "write", "print": "write", "log": "write", "display": "write", "text": "write",
                "speak": "sound", "say": "sound", "play_tone": "beep", "tone": "beep", "play_sound": "sound",
@@ -51,6 +51,7 @@ SYNTAX = [(re.compile(pattern), code) for pattern, code in (
 )]
 ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"(?P<op>\w+) is not on the virtual brick", "Virtual"),
+    (r"The list has 0 items", "EmptyList"),
     (r"The list has (?P<count>\d+) items", "ListItem"),
     (r"not in the list", "NotInList"),
     (r"Only numbers can be sorted", "SortText"),

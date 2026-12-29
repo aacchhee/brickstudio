@@ -12,7 +12,7 @@ A student can start with blocks on an Android tablet, convert the lesson to Pyth
 4. Pick **Try an example → React to a touch sensor**. Under **Virtual brick → Sensor inputs** choose port 1 and set Touch to Pressed. Simulate again. The screen should show Hello! and the log should show a tone. Try Released.
 5. **New**, **Open code** and an example each open in their own tab. Tabs appear with the second program. A dot marks changes not saved to a file. Select the open tab again to rename it. **Save code** saves the open tab under its name. **Open code** accepts the exported lesson or supported statements. The last workspace is also saved locally when the device permits it. Clear the local lesson or start fresh between students sharing a tablet.
 
-Save lesson files as UTF-8 and keep them within 40,000 characters. Windows and Android refuse oversized files and invalid UTF-8 before replacing the editor text. If a file is refused, keep the original and use a separate copy to change its encoding or shorten it.
+Save Python lesson files as UTF-8 and keep them within 40,000 characters. A file saved from a program put aside can include all its blocks and tabs. The editor accepts up to 5,242,880 characters for this format. If a draft is too large to export as Python, **Save code** saves a Brick Studio file ending in `-studio.py`. Use **Open code** to recover the draft and shorten it before exporting to other Python editors. Windows and Android refuse oversized files and invalid UTF-8 before replacing the editor text. If a file is refused, keep the original and use a separate copy to change its encoding or shorten it.
 
 ### Work across languages
 
@@ -71,7 +71,7 @@ if __name__ == "__main__":
 
 1. The editor shows only the student's own lines, whether the program starts in blocks or in Python. The frame above (import, `@classroom`, `def lesson` and the last two lines) is never added there.
 2. A pasted or opened program that has a frame of its own keeps it.
-3. After a visit to the blocks, only lines that were changed there are written anew. Comments, blank lines and quotes stay. If a program can't be kept that way, Studio says so before it switches. [keep.py](studio/keep.py) does this and reads its result again, so the text always means the same as the blocks.
+3. After a visit to the blocks, only lines that were changed there are written anew. Comments, blank lines and quotes stay. If a program can't be kept that way, Studio says so before it switches to blocks. These are programs that give a list to a function, that give back several values or a list, or that use one name for different things in a function and outside it. If a change in blocks does not fit into the text for another reason, Studio asks before switching back to Python or saving a rewritten file. You can keep editing blocks, or accept the rewrite with your comments. [keep.py](studio/keep.py) does this and reads its result again, so the text always means the same as the blocks.
 4. **Save code** puts the frame around the program, so that the file also runs here. Brick Studio takes it off when it opens the file.
 
 **Run Python File** executes all top-level code in the file. Use it only for trusted scripts. To read a student's file as a lesson, use **Simulate the current Studio lesson** in Run and Debug from this trusted checkout, or use the installed environment in a terminal.
@@ -95,7 +95,7 @@ A lesson that reads only once at startup will see the initial value. Use a wait 
 
 ## Block coverage and boundaries
 
-The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 120 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
+The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 121 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
 
 | Palette | In the menu | Offline behavior |
 | --- | ---: | --- |
@@ -104,10 +104,10 @@ The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://
 | Display | 8 | Temporary and persistent images, line or coordinate text, lines, dots, clear and status light |
 | Sound | 7 | Four local effect presets, timed and continuous tones, note names, stop and volume |
 | Events | 11 | Start, sensor and timer edges, conditions, receiving, sending and waiting for messages |
-| Control | 9 | Wait, repeats, forever, until, branches and stopping stacks |
-| Sensors | 23 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote and beacon, touch, distance, gyro, buttons and timer |
-| Operators | 16 | Arithmetic, comparisons, logic, random, strings, rounding and maths |
-| Variables | 11 | Variables and one-based list operations |
+| Control | 9 | Wait, repeats, forever, until or while, branches and stopping stacks |
+| Sensors | 24 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote buttons and beacon, touch, distance, gyro, buttons and timer |
+| Operators | 17 | Arithmetic, comparisons, logic, random, strings, rounding, maths and the larger or smaller of two values |
+| Variables | 14 | Variables and one-based list operations, with search, sum, largest and smallest |
 | My Blocks | Your own | Make a block with named inputs, use it anywhere and give a value back |
 
 Each program starts with one or more event stacks. Use **Events → when program starts** to anchor a new stack. Snap a rounded reporter into a value field. A loose block produces an error instead of disappearing. Choose **My Blocks → Make a block** to name a rainbow block and its inputs. Each input gets a slot of its own, and a rounded reporter to use inside the definition. The pencil on the definition changes the name or the inputs, and every use follows. A block that gives a value back is round.
@@ -129,11 +129,25 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 | Output and time | `print` writes on the EV3 screen, which scrolls. `time.sleep` waits. |
 | Whole files | `import` of `math`, `random` and `time`, `@classroom`, a `main()` function and `if __name__ == "__main__":` |
 
-Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting, searching or adding up a list. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
+`max(1, speed)` and `min(1, speed)` share one block under **Operators**, with **larger** and **smaller** in its menu. `max(a, b, c)` opens as one block inside another. `max(-100, min(100, speed))` keeps a number between two limits.
+
+Under **Variables**, `3 in scores` is **is in**, `scores.index(3) + 1` is **position of**, and `sum(scores)`, `max(scores)` and `min(scores)` share one block with a menu. Blocks count list positions from 1 and Python counts from 0, so a plain `scores.index(3)` opens as the position minus 1. **position of** stops the program when the value is not in the list. `int(x)` is **without decimals** in the maths block.
+
+Two things can change when blocks become Python, so that the text means the same. A list that no block fills gets a line that makes it, `robot.delete_all('scores')`. And there is one rule for names: a name stays if the text means the same with it, and otherwise one of the two things with that name gets a number. A block of the student's own called `max` becomes `max_2` if the lesson also uses **larger of**. Brick Studio reads the text back to decide this, for variables, lists, blocks and inputs alike. `tests/test_studio_names.py` goes through the combinations.
+
+A function can change a variable or a list that the same line also uses, as in `total() - scores.pop()`. Brick Studio compares the order of work with Python's. If the EV3 would need another order, it asks for a line of its own for the value. `tests/test_studio_values.py` compares such lines with Python.
+
+In calculations yes counts as 1 and no as 0, as in Python. **change by** adds text to text. **and** and **or** answer yes or no, so the text has `bool(a or b)` where Python itself would give one of the two values.
+
+Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting a list or counting in it. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 
 These do not run on the EV3 and are explained in the Problems bar: `class`, dictionaries, sets, lists inside lists, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
 
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
+
+**Repeat until** has a menu with **until** and **while**. Until stops when the condition becomes true, and while goes on as long as it is true. Both check the condition before each round. In Python they are `while not …` and `while …`. The Blocks view shows `while not x` as **until** x and `while True` as **repeat forever**.
+
+The remote block under **Sensors** asks about one button of the infrared remote: red up, red down, blue up, blue down or the beacon at the top. The second menu is **pressed** or **released**, as in the block for the EV3 buttons. A button also counts as pressed while a second one is held, so the red side can steer one motor and the blue side another. Put the block into **when** to start a stack each time a button is pressed or released. The two other menus are the port of the infrared sensor and the channel of the remote. In Python this is `robot.remote_is('red up', 'pressed', 4, 1)`. Leave out the rest for pressed, port 4 and channel 1. `robot.remote(4, 1)` still gives the sensor's own number from 0 to 11. In a simulation, open **Sensor inputs** and choose the port to press a button. This block has not been tried with a real remote yet.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
@@ -163,7 +177,7 @@ In Python, `robot.motor_to('D', 360, 15)` runs motor D to 360° at 15% speed. `r
 - If the condition is already true, nothing moves.
 - If it never comes true, the motors go on until **Stop** or **Back**. For a time limit use **reset timer** first and add **or timer > 10** to the condition.
 - Speed and steering are read again on the way. With a sensor in the steering slot, one block follows a line. The EV3 gets a new command only when the whole speed or steering in it changes.
-- The EV3 does not notice a blocked or unplugged motor during this block. Watch the robot and be ready to press **Stop** or **Back**.
+- The EV3 may not notice a blocked or unplugged motor during this block. With a fixed speed and steering it does not. With a calculated one, the next new command finds an unplugged motor and ends the program. Watch the robot and be ready to press **Stop** or **Back**.
 - The wheels chosen when the drive starts are used until it ends, also if another stack chooses other wheels meanwhile.
 - If another stack stops this one, the motors go on until a stop block or the end of the program.
 
@@ -219,7 +233,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/38ce01c76bef76bb4656650c05bfa3a154b5de54/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -279,7 +293,36 @@ Edit model instructions using the [step plan standard](https://github.com/aacchh
 
 The packaged editor runs [a Pyodide worker](studio/shell/engine.js) from local files. It handles Check, simulation and conversion offline. The native runner still needs Python and the EV3 driver for device checks, transfer, Stop and monitoring. A versioned handoff carries the compiled image and port requirements. No local web server is needed.
 
-Each startup checks the app manifest at `https://aacchhee.github.io/brickstudio/app-v1/manifest.json` after the editor is ready. The project's HTTPS Pages deployment is the trusted publisher. Its maintainers can ship code that runs with the editor’s permissions. SHA-256 checks detect incomplete or inconsistent files. They cannot protect against a compromised publisher. The updater requires a newer source commit time, matching bridge and execution plan versions and the complete file list. It fetches changed files, verifies them before activation, then tries the full bundle on a later launch. A failed startup returns to the last working copy or the installed seed. The editor, compiler and compatible EV3 library update together. A native interface change needs a new app build. A missing feed leaves offline editing available. The guide reader checks separately in an isolated frame. Uncached images and direct Ask AI calls require connectivity.
+Each start checks the app manifest at `https://aacchhee.github.io/brickstudio/app-v1/manifest.json`, whatever becomes of the copy that runs. The project's HTTPS Pages deployment is the trusted publisher. Its maintainers can ship code that runs with the editor’s permissions. SHA-256 checks detect incomplete or inconsistent files. They cannot protect against a compromised publisher. The updater requires a newer source commit time, matching bridge and execution plan versions and the complete file list. It fetches changed files, verifies them and tries the full bundle at the next start.
+
+The app can hold three copies. The installed copy came with the app. The active copy is a downloaded one that has proved itself. A new copy waits for its first start. The newest one opens. [updates.js](studio/shell/updates.js) chooses it and [engine.js](studio/shell/engine.js) runs it. An update cannot repair these two files, so keep their rules few.
+
+Each start is noted before any code of the copy runs. The note goes away five seconds after the editor is ready, and not before the check for updates has ended. A copy that hangs earlier has not proved itself and cannot keep a corrected one out. Before retrying a copy that failed to start, the app first looks for a newer version. When it has used up its tries, the fallback opens and checks for updates in the background. It waits up to 10 seconds, and up to a minute after two such starts.
+
+| What happens | New copy | Active copy | Installed copy |
+| --- | --- | --- | --- |
+| Good start | Becomes the active copy | The count ends | The count ends |
+| Closed normally before startup finishes | Keeps its tries | Keeps its tries | Keeps its tries |
+| Hangs, crashes or takes over 45 seconds | Left out after 2 starts in a row | Left out after 5 in a row | Always stays. After 5 in a row the lesson is put aside |
+| Error | Tried once more without asking, then refused until its files change | The same | Tried once more. Then the lesson is put aside. Then a message with **Try again** |
+| Another window is still starting | Waits. This window opens the active or installed copy | Opens and is not counted | Opens and is not counted |
+| No room for the close receipt | Waits | Opens if the shorter note fits, otherwise waits | Opens |
+| No room for the note | Waits | Opens. If that start does not end well, the installed copy is next | Opens |
+| No store, or no answer in 6 seconds | Waits | Waits | Opens |
+| Record damaged or unreadable | Removed or ignored. Later versions get in | Removed or ignored. Later versions get in | |
+| Newer publication | Is replaced | Stays until the new copy has proved itself | Stays |
+| Equal or older publication, or offline | Opens as before | Opens as before | Opens as before |
+| Installed editor or compiler files changed | Not used any more | Not used any more | The new one opens |
+
+If the window lock service fails or times out, the installed copy opens without counting this start. Older WebViews without the lock API count each start.
+
+After repeated failures the app remembers the files of the last 20 failed copies. A new publication with those files stays out. A corrected copy can enter. A responsive window records an early close on pagehide. A forced shutdown without that signal looks like a crash.
+
+Nothing in a stored lesson keeps the editor from opening. A program with an unknown block, field or choice, or damaged text, is put aside unchanged under a key of its own, `lesson-aside-1` and so on. The other programs open as before. A notice offers it as a file. Once a copy runs that can read it, the notice offers to open it again. **Open code** also takes such a file. Without room to put it aside, the lesson stays in its place and nothing replaces it.
+
+Leave `localStorage` alone until the database has answered. A page on a local file that uses it earlier can get a storage that is not connected to the device, and then nothing it writes is kept.
+
+A rollback does not touch saved programs. The editor, compiler and compatible EV3 library update together. A native interface change needs a new app build. A missing feed leaves offline editing available. The guide reader checks separately in an isolated frame. Uncached images and direct Ask AI calls require connectivity.
 
 **Build guides → Offline guides** shows the size of the full set and how much is left to download. By default the reader loads pictures on demand. **Download all guides** reuses existing pictures and keeps an offline copy of the reader with them. Keep the app open during the download. Try again after an interruption to reuse completed files. A saved set stays available until a replacement finishes. The current step stays open when only pictures change. A new reader opens at its catalogue. The app checks for guide updates at startup, on reconnect and every six hours while open. An arrow on Build guides signals an available update. Select **Update guides** to download it. **Remove downloads** clears guide pictures and switches back to on-demand loading. Saved programs are separate. Clearing app data also removes offline guides. Before leaving Wi-Fi, reopen a guide offline to check storage on your device. External links, online videos and direct Ask AI requests still need a connection.
 
@@ -303,7 +346,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/38ce01c76bef76bb4656650c05bfa3a154b5de54/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/38ce01c76bef76bb4656650c05bfa3a154b5de54/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/38ce01c76bef76bb4656650c05bfa3a154b5de54/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/9a23ef96f23e4605a3058256bbc40ecdad16ae19/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 

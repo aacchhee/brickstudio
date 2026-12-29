@@ -4,11 +4,15 @@ function createEditor(commands, groups) {
   const music = musicBlocks();
   let inputsOf = {}, parameters = [];
   const blocks = {...commands,...music.specs};
+  // int() has no command of its own on the robot. It stands beside the other ways to round.
+  const {args:mathArgs} = commands.math;
+  blocks.math = {...commands.math,args:{...mathArgs,
+    function:mathArgs.function.flatMap(name => name === 'ceil' ? [name,'trunc'] : [name])}};
   const B = Blockly;
   const isName = x => typeof x === 'string' && x.startsWith('@');
   const option = (op,v) => {
     if (v === 'none' && ['when_color','color_is','wait_color'].includes(op)) return t('noColor');
-    if (['when_button','wait_button','button_is'].includes(op)) {
+    if (['when_button','wait_button','button_is','remote_is'].includes(op)) {
       if (v === 'pressed') return t('buttonPressed');
       if (v === 'released') return t('buttonReleased');
     }
@@ -19,8 +23,8 @@ function createEditor(commands, groups) {
     if (isName(x)) return {type:'field_name', name, text:x.slice(1)};
     return {type:'input_value', name};
   };
-  // A sensor port stays numeric in Python. Use a shadow so a variable can
-  // replace the dropdown and removing the variable brings the menu back.
+  // A sensor port or a remote's channel stays numeric in Python. Use a shadow so a variable
+  // can replace the dropdown and removing the variable brings the menu back.
   const sensorPorts = ['1','2','3','4'];
   const portSockets = new Map();
   function upgradeShadows(block) {
@@ -31,14 +35,15 @@ function createEditor(commands, groups) {
       if (Number.isInteger(midi)) note.fields.VALUE = midi;
       if (note?.type === 'lit_number' || Number.isInteger(midi)) note.type = 'lit_note';
     }
-    const name = portSockets.get(block.type);
-    const shadow = name && block.inputs?.[name]?.shadow;
-    if (shadow?.type !== 'lit_number') return;
-    const value = String(shadow.fields?.VALUE);
-    // Preserve invalid values in saved files for the usual validation message.
-    if (!sensorPorts.includes(value)) return;
-    shadow.type = 'lit_port';
-    shadow.fields.VALUE = value;
+    for (const name of portSockets.get(block.type) || []) {
+      const shadow = block.inputs?.[name]?.shadow;
+      if (shadow?.type !== 'lit_number') continue;
+      const value = String(shadow.fields?.VALUE);
+      // Preserve invalid values in saved files for the usual validation message.
+      if (!sensorPorts.includes(value)) continue;
+      shadow.type = 'lit_port';
+      shadow.fields.VALUE = value;
+    }
   }
   // Interpret decimal commas before Blockly removes commas as digit separators.
   if (!B.registry.hasItem(B.registry.Type.FIELD,'field_lesson_number')) {
@@ -55,6 +60,10 @@ function createEditor(commands, groups) {
   if (!B.registry.hasItem(B.registry.Type.FIELD,'field_name')) {
     B.fieldRegistry.register('field_name',class extends B.FieldTextInput {
       isFullBlockField() { return false; }
+      // Some keyboards write ä as two characters. Python takes both spellings for one name.
+      doClassValidation_(text) {
+        return super.doClassValidation_(text)?.normalize('NFKC');
+      }
       initView() {
         super.initView();
         this.getSvgRoot().classList.add('nameField');
@@ -173,7 +182,8 @@ function createEditor(commands, groups) {
   for (const [op, spec] of Object.entries(blocks)) {
     const {group, args, kind} = spec, label = pack().symbols[op] || sentence(op);
     if (OWN.includes(op)) continue;
-    if (typeof args.port === 'number') portSockets.set('ev_'+op,'A'+Object.keys(args).indexOf('port'));
+    portSockets.set('ev_'+op,Object.keys(args).flatMap((key,i) =>
+      ['port','channel'].includes(key) && typeof args[key] === 'number' ? ['A'+i] : []));
     const def = {type:'ev_'+op, message0:label.replace(/%(?!\d)/g,'%%'),
       args0:Object.values(args).map((d,i) => field(d,'A'+i,op)), inputsInline:true, colour:groups[group]};
     if (['bool','value'].includes(kind)) def.output = kind === 'bool' ? 'Boolean' : null;
@@ -194,6 +204,12 @@ function createEditor(commands, groups) {
     if (['drive_until','motor_until'].includes(op)) def.tooltip = t('untilTip')+(op === 'drive_until' ? '\n'+t('steeringTip') : '');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
+    if (op === 'remote_is') def.tooltip = t('remoteTip');
+    if (op === 'until') {
+      // Python has one word for both. The condition of "while" is the opposite of the condition of "until".
+      def.args0.push({type:'field_dropdown', name:'MODE', options:['until','while'].map(v => [choice(v),v])});
+      def.tooltip = t('loopTip');
+    }
     if (spec.tip) def.tooltip = t(spec.tip);
     if (op === 'note') def.tooltip = t('noteTip');
     if (op === 'tuning') def.extensions = ['note_shift'];
@@ -271,7 +287,7 @@ function createEditor(commands, groups) {
     displayText:({block}) => say(block),
     preconditionFn:({block}) => pack().symbols[block.type.slice(3)] ? 'enabled' : 'hidden'});
 
-  const own = installOwnBlocks(workspace,blocks);
+  const own = installOwnBlocks(workspace,commands);
   function stack(body) {
     return body?.length ? {block:body.reduceRight((next,b) => encode(b, next), null)} : undefined;
   }
@@ -309,8 +325,16 @@ function createEditor(commands, groups) {
         target = target.args[0];
       }
     }
+    let {args} = b;
+    // Match the Python writer. A literal or another "not" would be simplified
+    // by the while menu and change the structure of an untouched lesson.
+    const inner = b.op === 'until' && args[0]?.op === 'not' && args[0].args[0];
+    if (inner?.op && inner.op !== 'not') {
+      fields.MODE = 'while';
+      args = [inner];
+    }
     const defaults = Object.values(blocks[b.op].args);
-    b.args.forEach((v,i) => {
+    args.forEach((v,i) => {
       const name = 'A'+i;
       let d = defaults[i];
       if (b.op === 'motor_to' && i === 1) {
@@ -362,6 +386,12 @@ function createEditor(commands, groups) {
       result.args[1] = b.getFieldValue('MODE') === 'relative' ?
         {op:'plus', args:[{op:'degrees',args:[port]},angle]} : angle;
     }
+    if (op === 'until' && b.getFieldValue('MODE') === 'while') {
+      const [test] = result.args;
+      // Python reads "while not x" as until and "while True" as forever.
+      if (test === true) Object.assign(result,{op:'forever',args:[]});
+      else result.args = [test === false ? true : test.op === 'not' ? test.args[0] : {op:'not',args:[test]}];
+    }
     if (kind === 'hat') result.body = sequence(b.getNextBlock());
     if (['loop','branch'].includes(kind)) result.body = sequence(b.getInputTargetBlock('BODY'));
     if (kind === 'branch') result.otherwise = sequence(b.getInputTargetBlock('OTHER'));
@@ -380,6 +410,83 @@ function createEditor(commands, groups) {
     workspace.clearUndo();
     home();
   };
+  // Whether a stored workspace opens here with nothing left out. Blockly refuses an unknown
+  // block or input. It drops an unknown field or choice without a word, so look for each one.
+  function reads(data) {
+    const trial = new B.Workspace();
+    try {
+      // Check before upgrading. An upgrade may replace fields and connections entirely.
+      function only(object,allowed) {
+        if (!object || typeof object!=='object' || Array.isArray(object) ||
+            !Object.keys(object).every(key=>allowed.includes(key))) throw Error('Unknown lesson data');
+      }
+      // Only read workspace parts used by this editor. A registered Blockly
+      // serializer can accept future properties and silently omit them on save.
+      only(data,['blocks','workspaceComments','variables']);
+      function comment(note,extra) {
+        only(note,['text','height','width','x','y',...extra]);
+        for (const [key,value] of Object.entries(note)) {
+          const expected=['text','id'].includes(key) ? 'string' :
+            ['height','width','x','y'].includes(key) ? 'number' : 'boolean';
+          if (typeof value!==expected) throw Error('Unknown comment data');
+        }
+      }
+      for (const note of data.workspaceComments || [])
+        comment(note,['id','collapsed','editable','movable','deletable']);
+      for (const variable of data.variables || []) {
+        only(variable,['name','type','id']);
+        if (Object.values(variable).some(value=>typeof value!=='string')) return false;
+      }
+      if ('blocks' in data) {
+        only(data.blocks,['languageVersion','blocks']);
+        if ((data.blocks.languageVersion ?? 0)!==0 || !Array.isArray(data.blocks.blocks)) return false;
+      }
+      const keys = new Set(['type','id','x','y','collapsed','deletable','movable','editable','enabled',
+        'disabledReasons','inline','data','extraState','icons','fields','inputs','next']);
+      everyBlock(data,block => {
+        if (!Object.keys(block).every(key => keys.has(key))) throw Error('Unknown block data');
+        // All lesson fields are scalar. Blockly would silently turn [5] into 5.
+        for (const value of Object.values(block.fields || {}))
+          if (!['string','number','boolean'].includes(typeof value)) throw Error('Unknown field value');
+        if (block.icons) {
+          only(block.icons,['comment']);
+          if ('comment' in block.icons) comment(block.icons.comment,['pinned']);
+        }
+        if ('next' in block) only(block.next,['block']);
+        for (const input of Object.values(block.inputs || {})) only(input,['block','shadow']);
+        if (!block.extraState && ['ev_define','ev_call'].includes(block.type)) {
+          const call=block.type==='ev_call';
+          only(block.fields || {},call ? ['A0'] : ['A0','A1']);
+          only(block.inputs || {},call ? ['A1'] : []);
+        }
+      });
+      const copy = upgradeWorkspace(data,upgradeShadows);
+      const ids = new Set();
+      everyBlock(copy,block => {
+        // An older file need not have IDs. Give the trial copy IDs so we can check its fields.
+        block.id ||= B.utils.idGenerator.genUid();
+        if (ids.has(block.id)) throw Error('Duplicate block ID');
+        ids.add(block.id);
+      });
+      B.serialization.workspaces.load(copy,trial);
+      let whole = true;
+      everyBlock(copy,block => {
+        const {id,fields,extraState}=block;
+        // Blockly does not open a covered shadow until the child is lifted out.
+        // Open it here too, before autosave can discard an unfamiliar choice.
+        const b = trial.getBlockById(id) || B.serialization.blocks.append(block,trial);
+        const own = b.saveExtraState?.() || {};
+        if (!Object.keys(extraState || {}).every(key => key in own)) whole = false;
+        for (const [name,value] of Object.entries(fields || {})) {
+          const now = b.getFieldValue(name);
+          const numeric=typeof now==='number' && typeof value==='string' && value.trim() && now===Number(value);
+          if (!b.getField(name) || value==null || (String(now)!==String(value) && !numeric)) whole = false;
+        }
+      });
+      return whole;
+    } catch { return false; }
+    finally { trial.dispose(); }
+  }
   // Stacks and values that hang under no event have no Python equivalent.
   const attached = b => blocks[b.type.slice(3)]?.kind === 'hat';
   const loose = () => workspace.getTopBlocks(true).filter(b => !attached(b));
@@ -466,7 +573,7 @@ function createEditor(commands, groups) {
     commands, blockAt, outline, own,
     point(id) { mark(workspace.getBlockById(id)); },
     markProblem(path) { mark(path && blockAt(path)); },
-    workspace, restore, checkWorkspace, loose, markLoose,
+    workspace, restore, reads, checkWorkspace, loose, markLoose,
     invalidTempo() {
       if (!workspace.getBlocksByType('ev_rhythm').length && !workspace.getBlocksByType('ev_rest').length)
         return null;

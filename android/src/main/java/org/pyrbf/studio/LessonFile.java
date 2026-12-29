@@ -29,6 +29,8 @@ final class LessonFile {
         prefix = prefix.trim();
         if (prefix.startsWith("<") || prefix.startsWith("%PDF-") || prefix.startsWith("PK\003\004"))
             throw new NotPython();
+        // The editor validates recovery files before applying the usual Python limit.
+        int limit = prefix.startsWith("{") ? 5 * 1024 * 1024 : MAX_CHARACTERS;
         stream.reset();
         var reader = new InputStreamReader(stream, StandardCharsets.UTF_8.newDecoder());
         char[] buffer = new char[2048];
@@ -36,11 +38,11 @@ final class LessonFile {
         for (int n; (n = reader.read(buffer)) != -1;) {
             source.append(buffer, 0, n);
             // A code point or CRLF takes at most two UTF-16 units, plus one initial BOM.
-            if (source.length() > 2 * MAX_CHARACTERS + 1) throw new IOException("Lesson too large");
+            if (source.length() > 2 * limit + 1) throw new IOException("Lesson too large");
         }
         if (source.length() > 0 && source.charAt(0) == '\uFEFF') source.deleteCharAt(0);
         String text = source.toString().replace("\r\n", "\n").replace('\r', '\n');
-        if (text.codePointCount(0, text.length()) > MAX_CHARACTERS) throw new IOException("Lesson too large");
+        if (text.codePointCount(0, text.length()) > limit) throw new IOException("Lesson too large");
         return text;
     }
 }

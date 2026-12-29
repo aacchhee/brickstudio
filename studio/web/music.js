@@ -1,3 +1,4 @@
+// These blocks stand for steps that Python writes in another way.
 // Sound shortcuts use ordinary assignments, note names and seconds in Python.
 // Hidden blocks only open older programs. A note takes its name and its tuning without them.
 // A quarter note is one beat. Each numerator below is 60 times the beat count.
@@ -7,6 +8,11 @@ function musicBlocks() {
   const choices = Object.keys(lengths);
   const action = (args,tip) => ({group:'Sound',kind:'action',args,tip});
   const specs = {
+    // max() and min() are one block. More values are blocks inside each other.
+    pick:{group:'Operators',kind:'value',args:{which:['most','least'],a:1,b:2},tip:'pickTip'},
+    contains:{group:'Variables',kind:'bool',args:{value:1,name:'@scores'},tip:'containsTip'},
+    find:{group:'Variables',kind:'value',args:{value:1,name:'@scores'},tip:'findTip'},
+    tally:{group:'Variables',kind:'value',args:{which:['total','highest','lowest'],name:'@scores'},tip:'tallyTip'},
     tempo:action({bpm:120},'tempoTip'),
     tuning:action({hz:440},'tuningTip'),
     rhythm:action({note:'C4',length:choices},'tempoTip'),
@@ -21,8 +27,11 @@ function musicBlocks() {
   const frequency = (pitch,hz) => node('round',node('multiply',hz,node('math','exp',
     node('divide',node('multiply',node('minus',pitch,69),node('math','ln',2)),12))));
   function expand(block) {
-    const [a,b] = block.args;
+    const [a,b,c] = block.args;
     switch (block.op) {
+      case 'pick': return node(a,b,c);
+      case 'tally': return node(a,b);
+      case 'math': return a === 'trunc' ? node('trunc',b) : block;
       case 'tempo': return node('set','tempo_bpm',a);
       case 'tuning': return node('set','a4_hz',a);
       case 'rhythm': return node('note',a,seconds(b));
@@ -35,6 +44,9 @@ function musicBlocks() {
   }
   function shorten(block,parameters) {
     const {op,args:[a,b]} = block;
+    if (op === 'most' || op === 'least') return node('pick',op,a,b);
+    if (['total','highest','lowest'].includes(op)) return node('tally',op,a);
+    if (op === 'trunc') return node('math','trunc',a);
     // A My Block parameter must remain visible and editable under its own name.
     if (['tempo_bpm','note_pitch','a4_hz'].some(name => parameters?.includes(name))) return block;
     if (op === 'set' && a === 'tempo_bpm') return node('tempo',b);

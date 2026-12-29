@@ -5,14 +5,16 @@ comments. The result is read again, and must mean the same as the blocks.
 """
 
 import ast
+from collections import Counter
 from difflib import SequenceMatcher
 from io import StringIO
 import re
 from textwrap import indent
 import tokenize
 
-from .comments import tokens
-from .language import HEAD, TAIL, natural, render, stacks_of, tidy, to_python, validate
+from .comments import preserve, tokens
+from .language import (HEAD, TAIL, distinct, meaning, names_of, natural, needed, numbered_names, prepared, render,
+                       stacks_of, tidy, to_python, validate, with_lists, written)
 from .reader import main_guard
 
 
@@ -20,34 +22,75 @@ class Lost(ValueError):
     """The text and the steps do not line up well enough to keep the text."""
 
 
+UNFIT = (Lost, ValueError, SyntaxError, tokenize.TokenError, RecursionError)
+
+
 def edited(program, previous):
     """The previous text with the changes that were made in blocks."""
+    return revised(program, previous)[0]
+
+
+def revised(program, previous):
+    """The text with the changes, and whether the lines without a change are still the student's own.
+
+    If that cannot be done for any reason, the whole program is written anew, with the comments."""
     validate(program)
     if not previous or not previous.strip():
-        return to_python(program, bare=True)
-    wrapped = is_wrapped(previous)
-    plain = to_python(program, bare=not wrapped)
+        return to_python(program, bare=True), True
     try:
-        text = Text(previous).revise(program)
-        if meaning(text) == meaning(plain) and comments(text) == comments(previous):
-            return text
-    except (Lost, ValueError, SyntaxError, tokenize.TokenError):
-        pass
-    return to_python(program, previous, bare=not wrapped)
+        framed = is_wrapped(previous)
+    except UNFIT:
+        return to_python(program, bare=True), False
+    plain = written(prepared(program), bare=not framed)
+    try:
+        return own_text(program, previous, plain)
+    except UNFIT:
+        return preserve(previous, plain), False
+
+
+def own_text(program, previous, plain):
+    """Return the edited text and whether it kept every untouched line."""
+    own = with_lists(program)
+    new = numbered_names(own)
+    goal, notes = meaning(plain, new), comments(previous)
+
+    def kept(names):
+        """The text with these new names, if it is right."""
+        try:
+            original = Text(previous)
+            text = original.revise(distinct(own, names))
+            if meaning(text, new) == goal and comments(text) == notes:
+                return text, not original.rewritten_body
+            return None
+        except UNFIT:
+            return None
+
+    # A new name rewrites every line that holds it, so the text gets as few as possible.
+    text = kept({})
+    if text is None and new and kept(new) is not None:
+        text = kept(needed(new, kept))
+    if text is None:
+        raise Lost("The changes do not fit into the text")
+    return text
 
 
 def keeps(source):
     """Whether a change in blocks leaves the other lines of this text alone."""
     try:
         text = Text(source)
-        return text.revise(text.program) == source
-    except (Lost, ValueError, SyntaxError, tokenize.TokenError):
+        tree = list(ast.walk(ast.parse(source)))
+        functions = {n.name for n in tree if isinstance(n, ast.FunctionDef)}
+        words = {n.id for n in tree if isinstance(n, ast.Name)} | {n.arg for n in tree if isinstance(n, ast.arg)} | {
+            n.value for n in tree if isinstance(n, ast.Constant)}
+        # Blocks get a function of their own for each list that is given to a function. A name that only
+        # counts in one function gets the function's name in front if the lesson uses it elsewhere too,
+        # and so do lists and several values that a function gives back.
+        given = {name for _, _, name in names_of(text.program)} - words - functions
+        return all(s["args"][0] in functions for s in text.program if s["op"] == "define") and not any(
+            name.startswith((f"{function[:14]}_", f"{function[:20]}_")) for name in given for function in functions
+            ) and text.revise(text.program) == source
+    except UNFIT:
         return False
-
-
-def meaning(source):
-    """The stacks of a text. Their order on the canvas does not matter."""
-    return sorted(map(render, stacks_of(source)))
 
 
 def comments(source):
@@ -166,6 +209,18 @@ def align(parts, new):
                 found[i] = places[0]
             at += size
 
+    # Two identical waits can have different comments. When only inputs changed,
+    # match by position before a later duplicate can claim the earlier line.
+    old = [step for part in parts for step in part.steps]
+    if len(set(map(render, old))) < len(old):
+        if list(map(kind, old)) == list(map(kind, new)):
+            look(0, len(parts), 0, len(new), kind)
+            return found
+        # When one of several identical steps disappears we cannot tell whose
+        # comment to detach. The caller must ask before exporting the rewrite.
+        before, after = Counter(map(render, old)), Counter(map(render, new))
+        if any(count > 1 and 0 < after[key] < count for key, count in before.items()):
+            raise Lost("An identical step was removed")
     look(0, len(parts), 0, len(new), render)
     exact = sorted(found.items())
     edges = [(-1, 0), *((i, at + len(parts[i].steps)) for i, at in exact)]
@@ -180,6 +235,7 @@ def kind(step):
 
 class Text:
     def __init__(self, source):
+        self.rewritten_body = False
         self.source = source
         self.lines = source.split("\n")
         self.program = stacks_of(source)
@@ -284,16 +340,24 @@ class Text:
             try:
                 return self.compound(part, n, new, bodies[0])
             except Lost:
-                pass
+                # Keep the rest of the file intact and warn about the nested lines.
+                self.rewritten_body = True
         return self.rewritten(part, new)
 
     def header_end(self, n):
         """The last line of the part up to the colon."""
-        end = n.lineno
-        for child in ast.iter_child_nodes(n):
-            if child not in n.body and child not in getattr(n, "orelse", ()) and hasattr(child, "end_lineno"):
-                end = max(end, child.end_lineno)
-        return end
+        # AST child spans omit closing parentheses and the colon on a line of its own.
+        if not hasattr(self, "headers"):
+            self.headers = {}
+            first = None
+            for token in tokenize.generate_tokens(StringIO(self.source).readline):
+                if token.type == tokenize.NEWLINE:
+                    first = None
+                elif token.type == tokenize.NAME and first is None:
+                    first = token.start[0]
+                elif token.string == ":" and first is not None:
+                    self.headers[first] = token.start[0]
+        return self.headers.get(n.lineno, n.lineno)
 
     def compound(self, part, n, new, at):
         """A statement with statements inside: write the first line anew only if it changed."""
@@ -316,7 +380,7 @@ class Text:
         lines = self.lines[part.first - 1:ends]
         if list(map(render, head(old))) != list(map(render, head(new))):
             margin = self.margin(n.lineno)
-            if n.lineno != ends or part.first != n.lineno:
+            if part.first != n.lineno or len(self.notes(n.lineno, ends)) > 1:
                 raise Lost("The first line is long")
             shell = head(new, [{"op": "wait", "args": [0]}])
             fresh = "\n".join(map(render, natural(self.now, shell))).split("\n")

@@ -26,7 +26,7 @@ PALETTE = {
     "Sensors": (
         "light_is reflection calibrate wait_color color_is color ambient_is ambient "
         "wait_touch pressed wait_distance distance_is distance wait_angle angle_is angle "
-        "reset_angle gyro_rate rgb proximity remote beacon_heading beacon_distance "
+        "reset_angle gyro_rate rgb proximity remote_is remote beacon_heading beacon_distance "
         "wait_button button_is button timer reset_timer"
     ),
     "Operators": (
@@ -58,8 +58,9 @@ BLOCKS = {
 # Notes have names here. The library counts them.
 BLOCKS["note"]["args"] = dict(BLOCKS["note"]["args"], note="C4")
 
+# Python writes these without "robot.". Their blocks stand in web/music.js, some behind one menu.
+SHARED = {"most", "least", "highest", "lowest", "total", "trunc", "contains", "find"}
+
 # What a student wrote, for the message that blocks have no such step.
-WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "least": "min()",
-           "most": "max()", "trunc": "int()", "decimals": "{:.1f}", "total": "sum()", "lowest": "min()",
-           "highest": "max()", "contains": "in", "find": "index()", "occurs": "count()",
-           "sort": "sort()", "copies": "* 20", "print": "print()"}
+WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "decimals": "{:.1f}", "occurs": "count()",
+           "sort": "sort()", "copies": "*", "print": "print()"}

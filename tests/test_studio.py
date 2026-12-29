@@ -43,7 +43,7 @@ def demo(op):
         return [block]
     if kind in ("value", "bool"):
         block = node("set", "out", block)
-    start = node("start", body=[node("append", 7, "scores"), block])
+    start = node("start", body=[node("append", 7, "scores"), *([node("set", "score", 3)] * (op == "variable")), block])
     if op == "call":
         return [start, node("define", "greet", "value", body=[node("led", "green")])]
     return [start]

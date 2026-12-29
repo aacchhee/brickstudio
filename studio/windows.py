@@ -181,6 +181,10 @@ class BluetoothChannel:
         return bytes(data)
 
 
+# A recovery file may contain an entire WebView lesson store.
+MAX_RECOVERY_CHARS = 5 * 1024 * 1024
+
+
 class Bridge:
     def __init__(self):
         self._device = None
@@ -191,10 +195,14 @@ class Bridge:
 
     def request(self, raw):
         try:
-            if len(raw) > 8_000_000:
+            # Quoting a JSON workspace in a bridge request can double its size.
+            if len(raw) > 2 * MAX_RECOVERY_CHARS + 4096:
                 raise ValueError("tooLarge")
             req = json.loads(raw)
-            if len(raw) > 120000 and req.get("method") != "exportCsv" and not (
+            if len(raw) > 8_000_000 and not (
+                    req.get("method") == "export" and len(req["source"]) <= MAX_RECOVERY_CHARS):
+                raise ValueError("tooLarge")
+            if len(raw) > 120000 and req.get("method") not in ("exportCsv", "export") and not (
                     len(raw) <= 2_000_000 and req.get("method") in ("play", "direct", "upload") and "compiled" in req):
                 raise ValueError("tooLarge")
             # A Play may already hold the device lock. Only signal this run.
@@ -234,10 +242,12 @@ class Bridge:
                 file.seek(0)
                 try:
                     with TextIOWrapper(file, encoding="utf-8-sig") as reader:
-                        text = reader.read(MAX_SOURCE_CHARS + 1)
+                        # A recovery file can hold a full localStorage workspace.
+                        limit = MAX_RECOVERY_CHARS if prefix.startswith(b"{") else MAX_SOURCE_CHARS
+                        text = reader.read(limit + 1)
                 except UnicodeDecodeError:
                     raise ValueError("file") from None
-            if len(text) > MAX_SOURCE_CHARS:
+            if len(text) > limit:
                 raise ValueError("tooLarge")
             return {"source": text, "name": Path(paths[0]).name}
         if method in ("export", "exportCsv"):

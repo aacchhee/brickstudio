@@ -15,23 +15,47 @@ function pythonName(text) {
   return /^[\p{L}_][\p{L}\p{M}\p{N}_]*$/u.test(name) && name.length <= 32 && !RESERVED.has(name) ? name : '';
 }
 
+// Every block of a saved workspace, with the shadows that wait under other blocks.
+function everyBlock(data,look) {
+  function visit(b) {
+    for (; b; b=b.next?.block) {
+      look(b);
+      for (const input of Object.values(b.inputs || {})) { visit(input.block); visit(input.shadow); }
+    }
+  }
+  (data.blocks?.blocks || []).forEach(visit);
+}
+
 // Upgrade saved numeric sensor ports and older My Blocks on a copy of the workspace.
 function upgradeWorkspace(data,portMenu) {
   // Use the same JSON format as the lesson store. Some engines exhaust
   // the structured-clone stack on long chains of consecutive blocks.
   const copy = JSON.parse(JSON.stringify(data)), known = {};
-  const parts = b => b.type === 'ev_args' ? ['A0','A1'].flatMap(key => {
-    const inner = b.inputs?.[key];
-    return inner?.block?.type === 'ev_args' ? parts(inner.block) : [inner || {}];
-  }) : null;
-  function visit(b,change) {
-    for (; b; b=b.next?.block) {
-      change(b);
-      for (const input of Object.values(b.inputs || {})) { visit(input.block,change); visit(input.shadow,change); }
-    }
+  // Only flatten the plain pairs used by the earlier editor. Anything else
+  // must stay in the original file, including a covered input we cannot read.
+  function plain(value,keys) {
+    if (Object.keys(value).some(key=>!keys.includes(key))) throw Error('Unknown argument data');
   }
-  const all = change => (copy.blocks?.blocks || []).forEach(b => visit(b,change));
-  all(b => {
+  function parts(input,empty=false,placeholder='Hi') {
+    const {block,shadow}=input;
+    if (!empty && block?.type!=='ev_args') return [input];
+    if (shadow) {
+      plain(shadow,['type','id','fields']);
+      plain(shadow.fields || {},['VALUE']);
+      // The call started with “Hi”. Each pair started with the numbers 1 and 2.
+      const type=typeof placeholder==='string' ? 'lit_string' : 'lit_number';
+      if (shadow.type!==type || shadow.fields?.VALUE!==placeholder)
+        throw Error('Unknown argument placeholder');
+    }
+    if (empty) {
+      if (block) throw Error('Unexpected argument');
+      return [];
+    }
+    plain(block,['type','id','inputs']);
+    plain(block.inputs || {},['A0','A1']);
+    return ['A0','A1'].flatMap((key,i)=>parts(block.inputs?.[key] || {},false,i+1));
+  }
+  everyBlock(copy,b => {
     portMenu(b);
     if (b.type !== 'ev_define') return;
     if (!b.extraState) {
@@ -40,10 +64,10 @@ function upgradeWorkspace(data,portMenu) {
     }
     known[b.extraState.name] = b.extraState.params;
   });
-  all(b => {
+  everyBlock(copy,b => {
     if (b.type !== 'ev_call' || b.extraState) return;
     const name = b.fields?.A0 || 'greet', input = b.inputs?.A1 || {}, params = known[name];
-    const slots = params && !params.length ? [] : (input.block && parts(input.block)) || [input];
+    const slots = parts(input,params?.length===0);
     b.extraState = {name, params:slots.map((_,i) => params?.[i] || '')};
     b.inputs = Object.fromEntries(slots.map((slot,i) => ['V'+i,slot]));
     delete b.fields;

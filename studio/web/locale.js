@@ -63,6 +63,7 @@ function localize(id) {
   renderConnection();
   files?.render();
   problems?.render();
+  kept?.render();
   q('#simulate span').textContent = $('simulate').title = t('simulate');
   ['examples','chime','touchDemo','loops','message'].forEach((key,i) =>
     $('sample').options[i].text = t(key));

@@ -6,7 +6,7 @@ const samples = {
   loops:"for _ in range(3):\n    robot.drive(0, 1, 'seconds', 20)\n    robot.drive(100, 0.5, 'rotations', 20)",
   message:"with robot.start():\n    robot.broadcast_wait('go')\n    robot.led('green')\nwith robot.receive('go'):\n    robot.image('smile')\n    robot.beep(523, 0.15)"
 };
-let editor, files, problems, python = false, busy = false, ticket = 0, connected = null;
+let editor, files, problems, kept, python = false, busy = false, ticket = 0, connected = null;
 let activeRun, stopping=false, stopCount=0, runId=0;
 const requests = new Map();
 window.complete = (id, result) => {
@@ -384,7 +384,7 @@ async function convert() {
     const source = $('code').value, result = await generate();
     if (result.pythonOnly?.length) {
       status(t('noBlocksTitle'),true);
-      await mismatch('noBlocksTitle',t('noBlocks',{steps:[...new Set(result.pythonOnly.map(step => step.name))].join(', ')}),'pythonStay');
+      await mismatch('noBlocksTitle',t('noBlocks',{steps:[...new Set(result.pythonOnly.map(step => step.name==='*' ? t('textRepeat') : step.name))].join(', ')}),'pythonStay');
       return;
     }
     if (!result.keeps && converted?.source !== source &&
@@ -396,7 +396,7 @@ async function convert() {
     try { same = stacks(editor.read(true)) === stacks(result.program); } catch {}
     if (!same) editor.load(result.program,
       editor.loose().map(b => Blockly.serialization.blocks.save(b,{addCoordinates:true})));
-    converted = {source,program:JSON.stringify(result.program)};
+    converted = {source,program:JSON.stringify(result.program),told:!result.keeps};
     switchTo(false);
     status(t('convertedBlocks')+(source.replace(/(['"])(?:\\.|(?!\1).)*\1/g,'').includes('#') ? ' '+t('pythonOnly') : ''));
     return;
@@ -413,8 +413,12 @@ async function convert() {
   }
   const result = await send('convert',{program:editor.read(true),previous:$('code').value});
   // An unchanged lesson gets its own text back, spacing included.
-  $('code').value = converted?.program === JSON.stringify(result.program) && converted.source === $('code').value ?
-    converted.source : result.source;
+  const same = converted?.source === $('code').value;
+  if (!same || converted.program !== JSON.stringify(result.program)) {
+    if (!result.keeps && !(same && converted.told) &&
+        !await mismatch('layoutTitle',t('layoutBack'),'blocksStay','pythonSkip')) return;
+    $('code').value = result.source;
+  }
   switchTo(true);
   status(t('converted'));
 }
@@ -424,25 +428,38 @@ const sensors = {
   ambient:['Ambient %',0,100], color:['Color',['None','Black','Blue','Green','Yellow','Red','White','Brown']],
   distance:['Distance (mm)',0,2550], angle:['Gyro (°)',-32768,32767], gyro_rate:['Rate (°/s)',-440,440]
 };
+// The number that the infrared sensor gives for each button of the remote, or for two at once.
+const remoteKeys = [[],['red up'],['red down'],['blue up'],['blue down'],['red up','blue up'],['red up','blue down'],
+  ['red down','blue up'],['red down','blue down'],['beacon'],['red up','red down'],['blue up','blue down']];
 // Shown only when the lesson uses them.
 const rareSensors = {
-  proximity:['proximity',0,100], remote:['remote',0,11], beacon_heading:['beacon',-25,25], beacon_distance:['beacon',-1,100],
+  proximity:['proximity',0,100], beacon_heading:['beacon',-25,25], beacon_distance:['beacon',-1,100],
   rgb_red:['rgb',0,1023], rgb_green:['rgb',0,1023], rgb_blue:['rgb',0,1023]
 };
-function uses(op) {
-  try { return (python ? $('code').value : JSON.stringify(editor.read(true))).includes(op); } catch { return false; }
+function lessonText() {
+  try { return python ? $('code').value : JSON.stringify(editor.read(true)); } catch { return ''; }
+}
+// Ports and channels can be expressions. Let the student set any channel in either view.
+function remoteChannels(text) {
+  return /\bremote(?:_is)?(?:\s*\(|")/.test(text) ? [1,2,3,4] : [];
 }
 function fields() {
   $('sensorFields').replaceChildren();
-  const rare = Object.entries(rareSensors).filter(([,[op]]) => uses(op));
-  for (const [key,[title,lo,hi]] of [...Object.entries(sensors),...rare]) {
+  const text = lessonText(), none = t('noColor');
+  const rows = [...Object.entries(sensors),...Object.entries(rareSensors).filter(([,[op]]) => text.includes(op))]
+    .map(([key,[title,lo,hi]]) => [key,t(key),Array.isArray(lo) ? lo.map(txt => txt === 'None' ? none : choice(txt.toLowerCase())) : lo,hi]);
+  for (const channel of remoteChannels(text)) {
+    const names = remoteKeys.map((keys,i) => i+' · '+(keys.map(choice).join(' + ') || choice('none')));
+    rows.push([channel === 1 ? 'remote' : `remote_${channel}_`,t('remote',{channel}),names]);
+  }
+  for (const [key,title,lo,hi] of rows) {
     const label = document.createElement('label'), k = key+$('port').value;
     const input = document.createElement(Array.isArray(lo) ? 'select' : 'input');
-    if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(txt === 'None' ? t('noColor') : choice(txt.toLowerCase()),i)));
+    if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(txt,i)));
     else { input.type = 'number'; input.min = lo; input.max = hi; }
     input.value = inputs[k] ?? 0;
     input.oninput = () => inputs[k] = Number(input.value);
-    label.append(t(key),input);
+    label.append(title,input);
     $('sensorFields').append(label);
   }
 }
@@ -531,19 +548,24 @@ async function start() {
     });
   }
   problems = installProblems();
-  let saved;
+  create();
+  // Nothing in a stored lesson may keep the editor from opening.
+  let programs = [], stuck = false;
   try {
+    programs = sortPrograms(editor.reads);
     lastWorkspace=localStorage.getItem('lesson-v1');
-    saved=JSON.parse(lastWorkspace);
-  } catch {}
-  files = installFiles({tabs:saved?.tabs, capture, persist, renamed:name => status(name), show(state) {
-    editor.restore(state.blocks);
-    $('code').value = state.code;
-    switchTo(state.python);
+  } catch { stuck = true; } // Then persist() never replaces the stored lesson.
+  const saved = programs.find(program => program.current) || programs[0];
+  function show({blocks,code,python}) {
+    editor.restore(blocks);
+    $('code').value = code;
+    switchTo(python);
+  }
+  files = installFiles({programs, open:programs.indexOf(saved), capture, persist, renamed:name => status(name), show(state) {
+    show(state);
     welcome();
     status(files.name);
   }});
-  create();
   // The banner and footer can both wrap without a window resize.
   let unseen = false;
   new ResizeObserver(([{contentRect}]) => {
@@ -589,19 +611,30 @@ async function start() {
     };
     apply();
   });
-  if (saved?.blocks) {
-    editor.restore(saved.blocks);
-    $('code').value = saved.code;
+  // Returns whether the device keeps these programs together with the others.
+  function reopen(programs) {
+    for (const {name,dirty,state} of programs) files.add(name,() => show(state),dirty);
+    status(t('restored'));
+    return persist();
+  }
+  kept = installKept({stuck, reads:data => editor.reads(data), open:reopen, async save(name,source) {
+    await send('export',{source,name});
+    status(t('saved'));
+  }});
+  if (saved) {
+    show(saved.state);
     // Earlier versions put the lines for other Python editors into every program. Take them out once.
     if (!localStorage.getItem('own-code-v1')) {
-      const plain = async source => (await send('unwrap',{source})).source;
-      $('code').value = await plain(saved.code || '');
+      // A text that the compiler refuses stays as it is.
+      const plain = source => send('unwrap',{source}).then(result => result.source,() => source);
+      $('code').value = await plain(saved.state.code);
       await files.rewrite(plain);
+      switchTo(python);
     }
-    switchTo(saved.python);
-    if (!saved.tabs && !localStorage.getItem('lesson-tabs')) files.restored();
   } else {
-    editor.load(initial.program);
+    // With a lesson put aside, start with an empty program instead of the first example.
+    if (kept.any) fill(await send('convert',{source:'pass'}));
+    else editor.load(initial.program);
     known = meaning();
     files.starter();
   }
@@ -651,13 +684,27 @@ async function start() {
     files.add('my_lesson.py',() => fill(result));
     status(t('newReady'));
   });
+  const tooLong = text => text.length>40000 && Array.from(text).length>40000;
+  // A large draft may be editable even though the compiler cannot read it.
+  // Use the same portable workspace as the recovery notice, with its own name.
+  async function saveDraft() {
+    if (actionStart!==stopCount) return;
+    const name=files.name, source=JSON.stringify({...capture(),tabs:{current:0,list:[{name,dirty:true}]}});
+    if (source.length>5*1024*1024) throw Error(t('tooLarge'));
+    await send('export',{source,name:name.replace(/\.py$/i,'')+'-studio.py'});
+    status(t('savedDraft'));
+  }
   $('save').onclick = action(async () => {
+    if (python && tooLong($('code').value)) return saveDraft();
     editor.checkWorkspace();
     const raw = python && await checkSource();
     // The file also runs in other Python editors. The lines for that stay out of the student's way here.
-    const {source} = await send('wrap',{source:python ? $('code').value : (await generate()).source});
+    const result = python ? {source:$('code').value,keeps:true} : await generate();
+    if (!result.keeps && !await mismatch('layoutTitle',t('layoutBack'),'blocksStay','saveRewrite')) return;
+    const {source} = await send('wrap',{source:result.source});
     // A native picker must never open over the result of a physical Stop.
     if (actionStart!==stopCount) return;
+    if (tooLong(source)) return saveDraft();
     const {name} = await send('export',{source,name:files.name});
     const loose = editor.loose().length > 0;
     files.saved(name, loose);
@@ -666,6 +713,15 @@ async function start() {
   $('open').onclick = action(async () => {
     const file = await send('open');
     if (foreignLesson(file.source)) throw Object.assign(Error(t('notPython')),{key:'notPython'});
+    // A program that was put aside and saved as a file still has its blocks.
+    let programs;
+    try { programs = programsIn(file.source); } catch {}
+    if (programs) {
+      if (!programs.every(({state}) => editor.reads(state.blocks))) throw Error(t('keptAside',{name:file.name}));
+      reopen(programs);
+      return;
+    }
+    if (tooLong(file.source)) throw Error(t('tooLarge'));
     const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;

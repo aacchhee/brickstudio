@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-libs
-          ref: 38ce01c76bef76bb4656650c05bfa3a154b5de54
+          ref: 9a23ef96f23e4605a3058256bbc40ecdad16ae19
           path: .deps/ev3-libs
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -63,6 +63,7 @@ jobs:
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
       - run: npm --prefix studio test
       - run: node studio/test-updates.cjs
+      - run: node studio/test-starts.cjs
       - run: node classroom/test.cjs
       - name: Stage the tested website for GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
