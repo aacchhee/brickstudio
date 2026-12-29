@@ -429,6 +429,10 @@ function createEditor(commands, groups) {
         'disabledReasons','inline','data','extraState','icons','fields','inputs','next']);
       everyBlock(data,block => {
         if (!Object.keys(block).every(key => keys.has(key))) throw Error('Unknown block data');
+        // All lesson fields are scalar. Blockly would silently turn [5] into 5.
+        for (const value of Object.values(block.fields || {}))
+          if (!['string','number','boolean'].includes(typeof value)) throw Error('Unknown field value');
+        if (block.icons?.comment) only(block.icons.comment,['text','pinned','height','width','x','y']);
         if ('next' in block) only(block.next,['block']);
         for (const input of Object.values(block.inputs || {})) only(input,['block','shadow']);
         if (!block.extraState && ['ev_define','ev_call'].includes(block.type)) {

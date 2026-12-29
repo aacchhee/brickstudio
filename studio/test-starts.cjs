@@ -1020,6 +1020,8 @@ async function checkLessons(browser,only=[]) {
           inputs:{A1:{shadow:{type:'lit_string',fields:{VALUE:'my work'}},block:{type:'ev_args'}}}}); }),
         noParams:change(data=>{ data.blocks.blocks.push({type:'ev_define',fields:{A0:'hello',A1:''}},
           {type:'ev_call',fields:{A0:'hello'},inputs:{A1:{shadow:{type:'lit_string',fields:{VALUE:'my work'}}}}}); }),
+        array:change(data=>{ motor(data).inputs.A1.shadow.fields.VALUE=[5]; }),
+        annotation:change(data=>{ motor(data).icons={comment:{text:'note',future:'new'}}; }),
         state:change(data=>{ motor(data).extraState={future:1}; }),
         part:change(data=>{ data.future={}; }),
         damage:{blocks:5}
