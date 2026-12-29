@@ -238,7 +238,15 @@ window.studioUpdates = (() => {
     } catch { return local; }
   }
   function drop(s,found,record) {
-    if (same(found[record.slot],record)) s.delete(record.slot);
+    // Refresh can finish while this copy runs. Both slots can now contain
+    // the failed files, even with a later revision and a different writeId.
+    for (const slot of ['active','pending']) {
+      const other=found[slot];
+      if (other?.seed!==seedId) continue;
+      let id;
+      try { id=validate(other.manifest); } catch { continue; }
+      if (id===record.id) s.delete(slot);
+    }
     if (found.trial?.id===record.id) s.delete('trial');
     s.put([...refused(found).filter(id=>id!==record.id),record.id].slice(-20),'rejected');
   }

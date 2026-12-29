@@ -282,6 +282,21 @@ async function checkRules(browser) {
       assert.equal(await fetched(),2);
       assert.deepEqual(await begin(),['pending',4,0]);
     },
+    async 'publishing the same files during a failed start cannot bring them back'() {
+      for (const make of [offer,proved]) {
+        await fresh();
+        await make(2);
+        await begin();
+        assert.equal(await fail(),true);
+        await begin();
+        await offer(3,{number:2});
+        assert.equal(await fail(),true);
+        assert.deepEqual(await records(page),{rejected:1});
+        assert.deepEqual(await begin(),installed());
+        await offer(4);
+        assert.deepEqual(await begin(),['pending',4,0]);
+      }
+    },
     async 'one error does not count for ever'() {
       await proved(2);
       await begin();

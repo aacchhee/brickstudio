@@ -51,8 +51,8 @@ Run `node studio/test-starts.cjs` for startup recovery and saved lessons.
 Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
 updates and rollback on both host adapters. It changes the simulator inside the
 compiler archive, checks its output offline and rejects a mismatched archive,
-a broken compiler and a drive plan with the wrong motor mask. It then runs the cases in
-`studio/test-starts.cjs`, which follow the table in [STUDIO.md](STUDIO.md#building-and-reviewing):
+a broken compiler and a drive plan with the wrong motor mask. The separate cases in
+`studio/test-starts.cjs` follow the table in [STUDIO.md](STUDIO.md#building-and-reviewing):
 which copy opens after good, slow, hanging, failing and early closed starts, with two
 windows, without room or a store and with damaged records, and what becomes of a
 lesson that a copy cannot read. Run one part alone with
