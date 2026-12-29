@@ -26,7 +26,7 @@ PALETTE = {
     "Sensors": (
         "light_is reflection calibrate wait_color color_is color ambient_is ambient "
         "wait_touch pressed wait_distance distance_is distance wait_angle angle_is angle "
-        "reset_angle gyro_rate rgb proximity remote beacon_heading beacon_distance "
+        "reset_angle gyro_rate rgb proximity remote_is remote beacon_heading beacon_distance "
         "wait_button button_is button timer reset_timer"
     ),
     "Operators": (

@@ -34,6 +34,11 @@ const Symbols = (() => {
   const COLORS = {red:'#e5342b',black:'#16181d',blue:'#2f6fe4',green:'#2aa34a',yellow:'#ffd11a',white:'#ffffff',brown:'#8a5530'};
   const svg = inner => `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 20 20" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   const picture = inner => 'data:image/svg+xml,'+encodeURIComponent(svg(inner));
+  // The menu entries that a block shows as a picture. The open menu names each of them.
+  const key = (up,color) => `<path d="M10 ${up ? 2.4 : 17.6}L18.4 ${up ? 16.4 : 3.6}H1.6Z" fill="${color}" stroke-width="1.6"/>`;
+  const PICTURES = {'red up':key(true,COLORS.red), 'red down':key(false,COLORS.red),
+    'blue up':key(true,COLORS.blue), 'blue down':key(false,COLORS.blue), beacon:THINGS.beacon};
+  for (const [name,color] of Object.entries(COLORS)) PICTURES[name] = `<circle cx="10" cy="10" r="7.6" fill="${color}"/>`;
   const image = inner => ({src:picture(inner), width:30, height:30, alt:''});
 
   // The direction of a drive, from −100 to 100. The arrow bends as far as the robot turns.
@@ -167,17 +172,17 @@ const Symbols = (() => {
       if (shadow?.type === 'lit_number') shadow.type = 'lit_'+kind;
     }
   }
-  // Replace each {name} in a label by its symbol, and each colour in a menu by a dot.
+  // Replace each {name} in a label by its symbol, and each colour or key in a menu by its picture.
   function place(def,op) {
     def.message0 = def.message0.replace(/\{(\w+)\}/g,(_,name) => {
       def.args0.push({type:'field_image',...image(THINGS[name])});
       return '%'+def.args0.length;
     });
     for (const arg of def.args0) {
-      if (arg.type !== 'field_dropdown' || !arg.options.some(([,value]) => value === 'brown')) continue;
+      if (arg.type !== 'field_dropdown' || !arg.options.some(([,value]) => ['brown','beacon'].includes(value))) continue;
       arg.type = 'field_color';
-      arg.options = arg.options.map(([label,value]) => [COLORS[value] ? {width:26, height:26, alt:label,
-        src:picture(`<circle cx="10" cy="10" r="7.6" fill="${COLORS[value]}"/>`)} : label,value]);
+      arg.options = arg.options.map(([label,value]) => [PICTURES[value] ? {width:26, height:26, alt:label,
+        src:picture(PICTURES[value])} : label,value]);
     }
     if (slots[op]) def.extensions = [...(def.extensions || []),'symbol_slots'];
   }

@@ -626,6 +626,46 @@ let browser, page, file;
   assert.deepEqual(picked.shown,[100,3]);
   assert.deepEqual(picked.least,['least','least']);
   assert.deepEqual(picked.menu,['larger','smaller']);
+  // A button of the remote is one yes or no block, and one loop block takes "until" or "while".
+  const far = await page.evaluate(async () => {
+    const source = "while robot.remote_is('beacon', 'released', 4, 1):\n    if robot.remote_is('blue down', 'pressed', 4, 2):\n"+
+      "        robot.beep(523, 0.1)\n    while robot.pressed(1, 'pressed'):\n        robot.wait(0.1)\n";
+    const {program} = await send('convert',{source});
+    editor.load(program);
+    const same = JSON.stringify(editor.read()) === JSON.stringify(program);
+    const words = editor.outline().map(row => row.words);
+    const back = (await send('convert',{program:editor.read()})).source;
+    $('port').value = '4';
+    fields();
+    const rows = [...$('sensorFields').children].slice(-2), {options} = rows[1].querySelector('select');
+    const panel = [...rows.map(row => row.firstChild.textContent),options.length,options[8].text];
+    const heard = async codes => (await send('simulate',{program:editor.read(),inputs:codes,seconds:1})).events
+      .some(e => e[1] === 'tone');
+    const tones = [await heard({remote_2_4:4}),await heard({remote_2_4:8}),await heard({remote4:4})];
+    const [,inner] = editor.workspace.getBlocksByType('ev_until');
+    const loop = async mode => {
+      inner.setFieldValue(mode,'MODE');
+      return (await send('convert',{program:editor.read()})).source.split('\n')[3].trim();
+    };
+    const modes = [await loop('until'),await loop('while')];
+    inner.getInputTargetBlock('A0').dispose(false);
+    modes.push(await loop('while'),await loop('until'));
+    // A file from before the menu has a loop without it.
+    const saved = editor.snapshot();
+    delete saved.blocks.blocks[0].next.block.fields.MODE;
+    editor.restore(saved);
+    const picture = editor.workspace.getBlocksByType('ev_remote_is')[0].getField('A0').getOptions().map(([label]) => label.alt);
+    return {same,words,back:back === source,panel,tones,modes,old:editor.read()[0].body[0].args[0].op,picture};
+  });
+  assert.ok(far.same && far.back);
+  assert.deepEqual(far.words.slice(1),['repeat while (remote button beacon is released · port 4 · channel 1)',
+    'if (remote button blue down is pressed · port 4 · channel 2) then','beep 523 Hz for 0.1 s',
+    'repeat while (touch sensor 1 is pressed)','wait 0.1 s']);
+  assert.deepEqual(far.panel,['Remote, channel 1','Remote, channel 2',12,'8 · red down + blue down']);
+  assert.deepEqual(far.tones,[true,true,false]);
+  assert.deepEqual(far.modes,["while not robot.pressed(1, 'pressed'):","while robot.pressed(1, 'pressed'):",'while True:','while not True:']);
+  assert.equal(far.old,'remote_is');
+  assert.deepEqual(far.picture,['red up','red down','blue up','blue down','beacon']);
   // Searching and adding up a list, and int(), from blocks to Python and back.
   const lists = await page.evaluate(async () => {
     const node = (op,...args) => ({op,args}), value = node('find',9,'s');
@@ -702,7 +742,7 @@ let browser, page, file;
     await language(id);
     count += await sweep();
   }
-  assert.equal(count,480);
+  assert.equal(count,484);
   // A Python file cannot preserve a loose stack. Even the starter tab must survive New.
   await page.evaluate(() => localStorage.clear());
   await page.reload();

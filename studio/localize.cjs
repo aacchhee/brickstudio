@@ -10,7 +10,7 @@ const command = "import json,sys; sys.path.insert(0,'..'); from studio.catalog i
 const [blocks,groups] = JSON.parse(execFileSync(python,['-I','-c',command], {encoding:'utf8'}));
 const Symbols = require('./web/symbols.js');
 const music = require('./web/music.js')().specs;
-const choices = new Set(['true','false','absolute','relative','trunc']);
+const choices = new Set(['true','false','absolute','relative','trunc','until','while']);
 for (const spec of Object.values({...blocks,...music})) {
   for (const d of Object.values(spec.args)) if (Array.isArray(d)) d.forEach(x => choices.add(x));
 }
@@ -18,8 +18,8 @@ const names = {en:'English', nb:'Norsk bokmål', ru:'Русский', de:'Deutsc
 const packs = {}, messages = {};
 const keys = obj => Object.keys(obj).sort();
 const placeholders = text => (text.match(/%\d+|\{\w+\}/g) || []).sort();
-// The motor target block also has unit and reference-point dropdowns.
-const editorFields = {motor_to:2};
+// The motor target block also has unit and reference-point dropdowns, and a loop one for until or while.
+const editorFields = {motor_to:2,until:1};
 function validate(pack, id, base) {
   for (const [name,spec] of Object.entries(music)) {
     assert.ok(pack.ui[name] && pack.ui[spec.tip],id+'/ui/'+name);

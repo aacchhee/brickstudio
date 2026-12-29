@@ -12,7 +12,7 @@ function createEditor(commands, groups) {
   const isName = x => typeof x === 'string' && x.startsWith('@');
   const option = (op,v) => {
     if (v === 'none' && ['when_color','color_is','wait_color'].includes(op)) return t('noColor');
-    if (['when_button','wait_button','button_is'].includes(op)) {
+    if (['when_button','wait_button','button_is','remote_is'].includes(op)) {
       if (v === 'pressed') return t('buttonPressed');
       if (v === 'released') return t('buttonReleased');
     }
@@ -23,8 +23,8 @@ function createEditor(commands, groups) {
     if (isName(x)) return {type:'field_name', name, text:x.slice(1)};
     return {type:'input_value', name};
   };
-  // A sensor port stays numeric in Python. Use a shadow so a variable can
-  // replace the dropdown and removing the variable brings the menu back.
+  // A sensor port or a remote's channel stays numeric in Python. Use a shadow so a variable
+  // can replace the dropdown and removing the variable brings the menu back.
   const sensorPorts = ['1','2','3','4'];
   const portSockets = new Map();
   function upgradeShadows(block) {
@@ -35,14 +35,15 @@ function createEditor(commands, groups) {
       if (Number.isInteger(midi)) note.fields.VALUE = midi;
       if (note?.type === 'lit_number' || Number.isInteger(midi)) note.type = 'lit_note';
     }
-    const name = portSockets.get(block.type);
-    const shadow = name && block.inputs?.[name]?.shadow;
-    if (shadow?.type !== 'lit_number') return;
-    const value = String(shadow.fields?.VALUE);
-    // Preserve invalid values in saved files for the usual validation message.
-    if (!sensorPorts.includes(value)) return;
-    shadow.type = 'lit_port';
-    shadow.fields.VALUE = value;
+    for (const name of portSockets.get(block.type) || []) {
+      const shadow = block.inputs?.[name]?.shadow;
+      if (shadow?.type !== 'lit_number') continue;
+      const value = String(shadow.fields?.VALUE);
+      // Preserve invalid values in saved files for the usual validation message.
+      if (!sensorPorts.includes(value)) continue;
+      shadow.type = 'lit_port';
+      shadow.fields.VALUE = value;
+    }
   }
   // Interpret decimal commas before Blockly removes commas as digit separators.
   if (!B.registry.hasItem(B.registry.Type.FIELD,'field_lesson_number')) {
@@ -181,7 +182,8 @@ function createEditor(commands, groups) {
   for (const [op, spec] of Object.entries(blocks)) {
     const {group, args, kind} = spec, label = pack().symbols[op] || sentence(op);
     if (OWN.includes(op)) continue;
-    if (typeof args.port === 'number') portSockets.set('ev_'+op,'A'+Object.keys(args).indexOf('port'));
+    portSockets.set('ev_'+op,Object.keys(args).flatMap((key,i) =>
+      ['port','channel'].includes(key) && typeof args[key] === 'number' ? ['A'+i] : []));
     const def = {type:'ev_'+op, message0:label.replace(/%(?!\d)/g,'%%'),
       args0:Object.values(args).map((d,i) => field(d,'A'+i,op)), inputsInline:true, colour:groups[group]};
     if (['bool','value'].includes(kind)) def.output = kind === 'bool' ? 'Boolean' : null;
@@ -202,6 +204,12 @@ function createEditor(commands, groups) {
     if (['drive_until','motor_until'].includes(op)) def.tooltip = t('untilTip')+(op === 'drive_until' ? '\n'+t('steeringTip') : '');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
+    if (op === 'remote_is') def.tooltip = t('remoteTip');
+    if (op === 'until') {
+      // Python has one word for both. The condition of "while" is the opposite of the condition of "until".
+      def.args0.push({type:'field_dropdown', name:'MODE', options:['until','while'].map(v => [choice(v),v])});
+      def.tooltip = t('loopTip');
+    }
     if (spec.tip) def.tooltip = t(spec.tip);
     if (op === 'note') def.tooltip = t('noteTip');
     if (op === 'tuning') def.extensions = ['note_shift'];
@@ -317,8 +325,13 @@ function createEditor(commands, groups) {
         target = target.args[0];
       }
     }
+    let {args} = b;
+    if (b.op === 'until' && args[0]?.op === 'not') {
+      fields.MODE = 'while';
+      ({args} = args[0]);
+    }
     const defaults = Object.values(blocks[b.op].args);
-    b.args.forEach((v,i) => {
+    args.forEach((v,i) => {
       const name = 'A'+i;
       let d = defaults[i];
       if (b.op === 'motor_to' && i === 1) {
@@ -369,6 +382,12 @@ function createEditor(commands, groups) {
       const angle = b.getFieldValue('UNIT') === 'rotations' ? {op:'multiply', args:[amount,360]} : amount;
       result.args[1] = b.getFieldValue('MODE') === 'relative' ?
         {op:'plus', args:[{op:'degrees',args:[port]},angle]} : angle;
+    }
+    if (op === 'until' && b.getFieldValue('MODE') === 'while') {
+      const [test] = result.args;
+      // Python reads "while not x" as until and "while True" as forever.
+      if (test === true) Object.assign(result,{op:'forever',args:[]});
+      else result.args = [test === false ? true : test.op === 'not' ? test.args[0] : {op:'not',args:[test]}];
     }
     if (kind === 'hat') result.body = sequence(b.getNextBlock());
     if (['loop','branch'].includes(kind)) result.body = sequence(b.getInputTargetBlock('BODY'));

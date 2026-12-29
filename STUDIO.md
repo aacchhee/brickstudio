@@ -95,7 +95,7 @@ A lesson that reads only once at startup will see the initial value. Use a wait 
 
 ## Block coverage and boundaries
 
-The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 120 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
+The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 121 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
 
 | Palette | In the menu | Offline behavior |
 | --- | ---: | --- |
@@ -104,8 +104,8 @@ The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://
 | Display | 8 | Temporary and persistent images, line or coordinate text, lines, dots, clear and status light |
 | Sound | 7 | Four local effect presets, timed and continuous tones, note names, stop and volume |
 | Events | 11 | Start, sensor and timer edges, conditions, receiving, sending and waiting for messages |
-| Control | 9 | Wait, repeats, forever, until, branches and stopping stacks |
-| Sensors | 23 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote and beacon, touch, distance, gyro, buttons and timer |
+| Control | 9 | Wait, repeats, forever, until or while, branches and stopping stacks |
+| Sensors | 24 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote buttons and beacon, touch, distance, gyro, buttons and timer |
 | Operators | 17 | Arithmetic, comparisons, logic, random, strings, rounding, maths and the larger or smaller of two values |
 | Variables | 14 | Variables and one-based list operations, with search, sum, largest and smallest |
 | My Blocks | Your own | Make a block with named inputs, use it anywhere and give a value back |
@@ -144,6 +144,10 @@ Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else
 These do not run on the EV3 and are explained in the Problems bar: `class`, dictionaries, sets, lists inside lists, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
 
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
+
+**Repeat until** has a menu with **until** and **while**. Until stops when the condition becomes true, and while goes on as long as it is true. Both check the condition before each round. In Python they are `while not …` and `while …`. The Blocks view shows `while not x` as **until** x and `while True` as **repeat forever**.
+
+The remote block under **Sensors** asks about one button of the infrared remote: red up, red down, blue up, blue down or the beacon at the top. The second menu is **pressed** or **released**, as in the block for the EV3 buttons. A button also counts as pressed while a second one is held, so the red side can steer one motor and the blue side another. Put the block into **when** to start a stack each time a button is pressed or released. The two other menus are the port of the infrared sensor and the channel of the remote. In Python this is `robot.remote_is('red up', 'pressed', 4, 1)`. Leave out the rest for pressed, port 4 and channel 1. `robot.remote(4, 1)` still gives the sensor's own number from 0 to 11. In a simulation, open **Sensor inputs** and choose the port to press a button. This block has not been tried with a real remote yet.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 

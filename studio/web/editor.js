@@ -428,25 +428,42 @@ const sensors = {
   ambient:['Ambient %',0,100], color:['Color',['None','Black','Blue','Green','Yellow','Red','White','Brown']],
   distance:['Distance (mm)',0,2550], angle:['Gyro (°)',-32768,32767], gyro_rate:['Rate (°/s)',-440,440]
 };
+// The number that the infrared sensor gives for each button of the remote, or for two at once.
+const remoteKeys = [[],['red up'],['red down'],['blue up'],['blue down'],['red up','blue up'],['red up','blue down'],
+  ['red down','blue up'],['red down','blue down'],['beacon'],['red up','red down'],['blue up','blue down']];
 // Shown only when the lesson uses them.
 const rareSensors = {
-  proximity:['proximity',0,100], remote:['remote',0,11], beacon_heading:['beacon',-25,25], beacon_distance:['beacon',-1,100],
+  proximity:['proximity',0,100], beacon_heading:['beacon',-25,25], beacon_distance:['beacon',-1,100],
   rgb_red:['rgb',0,1023], rgb_green:['rgb',0,1023], rgb_blue:['rgb',0,1023]
 };
-function uses(op) {
-  try { return (python ? $('code').value : JSON.stringify(editor.read(true))).includes(op); } catch { return false; }
+function lessonText() {
+  try { return python ? $('code').value : JSON.stringify(editor.read(true)); } catch { return ''; }
+}
+// The channels that the lesson names. A variable or no channel at all counts as channel 1.
+function remoteChannels(text) {
+  const calls = [...text.matchAll(/\bremote(_is)?(?:\(|","args":\[)([^()[\]]*)/g)];
+  return new Set(calls.map(([,named,inputs]) => {
+    const parts = inputs.split(','), channel = parts.find(part => part.includes('channel')) ?? parts[named ? 3 : 1];
+    return Number(channel?.match(/\b[2-4]\b/)?.[0] ?? 1);
+  }));
 }
 function fields() {
   $('sensorFields').replaceChildren();
-  const rare = Object.entries(rareSensors).filter(([,[op]]) => uses(op));
-  for (const [key,[title,lo,hi]] of [...Object.entries(sensors),...rare]) {
+  const text = lessonText(), none = t('noColor');
+  const rows = [...Object.entries(sensors),...Object.entries(rareSensors).filter(([,[op]]) => text.includes(op))]
+    .map(([key,[title,lo,hi]]) => [key,t(key),Array.isArray(lo) ? lo.map(txt => txt === 'None' ? none : choice(txt.toLowerCase())) : lo,hi]);
+  for (const channel of [...remoteChannels(text)].sort()) {
+    const names = remoteKeys.map((keys,i) => i+' · '+(keys.map(choice).join(' + ') || choice('none')));
+    rows.push([channel === 1 ? 'remote' : `remote_${channel}_`,t('remote',{channel}),names]);
+  }
+  for (const [key,title,lo,hi] of rows) {
     const label = document.createElement('label'), k = key+$('port').value;
     const input = document.createElement(Array.isArray(lo) ? 'select' : 'input');
-    if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(txt === 'None' ? t('noColor') : choice(txt.toLowerCase()),i)));
+    if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(txt,i)));
     else { input.type = 'number'; input.min = lo; input.max = hi; }
     input.value = inputs[k] ?? 0;
     input.oninput = () => inputs[k] = Number(input.value);
-    label.append(t(key),input);
+    label.append(title,input);
     $('sensorFields').append(label);
   }
 }
