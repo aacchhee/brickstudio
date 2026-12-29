@@ -177,7 +177,7 @@ window.browserStudio = true;
         return connectionHelp(failure);
       }
     }
-    if (!['init','check','problems','convert','wrap','unwrap','simulate','compile','practice'].includes(req.method))
+    if (!['init','check','problems','convert','wrap','unwrap','simulate','compile','practice','recordable'].includes(req.method))
       return JSON.stringify({error:'problem'});
     return invoke(raw);
   }

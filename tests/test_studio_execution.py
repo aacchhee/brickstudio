@@ -30,8 +30,8 @@ class Handoff(unittest.TestCase):
         bridge._device = "00:11:22:33:44:55"
         with patch("studio.windows.BluetoothChannel") as device:
             for call in (bridge.request, lambda raw: request_json(raw, channel)):
-                self.assertEqual(json.loads(call(json.dumps(request))), {"execution": 1})
-                for change in ({"version": True}, {"version": 2}, {"digest": ""}, {"mask": 1},
+                self.assertEqual(json.loads(call(json.dumps(request))), {"execution": 2})
+                for change in ({"version": True}, {"version": 1}, {"digest": ""}, {"mask": 1},
                                {"devices": {}}, {"pairs": []}):
                     result = call(json.dumps(dict(request, drive=drive | change)))
                     self.assertIn("error", json.loads(result))
@@ -103,7 +103,7 @@ class Handoff(unittest.TestCase):
 
     def test_invalid_or_unwired_never_starts(self):
         compiled = plan(LESSONS[0])
-        for change in ({"version": 2}, {"mask": 16}, {"digest": ""}, {"tones": True}):
+        for change in ({"version": 1}, {"mask": 16}, {"digest": ""}, {"tones": True}):
             with self.assertRaises(ValueError):
                 respond(dict(method="play", compiled=compiled | change))
         channel = MemoryChannel(bytes([126, 0]) * 8)

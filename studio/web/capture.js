@@ -31,7 +31,33 @@ function setupRecording() {
     }
     if (!grid.childElementCount) grid.textContent=t('captureChannels');
   }
-  let latest;
+  // Opening the modal takes a fresh snapshot of the active Blocks or Python lesson.
+  // An invalid or empty draft must never prevent a passive recording.
+  let latest, inspected;
+  async function programControls() {
+    const grid=$('variableChoices');
+    grid.replaceChildren();
+    inspected=null;
+    try {
+      const lesson=active();
+      const {variables,limit}=await send('recordable',lesson);
+      if (superseded() || !dialog.open) return;
+      inspected=JSON.stringify(lesson);
+      if (!Object.keys(variables).length) return;
+      const hint=document.createElement('p');
+      hint.textContent=t('captureSelect',{limit});
+      grid.append(hint);
+      for (const [name,column] of Object.entries(variables)) {
+        const label=document.createElement('label'), box=document.createElement('input');
+        box.type='checkbox';
+        box.value=name;
+        label.append(box,name+' → '+column);
+        grid.append(label);
+      }
+    } catch {
+      grid.textContent=t('captureCheck');
+    }
+  }
   async function refresh() {
     files.replaceChildren();
     note.textContent=t('captureRead');
@@ -74,16 +100,18 @@ function setupRecording() {
     if (!connected) return;
     for (const [id,key] of Object.entries({dataTitle:'captureTitle',dataPeriod:'capturePeriod',
       dataSeconds:'captureSeconds',stopHint:'captureHint',sampleData:'captureOnly',runData:'capturePlay',
-      dataFiles:'captureFiles',refreshData:'captureRefresh'})) $(id).textContent=t(key);
+      programTitle:'captureOptions',dataFiles:'captureFiles',refreshData:'captureRefresh'})) $(id).textContent=t(key);
     $('closeData').ariaLabel=t('wireClose');
     files.replaceChildren();
     controls(null);
+    $('variableChoices').replaceChildren();
     note.textContent=t('captureRead');
     dialog.showModal();
     const {ports}=await send('ports');
     if (superseded()) return;
     controls(ports);
-    await refresh();
+    await programControls();
+    if (!superseded()) await refresh();
   });
   $('refreshData').onclick=guarded(refresh);
   $('closeData').onclick=()=>dialog.close();
@@ -102,9 +130,20 @@ function setupRecording() {
       if (superseded() || !dialog.open) return;
       const lesson=withProgram?active():{source:'pass'};
       lesson.capture={channels,only:!withProgram,period:Number($('period').value),seconds:Number($('secondsData').value)};
+      if (withProgram) {
+        if (inspected!==JSON.stringify(active())) {
+          await programControls();
+          throw Error(t('captureCheck'));
+        }
+        lesson.capture.variables=Array.from($('variableChoices').querySelectorAll('input:checked'),box=>box.value);
+      }
       const {mask}=await send('compile',lesson);
       // Closing the dialog cancels preflight. After dispatch only Stop or EV3 Back stops a run.
       if (!dialog.open || start!==stopCount || device!==connected) return;
+      if (withProgram && inspected!==JSON.stringify(active())) {
+        await programControls();
+        throw Error(t('captureCheck'));
+      }
       note.textContent=withProgram?t('captureStart')+(mask?' '+t('moving'):''):t('captureSignals');
       $('stopRecording').scrollIntoView({block:'center'});
       status(note.textContent);

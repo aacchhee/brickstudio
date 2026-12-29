@@ -322,7 +322,8 @@ def written(program, bare):
 
 
 def from_python(source):
-    return SourceProgram(positions(named(parse_python(source, wrapper_module="studio"))), source)
+    parsed = parse_python(source, wrapper_module="studio")
+    return SourceProgram(positions(named(parsed)), source, parsed.shared)
 
 
 def stacks_of(source, issues=None):

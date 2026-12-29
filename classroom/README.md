@@ -217,7 +217,12 @@ assigning it a role.
   stays untouched. Try moving a wheel by hand or holding a card in front
   of a sensor.
 - **Run code and record** starts the current block or Python lesson. Clear
-  the path. The EV3 ends the run when the lesson finishes or the recording
+  the path. To include program state, select up to eight shared numbers or
+  flags. The names on the right are CSV headings. For example, `power`
+  appears as `v_power`. Use ASCII names. Blank cells mean the lesson has
+  not assigned a value yet. False is 0 and true is 1. Reopen the dialog
+  after editing to choose from the updated lesson.
+  The EV3 ends the run when the lesson finishes or the recording
   limit is reached, whichever comes first. Back interrupts it and can leave
   an incomplete recording.
 - When the EV3 finishes, open **Record data** and choose **Refresh**,
@@ -231,5 +236,5 @@ graph or computer control loop. For longer recordings, check free space
 and choose a slower interval if needed. Use the actual elapsed milliseconds,
 including gaps. For example, a 50 ms request permits up to 240 readings
 in 12 seconds. Sensor updates can be slower. See the [channel and timing
-reference](https://github.com/aacchhee/ev3-libs/blob/170c6bc7ce1cc7e1944f06f274f7a24da9123fbd/CAPTURE.md).
+reference](https://github.com/aacchhee/ev3-libs/blob/404796b3f59090bda03e576ef390764fafb77779/CAPTURE.md).
 Hardware timing and transfer reliability still need classroom bench testing.

@@ -7,7 +7,7 @@ a4_hz tunes all of its notes with it. In every other lesson A4 is 440 Hz.
 
 import re
 
-from ev3libs.language import every
+from ev3libs.language import SourceProgram, every
 from ev3libs.reader import node
 
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
@@ -121,4 +121,6 @@ def numbered(program):
     if initial:
         start = next(s for s in stacks if s["op"] == "start")
         start["body"].insert(0, node("set", TUNING, 440))
+    if isinstance(program, SourceProgram):
+        return SourceProgram(stacks, program.source, program.shared)
     return stacks
