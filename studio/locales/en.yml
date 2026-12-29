@@ -879,7 +879,7 @@ ui:
   set_pitch: "set pitch to %1"
   pitch: "pitch"
   frequency: "frequency of %1 · A4 = %2 Hz"
-  tempoTip: "Set the tempo first, in beats per minute (BPM). Use a number above 0. At 120 BPM a quarter note lasts half a second."
+  tempoTip: "Notes and rests start at 120 beats per minute (BPM). A quarter note lasts half a second. To change the tempo, choose a number above 0."
   pitchTip: "Set the pitch, then drag the pitch block into a note. You can use it again in other notes."
   frequencyTip: "Drag this block into a Hz field. It gives the frequency of one note. A4 is usually 440 Hz."
   pick: "%1 of %2 and %3"

@@ -3,16 +3,18 @@
 Blocks and Python show names. The simulator and the EV3 work with numbers, so a
 lesson is translated just before it is simulated or built. A lesson that sets
 a4_hz tunes all of its notes with it. In every other lesson A4 is 440 Hz.
+Notes and rests measured in beats start at 120 BPM.
 """
 
 import re
 
-from ev3libs.language import every
+from ev3libs.language import every, parameters
 from ev3libs.reader import node
 
 NAMES = ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
 SHIFT = {"": 0, "#": 1, "♯": 1, "b": -1, "♭": -1}
 TUNING = "a4_hz"
+TEMPO = "tempo_bpm"
 A4 = 69
 
 
@@ -68,13 +70,26 @@ def written(build):
     return attempt
 
 
-def default_tuning(stacks):
-    """Notes before the first a4_hz sound at 440 Hz, as they do without it."""
-    start = next((s for s in stacks if s["op"] == "start"), None)
-    if start is None:
+def uses_beats(stack):
+    """Look for the duration used by the note and rest shortcuts in music.js."""
+    if stack["op"] == "define" and TEMPO in parameters(stack["args"][1]):
         return False
+    for block in every([stack]):
+        if block["op"] in ("note", "wait"):
+            duration = block["args"][-1]
+            if (isinstance(duration, dict) and duration["op"] == "divide"
+                    and duration["args"][1] == node("variable", TEMPO)):
+                return True
+    return False
+
+
+def needs_default(start, name):
+    """Leave an explicit initial tempo or tuning alone."""
     for block in start["body"]:
-        if block["op"] == "set" and block["args"][0] == TUNING:
+        # A calculation can read the initial tempo, even in Set tempo itself.
+        if name == TEMPO and any(isinstance(arg, dict) for arg in block["args"]):
+            return True
+        if block["op"] == "set" and block["args"][0] == name:
             return False
         if block["op"] not in ("set", "volume", "delete_all"):
             break
@@ -93,7 +108,8 @@ def numbered(program):
     # checks to the simulator and EV3 when the possible values are unknown.
     tunings = [b["args"][1] if b["op"] == "set" else None for b in every(program)
                if b["op"] in ("set", "change") and b["args"][0] == TUNING]
-    initial = bool(tunings) and default_tuning(program)
+    start = next((s for s in program if s["op"] == "start"), None)
+    initial = bool(tunings) and start is not None and needs_default(start, TUNING)
     if initial:
         tunings.append(440)
     fixed = [hz for hz in tunings if type(hz) in (int, float)]
@@ -118,7 +134,13 @@ def numbered(program):
         hz = node("round", node("multiply", node("variable", TUNING), factor))
         return dict(block, op="beep", args=[hz, seconds])
     stacks = [changed(stack, change) for stack in program]
+    start = next((s for s in stacks if s["op"] == "start"), None)
     if initial:
-        start = next(s for s in stacks if s["op"] == "start")
         start["body"].insert(0, node("set", TUNING, 440))
+    if any(uses_beats(s) for s in program):
+        if start is None:  # A lesson can contain only event handlers.
+            start = node("start", body=[])
+            stacks.insert(0, start)
+        if needs_default(start, TEMPO):
+            start["body"].insert(0, node("set", TEMPO, 120))
     return stacks

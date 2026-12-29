@@ -58,6 +58,43 @@ class Names(unittest.TestCase):
         self.assertEqual(problems("a4_hz = 494\ntune = 'C4'\nrobot.note(tune, 1)"), [(3, "NoteName")])
 
 
+class Tempo(unittest.TestCase):
+    def test_notes_and_rests_match_an_explicit_tempo(self):
+        for source in ("robot.note('C4', 60 / tempo_bpm)", "robot.wait(30 / tempo_bpm)",
+                       "def pause():\n    robot.wait(15 / tempo_bpm)\npause()"):
+            with self.subTest(source=source):
+                default = Lesson(from_python(source))
+                explicit = Lesson(from_python("tempo_bpm = 120\n" + source))
+                self.assertEqual(problems(source), [])
+                self.assertEqual(default.simulate(), explicit.simulate())
+                self.assertEqual(default.compile(), explicit.compile())
+                self.assertNotIn("tempo_bpm =", default.python())
+
+    def test_a_change_applies_to_following_notes_even_across_iterations(self):
+        source = "for i in range(2):\n    robot.note('A4', 60 / tempo_bpm)\n    tempo_bpm = 60"
+        self.assertEqual(problems(source), [])
+        lesson = Lesson(from_python(source))
+        self.assertEqual([e[3] for e in lesson.simulate()["events"] if e[1] == "tone"], [.5, 1])
+        self.assertEqual(lesson.compile(), Lesson(from_python("tempo_bpm = 120\n" + source)).compile())
+
+    def test_double_the_initial_tempo(self):
+        source = "tempo_bpm = tempo_bpm * 2\nrobot.note('A4', 60 / tempo_bpm)"
+        self.assertEqual(Lesson(from_python(source)).simulate()["seconds"], .25)
+        self.assertEqual(problems(source), [])
+
+    def test_event_without_start_can_play_a_note(self):
+        source = "with robot.when_button('center', 'pressed'):\n    robot.note('C4', 60 / tempo_bpm)"
+        self.assertEqual(problems(source), [])
+        self.assertTrue(Lesson(from_python(source)).compile())
+
+    def test_seconds_and_parameter_names_are_left_alone(self):
+        self.assertEqual(problems("robot.wait(tempo_bpm)"), [(1, "Unset")])
+        source = "def pause(beats, tempo_bpm):\n    robot.wait(beats / tempo_bpm)\npause(60, 60)"
+        result = Lesson(from_python(source)).simulate()
+        self.assertEqual(result["seconds"], 1)
+        self.assertNotIn("tempo_bpm", result["variables"])
+
+
 class Tuning(unittest.TestCase):
     def test_all_notes_follow_a4(self):
         notes = "robot.note('A4', 0.2)\nrobot.note('C5', 0.2)\np = 69\nrobot.note(p, 0.2)"

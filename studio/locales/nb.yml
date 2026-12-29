@@ -855,7 +855,7 @@ ui:
   set_pitch: "sett tonehøyden til %1"
   pitch: "tonehøyde"
   frequency: "frekvens for %1 · A4 = %2 Hz"
-  tempoTip: "Sett tempoet i slag per minutt (BPM) først. Bruk et tall over 0. Ved 120 BPM varer en firedelsnote et halvt sekund."
+  tempoTip: "Noter og pauser starter med 120 slag per minutt (BPM). En firedelsnote varer et halvt sekund. Velg et tall over 0 for å endre tempoet."
   pitchTip: "Velg en tone først. Dra så «tonehøyde» inn i en note. Du kan bruke den samme tonen flere steder."
   frequencyTip: "Dra klossen inn i et Hz-felt. Den gir frekvensen til én tone. A4 er vanligvis 440 Hz."
   pick: "%1 av %2 og %3"

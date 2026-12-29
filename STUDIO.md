@@ -155,13 +155,13 @@ Tap a note to open the piano. **Change note** edits the current note. **Play a t
 
 A note is a letter with its octave, such as `C4` or `G♯5`. Use `#` or `♯` for a sharp and `b` or `♭` for a flat. Python uses the same names, as in `robot.note('G#5', 0.5)`. The EV3 plays notes from C4 to D♯9. Write the name in the note itself. A variable or a list can't hold a note name yet. Older programs with MIDI numbers, such as `robot.note(60, 0.5)`, still work, and their blocks show the names. [notes.py](studio/notes.py) translates names for the simulator and the EV3.
 
-**Set tempo** sets the number of quarter notes per minute (BPM). Put it above **play** or **wait** when you use note lengths. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. The longest are 1½, 2 and 4 whole notes. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
+Notes and rests start at **120 beats per minute** (BPM). Use **Set tempo** only when you want a different speed. It changes the notes and rests that follow. At 120 BPM, a quarter note (¼) takes half a second. An eighth note (⅛) takes a quarter of a second. The longest are 1½, 2 and 4 whole notes. A dot adds half the length again. Each note can last up to 60 seconds. A wait lets an ongoing tone continue. Use **stop all sounds** first for silence.
 
 **Move all notes so that A4 = 440 Hz** shifts the whole scale. Every note after it follows, and the block shows how many semitones that is. At 494 Hz a tune sounds two semitones higher, at 880 Hz one octave higher. Tones in Hz stay as they are. In Python this is `a4_hz = 494`.
 
 The piano previews the selected note length using the preceding tempo, or 120 BPM by default. Use Simulate for values calculated at run time.
 
-These Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `a4_hz` and the duration in seconds (for example, `60 / tempo_bpm`). The former blocks **set pitch**, **pitch** and **frequency** are no longer in the drawer. Programs that use them still open and sound the same. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
+These Sound shortcuts use the same operations as other blocks. Python shows the names `tempo_bpm` and `a4_hz` and the duration in seconds (for example, `60 / tempo_bpm`). Brick Studio supplies the initial `tempo_bpm` for these durations when you run the lesson. The former blocks **set pitch**, **pitch** and **frequency** are no longer in the drawer. Programs that use them still open and sound the same. Use **Simulate** or **Run on robot** for these calculations. Direct Bluetooth playback supports simple sound commands with fixed values.
 
 In a number field, type either `0.75` or `0,75` for three quarters of a second or a turn. Use no thousands separators. Python uses a decimal point.
 

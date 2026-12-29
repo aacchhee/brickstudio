@@ -855,7 +855,7 @@ ui:
   set_pitch: "Tonhöhe auf %1 setzen"
   pitch: "Tonhöhe"
   frequency: "Frequenz von %1 · A4 = %2 Hz"
-  tempoTip: "Stelle zuerst das Tempo in Schlägen pro Minute (BPM) ein. Wähle eine Zahl über 0. Bei 120 BPM dauert eine Viertelnote eine halbe Sekunde."
+  tempoTip: "Für Noten und Pausen gilt am Anfang ein Tempo von 120 Schlägen pro Minute (BPM). Eine Viertelnote dauert eine halbe Sekunde. Wähle eine Zahl über 0, um das Tempo zu ändern."
   pitchTip: "Stelle die Tonhöhe ein. Ziehe dann „Tonhöhe“ in eine Note. Du kannst sie für mehrere Noten verwenden."
   frequencyTip: "Ziehe den Block in ein Hz-Feld. Er liefert die Frequenz einer Note. A4 hat meist 440 Hz."
   pick: "%1 von %2 und %3"
