@@ -1,6 +1,6 @@
 # Offline test suites
 
-- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/38ce01c76bef76bb4656650c05bfa3a154b5de54/tests) checks
+- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/170c6bc7ce1cc7e1944f06f274f7a24da9123fbd/tests) checks
   commands, device protocols, the inspector, logic, loop limits, motion,
   programs, readings, rehearsal, robot behavior, runtime and upload.
 - [EV3 Models](https://github.com/aacchhee/ev3-models/tree/main/tests) checks
@@ -47,6 +47,7 @@ restart, reconnect, a changed image at the same URL, cancellation, corrupt
 downloads and removal without losing a lesson. The fixture serves local files.
 
 Run `node studio/test-values.cjs` for number, name and text entry, pointer drops near either edge of true and false, the connected and offline symbol key, and Android keyboard composition in Python.
+Run `node studio/test-starts.cjs` for startup recovery and saved lessons.
 Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
 updates and rollback on both host adapters. It changes the simulator inside the
 compiler archive, checks its output offline and rejects a mismatched archive,
@@ -62,7 +63,7 @@ connecting to a brick. The installed WebView checks also exercise the
 piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
-[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/38ce01c76bef76bb4656650c05bfa3a154b5de54/ev3libs/testing.py).
+[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/170c6bc7ce1cc7e1944f06f274f7a24da9123fbd/ev3libs/testing.py).
 The workflows run Python suites in normal and optimized mode. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 

@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs'), path=require('node:path');
-const {publisher,checkRules,checkStarts,checkLessons,file,hash}=require('./test-starts.cjs');
+const {publisher,file,hash}=require('./test-starts.cjs');
 const python=process.env.STUDIO_PYTHON || process.env.PYTHON ||
   ['Scripts/python.exe','bin/python'].map(bin=>path.join(__dirname,'../.venv',bin)).find(fs.existsSync) ||
   (process.platform==='win32'?'python':'python3');
@@ -66,9 +66,7 @@ async function guideRace(browser) {
     await guideRace(browser);
     // Each has a browser context, and so a store, of its own.
     await Promise.all(['windows','android'].map(platform=>checkUpdates(browser,platform)));
-    await Promise.all([checkRules(browser),checkLessons(browser)]);
   } finally { await browser.close(); }
-  await checkStarts();
 })().catch(error=>{console.error(error);process.exitCode=1;});
 
 async function checkUpdates(browser,platform) {

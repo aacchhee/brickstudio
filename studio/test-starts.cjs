@@ -1,5 +1,5 @@
 // How the installed app starts and which copy it opens. STUDIO.md has the table.
-// test-updates.cjs runs these cases. Name one to run it alone: node studio/test-starts.cjs rules
+// Name one to run it alone: node studio/test-starts.cjs rules
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const fs=require('node:fs'), path=require('node:path'), os=require('node:os');

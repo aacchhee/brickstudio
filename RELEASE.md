@@ -4,6 +4,9 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 
 ## What’s new
 
+- Test any infrared remote button for **pressed** or **released** on channels 1–4. Choose **while** or **until** on the repeat block. The EV3 allows extra time for the infrared sensor to change modes.
+- Search a list, add its values, find the largest or smallest value, or drop decimals. If a block edit would rewrite your Python layout, you can cancel before saving.
+
 - Preview notes on the piano at the selected length and tempo, set A4 once for the tune, and adjust steering and speed in the new panel.
 - On Windows, choose your paired EV3 from a list. **Advanced** still accepts the brick ID. Both apps keep the Bluetooth connection open for Run and Stop. Select the battery and **Disconnect** before switching devices.
 - **Drive until** and **Run motor until** stop when their condition becomes true. If that never happens the robot can keep moving. Include a time limit and keep **Back** on the EV3 within reach.
