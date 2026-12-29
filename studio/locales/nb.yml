@@ -748,7 +748,7 @@ ui:
   layoutSkip: "Bytt til blokker"
   stoppedOnRobot: "Programmet stoppet på EV3."
   steeringTip: "Sving er et tall uten enhet fra −100 til +100. 0 er rett fram. Ved kjøring framover gir minus venstresving og pluss høyresving. Ved ±50 står det ene hjulet stille. Ved ±100 snur roboten på stedet."
-  untilTip: "Stopper når betingelsen blir sann. Er den sann fra start, skjer det ingenting. Blir den aldri sann, går motorene til du trykker Stopp, eller Tilbake på EV3. Fart og sving kan følge en sensor underveis."
+  untilTip: "Stopper når betingelsen blir sann. Er den sann fra start, skjer det ingenting. Blir den aldri sann, går motorene til du trykker Stopp, eller Tilbake på EV3. EV3 merker ikke at en motor sitter fast. Fart og sving kan følge en sensor underveis."
   headStops: "Stopper av seg selv"
   headRuns: "Går til «stopp motor»"
   headDrives: "Kjører til «stopp kjøringen»"

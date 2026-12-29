@@ -166,7 +166,10 @@ In Python, `robot.motor_to('D', 360, 15)` runs motor D to 360° at 15% speed. `r
 - Drop any condition into the slot. An empty slot goes back to touch sensor 1.
 - If the condition is already true, nothing moves.
 - If it never comes true, the motors go on until **Stop** or **Back**. For a time limit use **reset timer** first and add **or timer > 10** to the condition.
-- Speed and steering are read again on the way. With a sensor in the steering slot, one block follows a line. The EV3 gets a new command only when a value changes.
+- Speed and steering are read again on the way. With a sensor in the steering slot, one block follows a line. The EV3 gets a new command only when the whole speed or steering in it changes.
+- The EV3 does not notice a blocked or unplugged motor during this block. Watch the robot and be ready to press **Stop** or **Back**.
+- The wheels chosen when the drive starts are used until it ends, also if another stack chooses other wheels meanwhile.
+- If another stack stops this one, the motors go on until a stop block or the end of the program.
 
 In Python they are `robot.drive_until(robot.color_is(3, 'black'), 0, 25)`, with the condition, steering and speed, and `robot.motor_until('A', robot.pressed(1), 25)`, with the motor, condition and speed. A line follower is `robot.drive_until(robot.pressed(1), (robot.reflection(3) - 40) * 0.6, 25)`. Steering has the same sign and range as in the block.
 
@@ -258,7 +261,7 @@ Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [ap
 
 ```powershell
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 43a7d29c31dbd335620192a1a9113690809e1b6b
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git b895259e22612c5c7b5b7f01bbca7b45ad384651
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts

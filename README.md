@@ -8,6 +8,11 @@ run them on a connected EV3, or practice offline. The
 building guides. The [classroom guide](classroom/README.md) covers the web
 editor and [Brick Studio](STUDIO.md) covers Windows, Android and VS Code.
 
+Brick Studio, its EV3 compiler and the redesigned and redrawn guides are the
+work of **Andrey Chesnokov**. The robots keep the credits of their original
+designers, and the compiler builds on [ev3_dc](ev3-dc-notice.txt) by
+Christoph Gaukel.
+
 See [checking the cables](classroom/README.md#check-the-actual-cables) for physical port scans, simulation and Run. The guide reader uses the released robot directories from EV3 Models. It lists unfinished and proprietary designs on a separate page.
 
 ## Build from source
@@ -16,7 +21,7 @@ Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 43a7d29c31dbd335620192a1a9113690809e1b6b
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git b895259e22612c5c7b5b7f01bbca7b45ad384651
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts --no-audit

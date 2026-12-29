@@ -8,7 +8,8 @@
   models, device profiles, EV3Lessons, examples, FLLCasts, navigation,
   methods, profiles, result handling, Robotsquare, motion safety and waits.
   Its guide tests check the catalogue, the local guide reader, step pictures
-  and translations. The LDraw check verifies CAD part references in robot folders on main and development.
+  and translations. Every redrawn robot has tests of its own for wiring,
+  steps and battery changes. The LDraw check verifies CAD part references in robot folders on main and development.
 - [Brick Studio](tests) checks lessons, file exchange, indentation, text
   preservation, bytecode from blocks, diagnostics, Python, previews, practice
   and transport. Browser tests cover the editor, guide reader, custom blocks, the piano,
@@ -28,7 +29,7 @@ The names below omit the `test_` prefix and `.py` suffix.
 | Suite | Files |
 | --- | --- |
 | EV3 Library | `commands`, `devices`, `inspect`, `logic`, `loop_limits`, `motion`, `programs`, `readings`, `rehearse`, `robot`, `runtime`, `upload` |
-| EV3 Models | `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `classroom_guides`, `community`, `device_profiles`, `ev3lessons`, `examples`, `fllcasts`, `guidance`, `methods`, `models`, `profiles`, `review`, `robotsquare`, `stack_audit`, `studio_waits` |
+| EV3 Models | `assembly_plan`, `axes`, `bench_plan`, `builders`, `catalog_direction`, `catalogue_images`, `checked_motors`, `classroom_guides`, `community`, `compact_bot`, `cor3`, `device_profiles`, `discovery_build`, `droidbot_2`, `droidbot_jr`, `education`, `endeavour`, `enterprise_build`, `enterprise_wiring`, `ev3lessons`, `examples`, `flipper_wiring`, `fllcasts`, `guidance`, `methods`, `models`, `passive_scoop`, `profiles`, `puppy`, `quadcopter`, `raised_load_cart`, `review`, `robotsquare`, `routine_joints`, `stack_audit`, `standard_sugo`, `step_plan`, `studio_waits`, `track3r`, `track3r_wiring`, `triple_torque`, `upright_rover_core`, `variant_steps`, `vehicle_sections`, `wiring`, `wytch3` |
 | Brick Studio | `classroom_guides`, `studio`, `studio_exchange`, `studio_indent`, `studio_keep`, `studio_native`, `studio_notes`, `studio_problems`, `studio_python`, `studio_review`, `studio_transport` |
 
 The model-specific device cases are in `device_profiles`. The catalogue

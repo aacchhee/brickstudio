@@ -1,5 +1,8 @@
 SPDX-License-Identifier: AGPL-3.0-or-later
 
+Brick Studio is made by Andrey Chesnokov, who also wrote the EV3 compiler
+and redesigned and redrew the building guides.
+
 The original software in brickstudio is free software. You can redistribute
 it and/or modify it under the terms of the GNU Affero General Public License
 as published by the Free Software Foundation, either version 3 of the
