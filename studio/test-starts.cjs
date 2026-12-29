@@ -297,6 +297,37 @@ async function checkRules(browser) {
         assert.deepEqual(await begin(),['pending',4,0]);
       }
     },
+    async 'count failures by files even when the feed changes during a start'() {
+      await offer(2);
+      await begin();
+      await fail(true);
+      await begin();
+      await offer(3);
+      await fail(true);
+      assert.deepEqual(await begin(),['pending',3,0]);
+      await accept();
+      await offer(4,{number:2});
+      assert.deepEqual(await records(page),{active:3,rejected:1});
+      await begin();
+      await fail(true);
+      feed.publish(5,{number:3});
+      for (const starts of [1,2,3,4]) {
+        assert.deepEqual(await begin(),['pending',5,starts]);
+        await fail(true);
+      }
+      assert.deepEqual(await begin(),installed());
+      assert.deepEqual(await records(page),{starts:1,rejected:2});
+    },
+    async 'a clean close between two errors spends no try and erases no error'() {
+      await proved(2);
+      await begin();
+      await fail();
+      await begin();
+      await page.evaluate(()=>studioUpdates.closing());
+      assert.deepEqual(await begin(),['active',2,1]);
+      await fail();
+      assert.deepEqual(await records(page),{rejected:1});
+    },
     async 'one error does not count for ever'() {
       await proved(2);
       await begin();
@@ -955,6 +986,14 @@ async function checkLessons(browser,only=[]) {
         choice:change(data=>{ motor(data).fields.A2='lightyears'; }),
         input:change(data=>{ motor(data).inputs.FUTURE={shadow:{type:'lit_number',fields:{VALUE:1}}}; }),
         shadow:change(data=>{ const {A1}=motor(data).inputs; A1.block={type:'ev_timer'}; A1.shadow={type:'lit_future'}; }),
+        hidden:change(data=>{
+          const {A1}=motor(data).inputs;
+          A1.block={type:'ev_timer'};
+          A1.shadow.fields.FUTURE='new';
+        }),
+        connection:change(data=>{ motor(data).inputs.A1.future='new'; }),
+        envelope:change(data=>{ data.blocks.future='new'; }),
+        legacy:change(data=>{ data.blocks.blocks.push({type:'ev_call',fields:{A0:'hello',FUTURE:'new'}}); }),
         state:change(data=>{ motor(data).extraState={future:1}; }),
         part:change(data=>{ data.future={}; }),
         damage:{blocks:5}

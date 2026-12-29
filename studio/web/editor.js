@@ -709,6 +709,7 @@ async function start() {
       reopen(programs);
       return;
     }
+    if (file.source.length>40000 && Array.from(file.source).length>40000) throw Error(t('tooLarge'));
     const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;

@@ -12,7 +12,7 @@ A student can start with blocks on an Android tablet, convert the lesson to Pyth
 4. Pick **Try an example → React to a touch sensor**. Under **Virtual brick → Sensor inputs** choose port 1 and set Touch to Pressed. Simulate again. The screen should show Hello! and the log should show a tone. Try Released.
 5. **New**, **Open code** and an example each open in their own tab. Tabs appear with the second program. A dot marks changes not saved to a file. Select the open tab again to rename it. **Save code** saves the open tab under its name. **Open code** accepts the exported lesson or supported statements. The last workspace is also saved locally when the device permits it. Clear the local lesson or start fresh between students sharing a tablet.
 
-Save lesson files as UTF-8 and keep them within 40,000 characters. Windows and Android refuse oversized files and invalid UTF-8 before replacing the editor text. If a file is refused, keep the original and use a separate copy to change its encoding or shorten it.
+Save Python lesson files as UTF-8 and keep them within 40,000 characters. A file saved from a program put aside can include all its blocks and tabs. The editor accepts up to 5,242,880 characters for this format. Windows and Android refuse oversized files and invalid UTF-8 before replacing the editor text. If a file is refused, keep the original and use a separate copy to change its encoding or shorten it.
 
 ### Work across languages
 

@@ -300,6 +300,8 @@ class WindowsBridge(unittest.TestCase):
                 choose.return_value = str(path)
                 self.assertEqual(self.request("export", source=saved), {"name": path.name})
                 self.assertEqual(path.read_text(encoding="utf-8"), saved)
+                choose.return_value = (str(path),)
+                self.assertEqual(self.request("open"), {"name": path.name, "source": saved})
                 choose.return_value = str(csv)
                 source = "elapsed_ms,A_deg\n0,5\n"
                 self.assertEqual(self.request("export", source=source), {"error": "file"})

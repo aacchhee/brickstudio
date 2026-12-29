@@ -15,6 +15,8 @@ public class LessonFileTest {
         assertThrows(LessonFile.NotPython.class, () -> read("\uFEFF\n  <!DOCTYPE html>" + "a".repeat(90000)));
         assertThrows(LessonFile.NotPython.class, () -> read("%PDF-1.7"));
         assertThrows(LessonFile.NotPython.class, () -> read("\0binary"));
+        String saved = "{\"blocks\":{},\"code\":\"" + "x".repeat(150000) + "\"}";
+        assertEquals(saved, read(saved));
         assertEquals("if x < 2", read("if x < 2"));
         assertEquals("s = '<html>'", read("s = '<html>'"));
     }

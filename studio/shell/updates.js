@@ -174,17 +174,35 @@ window.studioUpdates = (() => {
     }).catch(()=>resolve(true));
   }),sleep(PATIENCE).then(()=>true)]).catch(()=>true);
 
+  function identity(record) {
+    if (record?.seed===seedId) try { return validate(record.manifest); } catch {}
+  }
+  function unfinished({trial}) {
+    if (trial?.seed!==seedId || typeof trial.id!=='string' ||
+        !Number.isSafeInteger(trial.starts) || trial.starts<1) return {starts:0};
+    // A responsive window can leave a receipt on its way out. A frozen one cannot.
+    let closed=false;
+    try { closed=!!trial.ticket && localStorage.getItem('start-closed')===trial.ticket; } catch {}
+    return closed ? {...trial,starts:trial.starts-1,fault:trial.previousFault} : trial;
+  }
+  // Count the last start before choosing the next copy. Another window can
+  // replace a hanging download while it runs, or republish the active files.
+  function settle(s,found) {
+    const last=unfinished(found);
+    if (!last.starts || last.id===seedId) return;
+    const active=identity(found.active)===last.id;
+    const pending=last.slot==='pending' || identity(found.pending)===last.id;
+    if (last.starts >= (active ? tries.active : pending ? tries.pending : Infinity))
+      drop(s,found,last);
+  }
   // The newest whole copy with its unfinished starts, or else the installed one.
-  async function select(slots=['pending','active']) {
-    const found=await change((s,found)=>found,PATIENCE);
-    const noted=copy=>{
-      const {seed,id,starts,fault,ticket}=found.trial || {};
-      if (seed!==seedId || id!==copy.id || !Number.isSafeInteger(starts) || starts<1) return {...copy,starts:0};
-      // A responsive window can leave a receipt on its way out. A frozen one cannot.
-      let closed=false;
-      try { closed=!!ticket && localStorage.getItem('start-closed')===ticket; } catch {}
-      return {...copy,starts:closed ? starts-1 : starts,fault};
-    };
+  async function select(slots=['pending','active'],count=false) {
+    const found=await change((s,found)=>{
+      if (count) settle(s,found);
+      return found;
+    },PATIENCE);
+    const {id,starts,fault}=unfinished(found);
+    const noted=copy=>id===copy.id ? {...copy,starts,fault} : {...copy,starts:0};
     for (const slot of slots) {
       const stored=found[slot];
       if (version(stored)<=(slot==='pending' ? version(found.active) : installed.revision)) continue;
@@ -208,15 +226,9 @@ window.studioUpdates = (() => {
     // the page can get a storage that is not connected to the device.
     if (!await database) return local;
     try {
-      let record=await select();
       // While one window tries a new copy, a second one opens a copy that has worked before.
-      if (!await alone) return record.slot==='pending' ? await select(['active']) : record;
-      if (record.starts>=tries[record.slot]) {
-        // A later publication can have exactly the same broken files.
-        // Keep the refusal and remove the copy together, or try again when there is room.
-        await change((s,found)=>drop(s,found,record),PATIENCE);
-        record=await select();
-      }
+      if (!await alone) return await select(['active']);
+      let record=await select(['pending','active'],true);
       if (record.starts) {
         // The last start did not end well. Look for a repaired version before this copy runs again.
         await Promise.race([check(record),sleep(record.starts>1 ? 60000 : 10000)]);
@@ -224,7 +236,8 @@ window.studioUpdates = (() => {
       }
       try {
         ticket=crypto.randomUUID();
-        await change(s=>s.put({seed:seedId,id:record.id,starts:record.starts+1,ticket},'trial'),PATIENCE);
+        await change(s=>s.put({seed:seedId,id:record.id,slot:record.slot,starts:record.starts+1,
+          previousFault:record.fault,ticket},'trial'),PATIENCE);
         return record;
       } catch { ticket=null; }
       // Then a new copy waits. One that has worked before still opens, with a smaller note
@@ -241,13 +254,15 @@ window.studioUpdates = (() => {
     // Refresh can finish while this copy runs. Both slots can now contain
     // the failed files, even with a later revision and a different writeId.
     for (const slot of ['active','pending']) {
-      const other=found[slot];
-      if (other?.seed!==seedId) continue;
-      let id;
-      try { id=validate(other.manifest); } catch { continue; }
-      if (id===record.id) s.delete(slot);
+      if (identity(found[slot])===record.id) {
+        s.delete(slot);
+        delete found[slot];
+      }
     }
-    if (found.trial?.id===record.id) s.delete('trial');
+    if (found.trial?.id===record.id) {
+      s.delete('trial');
+      delete found.trial;
+    }
     s.put([...refused(found).filter(id=>id!==record.id),record.id].slice(-20),'rejected');
   }
   // The copy has proved itself. It becomes the active one, also when another
@@ -276,7 +291,7 @@ window.studioUpdates = (() => {
     if (!counts || tooSlow) return false;
     try {
       return await change((s,found)=>{
-        if (!record.fault) s.put({seed:seedId,id:record.id,starts:record.starts+1,fault:1},'trial');
+        if (!record.fault) s.put({seed:seedId,id:record.id,slot:record.slot,starts:record.starts+1,fault:1},'trial');
         else if (record.slot) drop(s,found,record);
         return !record.fault || Boolean(record.slot);
       },PATIENCE);

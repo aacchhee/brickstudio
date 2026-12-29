@@ -415,27 +415,49 @@ function createEditor(commands, groups) {
   function reads(data) {
     const trial = new B.Workspace(), {SERIALIZER} = B.registry.Type;
     try {
-      const copy = upgradeWorkspace(data,upgradeShadows);
-      if (!Object.keys(copy).every(part => B.registry.hasItem(SERIALIZER,part))) return false;
-      if (copy.blocks && (copy.blocks.languageVersion ?? 0)!==0) return false;
+      // Check before upgrading. An upgrade may replace fields and connections entirely.
+      function only(object,allowed) {
+        if (!object || typeof object!=='object' || Array.isArray(object) ||
+            !Object.keys(object).every(key=>allowed.includes(key))) throw Error('Unknown lesson data');
+      }
+      if (!Object.keys(data).every(part => B.registry.hasItem(SERIALIZER,part))) return false;
+      if ('blocks' in data) {
+        only(data.blocks,['languageVersion','blocks']);
+        if ((data.blocks.languageVersion ?? 0)!==0 || !Array.isArray(data.blocks.blocks)) return false;
+      }
       const keys = new Set(['type','id','x','y','collapsed','deletable','movable','editable','enabled',
         'disabledReasons','inline','data','extraState','icons','fields','inputs','next']);
-      everyBlock(copy,block => {
+      everyBlock(data,block => {
         if (!Object.keys(block).every(key => keys.has(key))) throw Error('Unknown block data');
+        if ('next' in block) only(block.next,['block']);
+        for (const input of Object.values(block.inputs || {})) only(input,['block','shadow']);
+        if (!block.extraState && ['ev_define','ev_call'].includes(block.type)) {
+          const call=block.type==='ev_call';
+          only(block.fields || {},call ? ['A0'] : ['A0','A1']);
+          only(block.inputs || {},call ? ['A1'] : []);
+        }
+      });
+      const copy = upgradeWorkspace(data,upgradeShadows);
+      const ids = new Set();
+      everyBlock(copy,block => {
         // An older file need not have IDs. Give the trial copy IDs so we can check its fields.
         block.id ||= B.utils.idGenerator.genUid();
+        if (ids.has(block.id)) throw Error('Duplicate block ID');
+        ids.add(block.id);
       });
       B.serialization.workspaces.load(copy,trial);
       let whole = true;
-      everyBlock(copy,({id,fields,extraState}) => {
-        const b = trial.getBlockById(id);
-        // A shadow under another block is only kept, not opened.
-        if (!b) return;
+      everyBlock(copy,block => {
+        const {id,fields,extraState}=block;
+        // Blockly does not open a covered shadow until the child is lifted out.
+        // Open it here too, before autosave can discard an unfamiliar choice.
+        const b = trial.getBlockById(id) || B.serialization.blocks.append(block,trial);
         const own = b.saveExtraState?.() || {};
         if (!Object.keys(extraState || {}).every(key => key in own)) whole = false;
         for (const [name,value] of Object.entries(fields || {})) {
           const now = b.getFieldValue(name);
-          if (!b.getField(name) || (String(now) !== String(value) && Number(now) !== Number(value))) whole = false;
+          const numeric=typeof now==='number' && typeof value==='string' && value.trim() && now===Number(value);
+          if (!b.getField(name) || value==null || (String(now)!==String(value) && !numeric)) whole = false;
         }
       });
       return whole;

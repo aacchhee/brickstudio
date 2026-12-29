@@ -234,10 +234,12 @@ class Bridge:
                 file.seek(0)
                 try:
                     with TextIOWrapper(file, encoding="utf-8-sig") as reader:
-                        text = reader.read(MAX_SOURCE_CHARS + 1)
+                        # A recovery file can hold a full localStorage workspace.
+                        limit = 5 * 1024 * 1024 if prefix.startswith(b"{") else MAX_SOURCE_CHARS
+                        text = reader.read(limit + 1)
                 except UnicodeDecodeError:
                     raise ValueError("file") from None
-            if len(text) > MAX_SOURCE_CHARS:
+            if len(text) > limit:
                 raise ValueError("tooLarge")
             return {"source": text, "name": Path(paths[0]).name}
         if method in ("export", "exportCsv"):
