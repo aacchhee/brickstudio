@@ -158,7 +158,7 @@ The build uses the current CTM Assessment bundle and records its archive digest.
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git e987243ee36acb13381e5473841b343c085c1f34
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 7aeea44b8f8c4b82c1763b188012c7d9ac321f9f
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
