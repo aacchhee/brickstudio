@@ -84,6 +84,7 @@ async function check(browser) {
   assert.equal((await config()).items[0].x,926);
 
   await button('+ Strip').tap();
+  await button('black').tap();
   const reflection=page.locator('[data-value=reflection]');
   assert.equal(await reflection.inputValue(),'8');
   await reflection.fill('41');
