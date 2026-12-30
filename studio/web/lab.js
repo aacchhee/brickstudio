@@ -28,7 +28,7 @@ const SimLab=(()=>{
   }
   function localize() {
     $('openLab').textContent=title();
-    $('moreSim').textContent='↗  '+title()+(mode==='constant'?'':' · '+modes()[mode]);
+    $('moreSim').textContent='⤢  '+title()+(mode==='constant'?'':' · '+modes()[mode]);
     $('tryMore').textContent=more();
     $('backToCode').textContent='← '+t('guideEditor');
     $('labRun').textContent='▷ '+t('simulate');
@@ -69,7 +69,7 @@ const SimLab=(()=>{
       panel.append(details);
       details.open=oldDetails;
     }
-    $('moreSim').textContent='↗  '+title()+(mode==='constant'?'':' · '+modes()[mode]);
+    $('moreSim').textContent='⤢  '+title()+(mode==='constant'?'':' · '+modes()[mode]);
     $('watch').hidden=!session;
     if (mounted && !session) {
       try { fieldConfig=mode==='field'?SimField.config():null; } catch { fieldConfig=null; }

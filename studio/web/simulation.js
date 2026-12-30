@@ -73,7 +73,7 @@ function replay(result,readings,markers) {
     sounding=null;
     runState(false,'offline');
     play.title=play.ariaLabel=simText('Resume','Fortsett','Продолжить','Fortsetzen');
-    play.textContent='▶';
+    play.querySelector('path').setAttribute('d','M6 3l14 9-14 9z');
   }
   function show(time) {
     now=Math.max(0,Math.min(seconds,time));
@@ -113,6 +113,7 @@ function replay(result,readings,markers) {
     for (const [idx,span] of [...$('angles').querySelectorAll('span')].entries())
       span.textContent=Math.round(positions['ABCD'[idx]])+'°';
     SimLab.render(result,frame);
+    if (!done && !playing) status(label);
     if (done) {
       runState(false,result.complete?'completed':'offline');
       status(t(result.complete?'finished':'limitReached'));
@@ -128,7 +129,7 @@ function replay(result,readings,markers) {
     base=from;
     start=performance.now();
     play.title=play.ariaLabel=simText('Pause','Pause','Пауза','Pause');
-    play.textContent='Ⅱ';
+    play.querySelector('path').setAttribute('d','M5 4h5v16H5zm9 0h5v16h-5z');
     runState(true,'running');
     status(t('running'));
     tick(start);
