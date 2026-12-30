@@ -104,9 +104,9 @@ const SimField = (() => {
     select.onchange=()=>apply(select.value);
     return select;
   }
-  function input(label,obj,key,min,max,scale=1,decimals=1) {
+  function input(label,obj,key,min,max,scale=1,decimals=1,fallback) {
     const box=el('input');
-    Object.assign(box,{type:'number',inputMode:'decimal',value:obj[key]/scale,
+    Object.assign(box,{type:'number',inputMode:'decimal',value:(obj[key]??fallback?.())/scale,
       min:min/scale,max:max/scale,step:decimals>1 ? 'any' : scale===10 ? .1 : 1,ariaLabel:label});
     box.dataset.value=key;
     box.onchange=()=>{
@@ -115,7 +115,7 @@ const SimField = (() => {
         obj[key]=clamp(value,Number(box.min)*scale,Number(box.max)*scale);
         update();
       }
-      box.value=obj[key]/scale;
+      box.value=(obj[key]??fallback?.())/scale;
     };
     return el('label','',label,box);
   }
@@ -254,9 +254,8 @@ const SimField = (() => {
           simText('Remove','Fjern','Удалить','Entfernen')));
       if (obj.type==='strip') {
         const level=input(simText('Reflection %','Refleksjon %','Отражение %','Reflexion %'),
-          obj,'reflection',0,100);
+          obj,'reflection',0,100,1,0,()=>JXG.RobotField.reflection[obj.color]);
         const reflect=level.querySelector('input');
-        reflect.value=obj.reflection??JXG.RobotField.reflection[obj.color];
         const swatches=row();
         swatches.classList.add('sf-colors');
         for (let i=1;i<=7;i++) {

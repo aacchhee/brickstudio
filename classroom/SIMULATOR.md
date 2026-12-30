@@ -46,6 +46,22 @@ Drag the robot, walls and coloured strips. You can also select an object and cha
 
 Open **Wheels and sensors** to set wheel size, spacing, front, ports and sensor offsets. Check the selected sensors against the lesson. The standard field uses touch on 1, gyro on 2, colour on 3 and ultrasonic on 4. A missing input uses the simulator default and shows a warning. A default zero can satisfy a distance test immediately.
 
+## Share a field and change the robot
+
+In **Driving field**, open **Share fields and robots · JSON**. Save **Field only** for the class. The start belongs to the mat. A robot profile stores the chosen geometry and virtual ports. A full setup includes both. Keep programs and recordings separately. A mat can be reused with a different robot if there is room around the starting point.
+
+Choose the model in the simulator. **Bare brick** starts with no wheels or devices. Plug in a virtual motor and inspect its shaft angle without moving across the mat. Try the same sensor in **Fixed values**, **Readings & CSV** and **Driving field**. Missing devices are reported. Connecting a virtual motor never assigns real hardware.
+
+BOBB3E drives forks first with B on the left, C on the right and negative forward commands. Its 12-tooth motor gear turns a 20-tooth gear. One motor rotation advances the ideal belt by about 57.6 mm. Its infrared reading is relative. The original Simple SuGO lesson assumes A left and D right. The original guide photographs can show opposite wiring. Verify the physical build.
+
+## Set up grey patches
+
+Default black and white are 8% and 78% reflected light. Add a strip, choose the colour and set **Reflection %** from 0 to 100. The colour ID stays the same. Choosing another colour restores the corresponding default. The last strip wins where strips overlap. For a different paper background, put a white strip across the mat before adding the line. Use measurements from the actual sensor at its mounted height if available.
+
+A virtual sensor samples a point under its lens as the robot moves. To study a real transition or noisy readings use a CSV recording. For a line-following controller that steers off course, use a field so its new position affects the next reading.
+
+The [JSXGraph extension](https://github.com/aacchhee/jsxgraph-quarto/blob/feature/robot-field/docs/robot-field.md) reads the same JSON in a Quarto or CTM exercise. The per-model [simulation dictionaries](https://github.com/aacchhee/ev3-models/blob/a6a3973ef0d92bbe09bd7487ad14162b64915f37/SIMULATION.md) live beside the models. The build reads them once from the pinned catalogue. Choosing a model works offline. Changes to model geometry and wiring need a fresh review before the pin is updated.
+
 ## Replay a recording
 
 1. Save a [Brick Studio recording](README.md#record-measurements) as CSV. You can disconnect the EV3 before opening it. For practice, use the [sample CSV](examples/approach.csv) with invented data.
@@ -57,8 +73,8 @@ The importer reads the recorder's numeric columns and `elapsed_ms` timestamps, k
 
 ## What to check on a real robot
 
-The [virtual device](../studio/preview.py) follows the shared execution clock. The [field](../studio/field.py) integrates two ideal wheel speeds on a 140 × 72 cm mat. The body is circular, the walls are rectangles and the wheels can still turn against a wall. A front bumper detects contact. A single forward ray estimates range. Colour comes from a point on the floor and reflection uses fixed example values. Gyro angle is relative to the start. Infrared response and tracked wheel dimensions are estimates.
+The [virtual device](../studio/preview.py) follows the shared execution clock. The [field](../studio/field.py) integrates two ideal wheel speeds on a 140 × 72 cm mat. The body is circular, the walls are rectangles and the wheels can still turn against a wall. A front bumper detects contact. A single forward ray estimates range. Colour comes from a point on the floor and reflection uses the selected surface percentage. Gyro angle is relative to the start. Infrared response and tracked wheel dimensions are estimates.
 
-The guide models supply wiring profiles and some dimensions. The guide pictures show fixed construction views. Simple SVG drawings keep the front, wheels, sensors and path visible while rotating and dragging offline. The simulator uses the editor's steering arrow. It does not load CAD files during a lesson.
+The guide models supply wiring profiles and some dimensions. The guide pictures show fixed construction views. JSXGraph draws the timelines and driving field. Its SVG renderer keeps the front, wheels, sensors and path visible while rotating and dragging offline. The simulator uses the editor's steering arrow. It does not load CAD files during a lesson.
 
 Before treating the simulation as a prediction, measure each build under supervision. Start with the wheels raised to verify port order, shaft signs and front. On the floor, record straight travel per revolution, speed ramps, braking distance, turn radius and slip in both directions. Repeat at different battery levels and loads. Check ultrasonic offsets and angled targets, infrared response, light and colour thresholds on the actual tape, bumper travel, gyro drift and polling delays. Keep the CSV and compare repeat runs before adjusting the model.
