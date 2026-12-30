@@ -13,8 +13,8 @@ async function check(browser) {
   page.on('request',request=>errors.push(request.url()));
   await page.context().setOffline(true);
   await page.setContent('<div id="readings"></div>');
-  for (const path of ['web/style.css','web/scenarios.css']) await page.addStyleTag({path});
-  for (const path of ['dist/editor/languages.js','web/locale.js','web/symbols.js','web/scenarios.js'])
+  for (const path of ['dist/editor/jsxgraph.css','web/style.css','web/scenarios.css']) await page.addStyleTag({path});
+  for (const path of ['dist/editor/jsxgraphcore.js','dist/editor/languages.js','web/locale.js','web/symbols.js','web/scenarios.js'])
     await page.addScriptTag({path});
   await page.evaluate(()=>{
     window.simText=(...translations)=>translations[Object.keys(Languages.names).indexOf(language)];
@@ -28,7 +28,18 @@ async function check(browser) {
     await label(key).fill(String(text));
     await label(key).press('Tab');
   };
+  // Use the same offline board as the editor. Rebuilding a channel must
+  // release the old board, including when its parent is hidden or detached.
+  const boardCount=n=>page.waitForFunction(n=>Object.keys(JXG.boards).length===n,n);
+  await boardCount(1);
+  const boardRows=()=>page.evaluate(()=>Object.values(JXG.boards)[0].objectsList
+    .filter(p=>p.elType==='point').map(p=>[p.X(),p.Y()]));
   const initial=await save();
+  assert.deepEqual(await boardRows(),initial.series.distance4);
+  await page.evaluate(()=>document.getElementById('readings').hidden=true);
+  await boardCount(0);
+  await page.evaluate(()=>document.getElementById('readings').hidden=false);
+  await boardCount(1);
   assert.deepEqual(await values(),{distance4:[[0,180],[1,50],[2,40]]});
   assert.equal(await label('s').isDisabled(),true);
   assert.equal(await label('Remove reading').isDisabled(),true);
@@ -45,7 +56,7 @@ async function check(browser) {
   await page.getByText('+ Reading').tap();
   assert.equal((await values()).distance4.length,4);
   await type('s',12);
-  const edge=await page.locator('svg.si-edit').boundingBox();
+  const edge=await page.locator('.si-edit').boundingBox();
   assert.ok((await page.locator('.picked').boundingBox()).x<edge.x+edge.width);
   await label('Remove reading').tap();
   await label('Port').selectOption('2');
@@ -61,10 +72,18 @@ async function check(browser) {
   await page.mouse.up();
   const [seconds,reading]=(await values()).distance4[1];
   assert.ok(seconds>1 && seconds<2 && reading>50);
-  await page.locator('svg.si-edit').tap({position:{x:110,y:110}});
+  assert.deepEqual(await boardRows(),(await values()).distance4);
+  await page.locator('.si-edit').tap({position:{x:110,y:110}});
   assert.equal((await values()).distance4.length,4);
   await label('Remove reading').tap();
   await load(initial);
+  // Match pointer coordinates to the actual display scale on a zoomed tablet.
+  await page.evaluate(()=>document.getElementById('readings').style.zoom='1.5');
+  await page.waitForFunction(()=>Object.values(JXG.boards)[0].canvasWidth===document.getElementById('sensorChart').clientWidth);
+  const zoomed=await page.locator('.si-dot').last().boundingBox();
+  await page.touchscreen.tap(zoomed.x+zoomed.width/2,zoomed.y+zoomed.height/2);
+  assert.equal(await label('s').inputValue(),'2');
+  await page.evaluate(()=>document.getElementById('readings').style.zoom='1');
   for (const key of ['reflection1','touch1','ambient3','angle2','proximity4'])
     await label('Sensor examples').selectOption(key);
   const multiple=await save();
@@ -168,6 +187,26 @@ async function check(browser) {
   await label('Port').selectOption('1');
   assert.equal(await label('From').inputValue(),'0.1');
   assert.deepEqual((await values()).touch1[0],[0,1]);
+  // A one-sample peak must remain visible after drawing a dense file. The
+  // playback cursor moves without rebuilding the curve or losing samples.
+  const dense=await page.evaluate(()=>{
+    const rows=Array.from({length:6001},(_,i)=>(10*i)+','+(i===3001?2500:10));
+    SimInputs.load({unit:'cm',current:'p4_range_mm',recording:{
+      text:'elapsed_ms,p4_range_mm\n'+rows.join('\n'),start:0,end:60000,ports:[4]
+    }});
+    const board=Object.values(JXG.boards)[0];
+    const trace=board.objectsList.find(o=>o.rendNode?.classList.contains('si-trace'));
+    const original=trace.dataX;
+    const result={events:[]};
+    for (let i=0;i<100;i++) SimInputs.render(result,i*.6,{});
+    return {width:board.canvasWidth,length:trace.dataX.length,peak:Math.max(...trace.dataY),
+      unchanged:original===trace.dataX,readings:SimInputs.values().distance4.length};
+  });
+  assert.equal(dense.peak,2500);
+  assert.equal(dense.readings,6001);
+  assert.ok(dense.length<=dense.width*8 && dense.unchanged);
+  await inspect.press('End');
+  assert.equal(await page.locator('.si-sample').innerText(),'CSV · 60 s · 1 cm');
   for (const saved of [multiple,clipped]) {
     await load(saved);
     for (const width of [300,660,850]) {
@@ -178,6 +217,9 @@ async function check(browser) {
       }
     }
   }
+  await boardCount(1);
+  await page.evaluate(()=>document.getElementById('readings').remove());
+  await boardCount(0);
   assert.deepEqual(errors,[]);
   console.log('Sensor timeline, CSV measurements and replay passed.');
 }

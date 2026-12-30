@@ -490,102 +490,194 @@ const SimInputs = (() => {
     const step=10**Math.floor(Math.log10(high-low||1));
     return [Math.floor(low/step)*step,Math.ceil(high/step)*step || (low<0?0:step)];
   }
+  // Preserve narrow peaks and the value held between pixels. The full CSV
+  // stays available to the sensor, keyboard inspector and comparison table.
+  function visibleRows(rows,span,width) {
+    if (rows.length<=4*width) return rows;
+    const reduced=[];
+    for (let i=0;i<rows.length;) {
+      const column=Math.floor(rows[i][0]*width/span);
+      let min=i,max=i,end=i+1;
+      while (end<rows.length && Math.floor(rows[end][0]*width/span)===column) {
+        if (rows[end][1]<rows[min][1]) min=end;
+        if (rows[end][1]>rows[max][1]) max=end;
+        end++;
+      }
+      for (const index of new Set([i,Math.min(min,max),Math.max(min,max),end-1]))
+        reduced.push(rows[index]);
+      i=end;
+    }
+    return reduced;
+  }
+
+  // Board coordinates are seconds and unconverted sensor readings. The
+  // margins are screen pixels, so a change of units only changes the labels.
+  function plot(canvas,c,markers,span,low,high) {
+    const {rows,kind}=c, width=canvas.clientWidth, height=canvas.clientHeight;
+    const left=Math.min(46,width/4), right=Math.min(25,width/6);
+    const dx=span/(width-left-right), dy=(high-low)/(height-53);
+    const board=JXG.JSXGraph.initBoard(canvas.id,{
+      boundingbox:[-left*dx,high+23*dy,span+right*dx,low-30*dy],
+      renderer:'svg',showCopyright:false,showNavigation:false,showInfobox:false,
+      registerEvents:false,pan:{enabled:false},zoom:{enabled:false,wheel:false},
+      resize:{enabled:false},keyboard:{enabled:false}
+    });
+    board.suspendUpdate();
+    const fixed={fixed:true,highlight:false,withLabel:false,transitionDuration:0};
+    const line=(x,y,style)=>board.create('curve',[x,y],{...fixed,strokeWidth:1,...style});
+    function text(x,y,value,style={}) {
+      return board.create('text',[x,y,value],{...fixed,display:'internal',parse:false,
+        anchorX:'middle',anchorY:'middle',strokeColor:'#53637d',fontSize:12,...style});
+    }
+    const ticks=!csv && span<=4?span:width<430?2:4;
+    for (let i=0;i<=ticks;i++) {
+      const time=i*span/ticks;
+      line([time,time],[low,high],{strokeColor:'#d8e1eb'});
+      text(time,low-18*dy,round(time)+' '+t('second'));
+    }
+    for (const value of [low,(high+low)/2,high]) {
+      line([0,span],[value,value],{strokeColor:'#d8e1eb'});
+      text(-10*dx,value,String(Number((value/scale(kind)).toPrecision(3))),{anchorX:'right'});
+    }
+
+    // A change is instantaneous. Join the samples with horizontal runs,
+    // then follow the clock with one independent cursor, even for a long CSV.
+    const shown=csv?visibleRows(rows,span,width-left-right):rows;
+    const curve='#08786f';
+    if (shown.length) {
+      const area=line([],[],{strokeWidth:0,fillColor:curve,fillOpacity:.09});
+      const trace=line([],[],{strokeColor:curve,strokeWidth:3});
+      trace.rendNode.classList.add('si-trace');
+      area.updateDataArray=()=>{
+        const xs=[],ys=[];
+        for (const [at,value] of shown) {
+          if (xs.length) { xs.push(at); ys.push(ys.at(-1)); }
+          xs.push(at);
+          ys.push(value);
+        }
+        trace.dataX=[...xs,span];
+        trace.dataY=[...ys,ys.at(-1)];
+        area.dataX=[...trace.dataX,span,xs[0]];
+        area.dataY=[...trace.dataY,low,low];
+      };
+    }
+    if (markers.length) {
+      const xs=[],ys=[];
+      let last=-Infinity;
+      for (const [at,code] of markers) {
+        xs.push(at,at,NaN);
+        ys.push(low,high,NaN);
+        if (at-last<52*dx) continue;
+        text(at,high+13*dy,'⚑'+code,{strokeColor:'#5142be'});
+        last=at;
+      }
+      line(xs,ys,{dash:2,strokeColor:'#5142be'});
+    }
+
+    const dots=[];
+    if (!csv || rows.length<=25) rows.forEach((_,i)=>{
+      const active=()=>!csv && point===i;
+      const x=()=>rows[i][0],y=()=>rows[i][1];
+      const dot=board.create('point',[x,y],{...fixed,name:'',size:()=>csv?2:active()?8:5,
+        strokeWidth:csv?2:3,strokeColor:curve,fillColor:'white'});
+      dot.rendNode.classList.add('si-dot');
+      dots.push(dot);
+      if (!csv && rows.length<=Math.floor(width/80))
+        text(x,()=>y()+17*dy,()=>String(round(y()/scale(kind))),{strokeColor:'#172541',cssClass:'si-number'});
+    });
+    if (!csv && rows.length>Math.floor(width/80)) {
+      text(()=>rows[point][0],()=>rows[point][1]+17*dy,
+        ()=>String(round(rows[point][1]/scale(kind))),{strokeColor:'#172541',cssClass:'si-number'});
+    }
+    function indicator(color,dash) {
+      const bar=line([0,0],[low,high],{strokeColor:color,strokeWidth:2,dash,layer:9});
+      return time=>{
+        bar.rendNode.style.display=time==null?'none':'';
+        if (time==null) return;
+        bar.dataX.fill(Math.min(time,span));
+        bar.prepareUpdate().update().updateRenderer();
+      };
+    }
+    const play=indicator('#cd4f15',0), sample=indicator('#5142be',2);
+    board.unsuspendUpdate();
+    sample(null);
+    return {board,dots,play,sample};
+  }
+
   // Inspect any original sample before a program has run. This cursor is
   // independent of playback and never changes the measurements.
-  function inspect(svg,c,controls,project) {
+  function inspect(host,c,controls,coordinates,sample) {
     const {rows,kind}=c;
     if (!rows.length) return;
     const out=el('output','si-sample');
     controls.append(out);
-    svg.setAttribute('role','slider');
-    svg.tabIndex=0;
-    svg.ariaValueMin=0;
-    svg.ariaValueNow=0;
-    svg.ariaValueMax=rows.length-1;
+    host.setAttribute('role','slider');
+    host.tabIndex=0;
+    host.ariaValueMin=0;
+    host.ariaValueNow=0;
+    host.ariaValueMax=rows.length-1;
     let index=0;
     function show(i) {
       index=clamp(i,0,rows.length-1);
       const [s,v]=rows[index];
       const time=round(recording.start/1000+s);
-      svg.ariaValueNow=index;
-      out.textContent=svg.ariaValueText='CSV · '+time+' '+t('second')+' · '+(kind?format(kind,v):displayNumber(v));
-      const {x,top,bottom}=project();
-      svg.querySelector('.si-sample-line').setAttribute('d','M'+x(s)+' '+top+'V'+bottom);
+      host.ariaValueNow=index;
+      out.textContent=host.ariaValueText='CSV · '+time+' '+t('second')+' · '+(kind?format(kind,v):displayNumber(v));
+      sample(s);
     }
     function pick(event) {
-      const {left,right,w}=project(), rect=svg.getBoundingClientRect();
-      const ratio=((event.clientX-rect.left)*w/rect.width-left)/(right-left);
-      show(after(rows,ratio*(recording.end-recording.start)/1000)-1);
+      show(after(rows,coordinates(event).seconds)-1);
     }
-    svg.onkeydown=e=>{
+    host.onkeydown=e=>{
       const keys={Home:0,End:rows.length-1,ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index+1,ArrowDown:index-1};
       if (!Object.hasOwn(keys,e.key)) return;
       e.preventDefault();
       show(keys[e.key]);
     };
-    svg.onfocus=()=>show(index);
-    svg.onpointerdown=e=>{
-      svg.setPointerCapture(e.pointerId);
-      svg.focus({preventScroll:true});
+    host.onfocus=()=>show(index);
+    host.onpointerdown=e=>{
+      host.setPointerCapture(e.pointerId);
+      host.focus({preventScroll:true});
       pick(e);
     };
-    svg.onpointermove=e=>{ if (svg.hasPointerCapture(e.pointerId)) pick(e); };
-    svg.onblur=()=>{
+    host.onpointermove=e=>{ if (host.hasPointerCapture(e.pointerId)) pick(e); };
+    host.onblur=()=>{
       out.textContent='';
-      svg.querySelector('.si-sample-line').removeAttribute('d');
+      sample(null);
     };
   }
 
+  let freePlot, observer;
   function graph(c,controls,markers) {
     const {kind,rows}=c;
-    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('role','img');
-    let drag, project, span;
+    const canvas=el('div','jxgbox'), host=el('div','si-chart',canvas);
+    canvas.id='sensorChart';
+    canvas.setAttribute('aria-hidden','true');
+    host.setAttribute('role','img');
+    let drag, view, span, range, layout;
+    freePlot=()=>{
+      if (view) JXG.JSXGraph.freeBoard(view.board);
+      view=null;
+    };
+    chart=time=>view?.play(time);
     function draw(rebuildControls=true) {
+      if (!canvas.clientWidth || !canvas.clientHeight) { freePlot(); return; }
       if (!drag) {
-        // A typed time or a new point can extend the whole experiment.
         const duration=csv?(recording.end-recording.start)/1000:
           Math.max(1,...Object.values(series).map(rows=>rows.at(-1)[0]));
         span=csv?duration||1:Math.min(60,Math.ceil(duration*1.25));
+        range=chartRange(kind,rows);
       }
-      const w=Math.max(230,svg.clientWidth), h=svg.clientHeight||180;
-      const [low,high]=drag?.range||chartRange(kind,rows);
-      const left=46,right=w-25,top=23,bottom=h-30;
-      const x=s=>round(left+s/span*(right-left),1);
-      const y=v=>round(bottom-(v-low)/(high-low)*(bottom-top),1);
-      svg.setAttribute('viewBox','0 0 '+w+' '+h);
-      const path=rows.map(([s,v],i)=>(i?'H':'M')+x(s)+(i?'V':' ')+y(v)).join('')+'H'+right;
-      const ticks=!csv && span<=4?span:w<430?2:4;
-      let content='';
-      for (let i=0;i<=ticks;i++) {
-        const pos=x(i*span/ticks);
-        content+='<path class="si-grid" d="M'+pos+' '+top+'V'+bottom+'"/>'+
-          '<text x="'+pos+'" y="'+(h-9)+'">'+round(i*span/ticks)+' '+t('second')+'</text>';
-      }
-      for (const v of [low,(high+low)/2,high]) {
-        content+='<path class="si-grid" d="M'+left+' '+y(v)+'H'+right+'"/>'+
-          '<text x="'+(left-11)+'" y="'+(y(v)+4)+'" style="text-anchor:end">'+
-          Number((v/scale(kind)).toPrecision(3))+'</text>';
-      }
-      if (rows.length) content+='<path class="si-fill" d="'+path+'V'+bottom+'H'+x(rows[0][0])+'Z"/>'+
-        '<path class="si-stroke" d="'+path+'"/>';
-      for (const [s,code] of markers) content+='<path class="si-flag" d="M'+x(s)+' '+top+'V'+bottom+'"/>'+
-        '<text class="si-mark" x="'+x(s)+'" y="14">⚑'+code+'</text>';
-      // Only numeric readings, validated marker codes and packaged translations enter the SVG.
-      if (!csv || rows.length<=25) rows.forEach(([s,v],i)=>{
-        const active=!csv&&point===i;
-        content+='<circle class="si-dot'+(active?' picked':'')+'" cx="'+x(s)+'" cy="'+y(v)+'" r="'+
-          (csv?3:active?9:6)+'"/>';
-        if (!csv && (active||rows.length<=Math.floor(w/80))) content+='<text class="si-number" x="'+x(s)+
-          '" y="'+(y(v)-12)+'">'+round(v/scale(kind))+'</text>';
-      });
-      svg.innerHTML=content+'<path class="si-cursor"/><path class="si-sample-line"/>';
-      const indicator=svg.querySelector('.si-cursor');
-      project={x,y,low,high,left,right,top,bottom,w,h};
-      chart=seconds=>indicator.setAttribute('d',seconds==null?'':'M'+x(Math.min(seconds,span))+' '+(top-2)+'V'+bottom);
+      const key=[canvas.clientWidth,canvas.clientHeight,span,...range,rows.length].join(',');
+      if (!view || key!==layout) {
+        freePlot();
+        view=plot(canvas,c,markers,span,...range);
+        layout=key;
+      } else if (!csv) view.board.update();
       chart(cursor);
       if (!csv) {
-        svg.ariaLabel=channelLabel(c)+' · '+rows.map(([s,v])=>s+' '+t('second')+' '+format(kind,v)).join(', ');
+        view.dots.forEach((dot,i)=>dot.rendNode.classList.toggle('picked',point===i));
+        host.ariaLabel=channelLabel(c)+' · '+rows.map(([s,v])=>s+' '+t('second')+' '+format(kind,v)).join(', ');
         if (rebuildControls) {
           const index=[...controls.querySelectorAll('button,input,select')].indexOf(document.activeElement);
           controls.replaceChildren(editPoints(c));
@@ -593,29 +685,34 @@ const SimInputs = (() => {
           if (focus && !drag) (focus.disabled?controls.querySelector('input:not(:disabled),select'):focus)?.focus({preventScroll:true});
         }
       } else {
-        svg.ariaLabel=channelLabel(c);
-        if (document.activeElement===svg) svg.onfocus?.();
+        host.ariaLabel=channelLabel(c);
+        if (document.activeElement===host) host.onfocus?.();
       }
       refreshValues();
     }
-    redraw=draw;
-    if (csv) {
-      inspect(svg,c,controls,()=>project);
-      return svg;
-    }
-    svg.classList.add('si-edit');
+    // Use the board's coordinate system while the editor handles touch hit
+    // areas, ordered times and the anchored first reading at every zoom level.
     function coordinates(event) {
-      const rect=svg.getBoundingClientRect();
-      const {w,h,left,right,top,bottom,low,high}=project;
-      const x=(event.clientX-rect.left)*w/rect.width, y=(event.clientY-rect.top)*h/rect.height;
-      const seconds=(x-left)/(right-left)*span;
-      const value=low+(bottom-y)/(bottom-top)*(high-low);
+      if (!view) draw();
+      const rect=canvas.getBoundingClientRect(), {board}=view;
+      const x=(event.clientX-rect.left)*board.canvasWidth/rect.width;
+      const y=(event.clientY-rect.top)*board.canvasHeight/rect.height;
+      const [,seconds,value]=new JXG.Coords(JXG.COORDS_BY_SCREEN,[x,y],board).usrCoords;
       return {x,y,seconds,value};
     }
-    svg.onpointerdown=e=>{
+    redraw=draw;
+    if (csv) {
+      inspect(host,c,controls,coordinates,t=>view?.sample(t));
+      return host;
+    }
+    host.classList.add('si-edit');
+    host.onpointerdown=e=>{
       if (drag || e.button!==0) return;
       const p=coordinates(e);
-      const distances=rows.map(([s,v])=>Math.hypot(p.x-project.x(s),p.y-project.y(v)));
+      const distances=view.dots.map(dot=>{
+        const [,x,y]=dot.coords.scrCoords;
+        return Math.hypot(p.x-x,p.y-y);
+      });
       const nearest=Math.min(...distances);
       if (nearest<=23) point=distances.indexOf(nearest);
       else {
@@ -623,11 +720,11 @@ const SimInputs = (() => {
         insert(rows,round(p.seconds,2),clamp(Math.round(p.value),...limits[kind]));
         if (before===rows.length) return;
       }
-      svg.setPointerCapture(e.pointerId);
-      drag={id:e.pointerId,range:[project.low,project.high],dt:rows[point][0]-p.seconds,dv:rows[point][1]-p.value};
+      host.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,dt:rows[point][0]-p.seconds,dv:rows[point][1]-p.value};
       draw();
     };
-    svg.onpointermove=e=>{
+    host.onpointermove=e=>{
       if (drag?.id!==e.pointerId) return;
       const p=coordinates(e);
       const seconds=clamp(round(p.seconds+drag.dt,2),...bounds(rows,point));
@@ -638,8 +735,8 @@ const SimInputs = (() => {
         draw();
       }
     };
-    svg.onlostpointercapture=()=>{ drag=null; draw(); };
-    return svg;
+    host.onlostpointercapture=()=>{ drag=null; draw(); };
+    return host;
   }
 
   function interval() {
@@ -715,7 +812,8 @@ const SimInputs = (() => {
       }
       compare?.update(time);
     };
-    const svg=graph(c,controls,flags);
+    freePlot?.();
+    const host=graph(c,controls,flags);
     if (keepInterval) {
       box.querySelector('.si-warning').replaceWith(warning);
       while (keepInterval.nextSibling) keepInterval.nextSibling.remove();
@@ -725,7 +823,7 @@ const SimInputs = (() => {
       if (recording.skipped) warning.textContent=simText('Skipped values or columns','Utelatte verdier eller kolonner',
         'Пропущено значений или столбцов','Werte oder Spalten übersprungen')+' · '+recording.skipped;
     }
-    box.append(heading,svg,controls);
+    box.append(heading,host,controls);
     if (compare) box.append(compare.table);
     if (outputs.some(c=>c.motor)) box.append(el('small','',simText(
       'Δ from the start. Compare measured speed with the motor command.',
@@ -745,16 +843,20 @@ const SimInputs = (() => {
   }
 
   function mount(container,onChange) {
+    observer?.disconnect();
+    freePlot?.();
+    if (box && box!==container) box.replaceChildren();
     box=container;
     changed=onChange;
     box.classList.add('si');
     build();
     let width=box.clientWidth;
-    new ResizeObserver(()=>{
+    observer=new ResizeObserver(()=>{
       if (width===box.clientWidth) return;
       width=box.clientWidth;
       redraw();
-    }).observe(box);
+    });
+    observer.observe(box);
   }
   function render(result,time,state) {
     if (result!==response) {

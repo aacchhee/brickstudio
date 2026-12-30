@@ -18,19 +18,11 @@
 .si .symbolText svg { width:22px; height:22px }
 .si .si-label { font-size:12px }
 .si .si-label b { display:block; font-size:16px; font-weight:680; margin-top:1px }
-.si > svg { display:block; background:#f6f9fc; border-radius:12px; width:100%; height:184px;
-  margin-bottom:9px; color:var(--curve); overflow:visible }
+.si .si-chart { width:100%; height:184px; margin-bottom:9px }
+.si .si-chart .jxgbox { width:100%; height:100%; background:#f6f9fc; border-radius:12px; border:none; pointer-events:none }
 .si .si-edit { touch-action:none; cursor:crosshair }
-.si .si-grid { stroke:#d8e1eb }
-.si svg text { fill:#53637d; font-size:12px; text-anchor:middle }
-.si .si-stroke { stroke:currentColor; stroke-width:3; fill:none; stroke-linejoin:round }
-.si .si-fill { fill:currentColor; opacity:.09 }
-.si .si-dot { stroke:currentColor; stroke-width:3; fill:white; cursor:grab }
 .si .si-dot.picked { stroke:white; fill:var(--accent); filter:drop-shadow(0 1px 2px #362e9044) }
-.si .si-number { fill:var(--ink); font-weight:650 }
-.si .si-cursor { stroke:#cd4f15; stroke-width:2; pointer-events:none }
-.si .si-flag { stroke:var(--accent); stroke-dasharray:3 3 }
-.si .si-mark { fill:var(--accent); font-weight:600 }
+.si .si-number { font-weight:650; paint-order:stroke; stroke:#f6f9fc; stroke-width:3px; stroke-linejoin:round }
 .si .si-points b { font-size:13px; color:#455672 }
 .si .si-points button { color:var(--accent); font-size:18px; padding-inline:7px }
 .si .si-points .si-row:last-child button:last-child { background:#e0f8f3; color:#074d47; font-size:14px }
@@ -43,7 +35,5 @@
 .si .si-compare td:nth-child(3) { color:var(--accent) }
 .si .si-hint { display:block; margin:9px 0 2px }
 .si select.si-add { width:9em }
-.si .si-number { paint-order:stroke; stroke:#f6f9fc; stroke-width:3px; stroke-linejoin:round }
-.si svg[role=slider] { cursor:crosshair; touch-action:pan-y }
-.si .si-sample-line { stroke:var(--accent); stroke-width:2; stroke-dasharray:4 2 }
+.si .si-chart[role=slider] { cursor:crosshair; touch-action:pan-y }
 .si .si-sample:not(:empty) { display:block; color:var(--accent); font-weight:650; padding:3px 0 }
