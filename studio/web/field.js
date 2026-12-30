@@ -6,8 +6,7 @@ const SimField = (() => {
   const colors=['','black','blue','green','yellow','red','white','brown'];
   const paint=['','#202a38','#3170d9','#25945c','#ffce26','#e54536','#fff','#8a5530'];
   const devices=['','touch','gyro','color','ultrasonic','infrared'];
-  const strip=(x,y,w,h,color=1)=>({type:'strip',x,y,w,h,color});
-  const wall=(x,y,w,h)=>({type:'wall',x,y,w,h});
+  const {wall,strip,robot:standard}=JXG.RobotField;
   const layouts={
     track:{x:220,y:360,heading:0,items:[wall(925,360,50,420),strip(570,360,50,420)]},
     line:{x:220,y:353,heading:0,items:[strip(700,385,1200,50),wall(1260,360,40,320)]},
@@ -15,15 +14,16 @@ const SimField = (() => {
       strip(1110,240,400,50,5),strip(420,510,60,300,2)]}
   };
   const clone=data=>JSON.parse(JSON.stringify(data));
-  const standard=()=>({model:'',ports:'',sign:1,diameter:56,spacing:120,
-    sensors:['touch','gyro','color','ultrasonic'],rangeOffset:80,colorOffset:60,sideOffset:0});
-  // Tyre centre spacing in the guide LDraw files for Discovery, Endeavour
-  // and Simple SuGO Standard (0.4 mm per unit). Other sizes are adjustable
-  // starting estimates. A tracked base is represented by equivalent wheels.
-  const sizes={discovery:[56,118],endeavour:[56,102],'driving-base':[56,120],
-    'simple-sugo-standard':[56,144],'simple-sugo':[56,144],bobb3e:[40,136]};
-  // BOBB3E's profile lists the drive pair. The forks define the front in STUDIO.md.
-  const signFor=model=>(model.front ?? (model.id==='bobb3e'?'minus':'plus'))==='minus'?-1:1;
+  // The generated port catalogue is loaded later in the editor.
+  const models=()=>PortProfiles.filter(p=>p.simulation && p.id!=='bare');
+  let dimensions;
+  const sizes=()=>dimensions??=Object.fromEntries(models().map(({id,simulation})=>{
+    const {diameter,spacing}=standard(simulation);
+    return [id,[diameter,spacing]];
+  }));
+  const signFor=model=>standard(model.simulation).sign;
+  const known=id=>!id || id==='bare' || Object.hasOwn(sizes(),id);
+  const bareName=()=>simText('Bare brick','Bare klossen','Только модуль','Nur EV3-Stein');
   const radius=c=>Math.max(80,c.spacing/2+8);
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const overlap=c=>c.items.some(item=>item.type==='wall' &&
@@ -37,33 +37,44 @@ const SimField = (() => {
   let mat, view, waiting, frame, frames, at=0;
   const target=()=>setup.items[selected]||setup;
 
+  // Share the file validator with course authors. The local scenario shape
+  // also requires its layout and items, which the field() factory can default.
   function check(c) {
-    const bounds=(v,min,max)=>Number.isFinite(v) && v>=min && v<=max;
-    if (!c || typeof c.layout!=='string' || !Object.hasOwn(layouts,c.layout) ||
-        typeof c.model!=='string' || c.model && !Object.hasOwn(sizes,c.model) ||
-        typeof c.ports!=='string' || c.ports && (!/^[A-D]{2}$/.test(c.ports) || c.ports[0]===c.ports[1]) ||
-        ![-1,1].includes(c.sign) || !bounds(c.spacing,60,250) || !bounds(c.diameter,20,120) ||
-        !bounds(c.x,radius(c),width-radius(c)) || !bounds(c.y,radius(c),height-radius(c)) ||
-        !bounds(c.heading,-360,360) || !bounds(c.rangeOffset,0,radius(c)) ||
-        !bounds(c.colorOffset,-150,150) || !bounds(c.sideOffset,-100,100) ||
-        !Array.isArray(c.sensors) || c.sensors.length!==4 || !c.sensors.every(d=>devices.includes(d)) ||
-        !Array.isArray(c.items) || c.items.length>24 || !c.items.every(i=>i &&
-          (i.type==='wall' || (i.type==='strip' && Number.isInteger(i.color) && bounds(i.color,1,7))) &&
-          bounds(i.w,10,width) && bounds(i.h,10,height) && bounds(i.x,i.w/2,width-i.w/2) &&
-          bounds(i.y,i.h/2,height-i.h/2))) throw Error(invalid());
-    if (overlap(c)) throw Error(blocked());
+    if (!c || !Object.hasOwn(layouts,c.layout) || !Array.isArray(c.items)) throw Error(invalid());
+    if (c.items.every(Boolean) && overlap(c)) throw Error(blocked());
+    let doc;
+    try { doc=JXG.RobotField.encode(c); }
+    catch { throw Error(invalid()); }
+    if (!known(doc.robot.model)) doc.robot.model='';
+    return {...doc.robot,...doc.start,items:doc.field.items,layout:doc.field.layout};
   }
-  function config() {
-    check(setup);
-    return clone(setup);
-  }
+  const config=()=>check(setup);
+  const profile=()=>standard(setup);
   function load(data) {
-    check(data);
-    setup=clone(data);
+    setup=check({driveRatio:1,...data});
     selected=-1;
     zoom=1;
     frame=frames=null;
     build();
+  }
+  function setProfile(value,silent=false) {
+    let options=value;
+    if (typeof value==='string') {
+      if (!known(value)) throw Error(invalid());
+      options=models().find(p=>p.id===value)?.simulation || {model:value};
+    }
+    const robot=standard(options);
+    if (!known(robot.model)) robot.model='';
+    delete setup.motors;
+    delete setup.colorOrder;
+    Object.assign(setup,robot);
+    if (host) {
+      const details=host.querySelector('.sf-hardware');
+      hardware(details);
+      host.querySelector('.sf-model').value=setup.model;
+      if (setup.model==='bare') details.open=true;
+    }
+    update(silent);
   }
   function choose(name) {
     load(preset(name));
@@ -92,14 +103,15 @@ const SimField = (() => {
     select.onchange=()=>apply(select.value);
     return select;
   }
-  function input(label,obj,key,min,max,scale=1) {
+  function input(label,obj,key,min,max,scale=1,decimals=1) {
     const box=el('input');
     Object.assign(box,{type:'number',inputMode:'decimal',value:obj[key]/scale,
-      min:min/scale,max:max/scale,step:scale===10 ? .1 : 1,ariaLabel:label});
+      min:min/scale,max:max/scale,step:decimals>1 ? 'any' : scale===10 ? .1 : 1,ariaLabel:label});
     box.dataset.value=key;
     box.onchange=()=>{
       if (Number.isFinite(box.valueAsNumber)) {
-        obj[key]=clamp(Math.round(box.valueAsNumber*scale*10)/10,Number(box.min)*scale,Number(box.max)*scale);
+        const value=+(box.valueAsNumber*scale).toFixed(decimals);
+        obj[key]=clamp(value,Number(box.min)*scale,Number(box.max)*scale);
         update();
       }
       box.value=obj[key]/scale;
@@ -141,7 +153,12 @@ const SimField = (() => {
 
   function draw() {
     view?.setSetup(clone(setup),selected);
-    position();
+    if (frame) position();
+    else feedback();
+  }
+  function feedback() {
+    notice.textContent=overlap(setup)?blocked():frame?.contact?
+      simText('Contact','Kontakt','Контакт','Kontakt'):'';
   }
   function position() {
     const trail=[];
@@ -152,8 +169,7 @@ const SimField = (() => {
       }
     }
     view?.show(frame??null,trail);
-    notice.textContent=overlap(setup)?blocked():frame?.contact?
-      simText('Contact','Kontakt','Контакт','Kontakt'):'';
+    feedback();
   }
   function render(result,time) {
     if (!mat) return;
@@ -176,7 +192,7 @@ const SimField = (() => {
   function extent(obj) {
     return obj===setup?[radius(setup),radius(setup)]:[obj.w/2,obj.h/2];
   }
-  function update() {
+  function update(silent=false) {
     const obj=target(), [rx,ry]=extent(obj);
     obj.x=clamp(obj.x,rx,width-rx);
     obj.y=clamp(obj.y,ry,height-ry);
@@ -184,10 +200,12 @@ const SimField = (() => {
     setup.x=clamp(setup.x,r,width-r);
     setup.y=clamp(setup.y,r,height-r);
     setup.rangeOffset=Math.min(setup.rangeOffset,r);
-    Object.assign(host.querySelector('[data-value=rangeOffset]'),{max:r,value:setup.rangeOffset});
     frame=frames=null;
+    if (!host) return;
+    const range=host.querySelector('[data-value=rangeOffset]');
+    if (range) Object.assign(range,{max:r,value:setup.rangeOffset});
     draw();
-    changed();
+    if (!silent) changed();
     const [x,y]=properties.querySelectorAll('input');
     Object.assign(x,{value:obj.x/10,min:rx/10,max:(width-rx)/10});
     Object.assign(y,{value:obj.y/10,min:ry/10,max:(height-ry)/10});
@@ -274,7 +292,7 @@ const SimField = (() => {
     update();
   }
 
-  function controls(details) {
+  function controls() {
     const names=labels();
     const layoutsMenu=menu(simText('Start on','Start på','Трасса','Strecke'),
       Object.keys(layouts).map(k=>[k,names[k]]),setup.layout,key=>{
@@ -298,7 +316,7 @@ const SimField = (() => {
       b.disabled=setup.items.length>=24;
       return b;
     });
-    return row(layoutsMenu,robotMenu(details),...addButtons,back,zoomTools);
+    return row(layoutsMenu,robotMenu(),...addButtons,back,zoomTools);
   }
   function setZoom() {
     mat.style.width=zoom*100+'%';
@@ -312,28 +330,56 @@ const SimField = (() => {
     plus.disabled=zoom===3;
   }
 
-  function robotMenu(details) {
-    const modelNames=Object.keys(sizes).map(id=>PortProfiles.find(p=>p.id===id)).filter(p=>p?.drive);
-    const names=modelNames.map(p=>[p.id,p.names[['en','nb','ru','de'].indexOf(language)]]);
-    const selectModel=menu(t('wireModel'),[['',simText('Default robot','Standardrobot','Обычный робот','Standardroboter')],...names],setup.model,id=>{
-      const model=modelNames.find(p=>p.id===id);
-      const settings=standard();
-      if (model) {
-        settings.model=id;
-        settings.ports=model.drive.join('');
-        settings.sign=signFor(model);
-        [settings.diameter,settings.spacing]=sizes[id];
-        settings.sensors=['1','2','3','4'].map(port=>model.ports[port]||'');
-      }
-      Object.assign(setup,settings);
-      hardware(details);
+  function robotMenu() {
+    const names=models().map(p=>[p.id,p.names[Object.keys(Languages.names).indexOf(language)]]);
+    const option=simText('Default robot','Standardrobot','Обычный робот','Standardroboter');
+    const model=menu(t('wireModel'),[['',option],['bare',bareName()],...names],setup.model,id=>setProfile(id));
+    model.className='sf-model';
+    return model;
+  }
+
+  function sensorPorts(change) {
+    const choices=devices.map((d,i)=>[d,t(['wireEmpty','devTouch','devGyro','devColor','devSonar','devIR'][i])]);
+    return el('div','sf-dims sf-plugs',...setup.sensors.map((d,i)=>el('label','',String(i+1),
+      menu(t('port')+' '+(i+1),choices,d,value=>{
+        if ((setup.sensors[i]==='color')!==(value==='color')) delete setup.colorOrder;
+        setup.sensors[i]=value;
+        change();
+      }))));
+  }
+
+  // Shared with the simulator's other modes. Changes made in those views
+  // must also be reflected when the field tab becomes visible again.
+  function attachments() {
+    const box=el('div','sf sf-attachments');
+    const change=()=>{
+      if (host && !host.contains(box)) hardware(host.querySelector('.sf-hardware'));
       update();
-    });
-    selectModel.className='sf-model';
-    return selectModel;
+    };
+    const motors=el('fieldset','sf-motors',el('legend','',simText('Motors','Motorer','Моторы','Motoren')));
+    for (const port of 'ABCD') {
+      const input=el('input');
+      Object.assign(input,{type:'checkbox',value:port,checked:setup.motors?.includes(port) || false});
+      input.onchange=()=>{
+        setup.motors=[...motors.querySelectorAll(':checked')].map(m=>m.value);
+        change();
+      };
+      motors.append(el('label','',input,port));
+    }
+    box.append(motors,sensorPorts(change));
+    return box;
   }
 
   function hardware(details) {
+    if (setup.model==='bare') {
+      details.replaceChildren(el('summary','',simText('Motors and sensors','Motorer og sensorer',
+        'Моторы и датчики','Motoren und Sensoren')),
+        el('small','',simText('No wheels. Choose which ports to use.',
+          'Ingen hjul. Velg hvilke porter du vil bruke.',
+          'Без колёс. Выберите порты для подключения.',
+          'Keine Räder. Wähle die Anschlüsse aus.')),attachments());
+      return;
+    }
     const mount=simText('Wheel ports','Hjulporter','Порты колёс','Radanschlüsse');
     const program=simText('As programmed','Som programmert','Как в программе','Wie im Programm');
     const ports=[['',program]];
@@ -350,30 +396,30 @@ const SimField = (() => {
     });
     const mm=' · '+choice('mm');
     const size=input(simText('Wheel diameter','Hjuldiameter','Диаметр колёс','Raddurchmesser')+mm,
-      setup,'diameter',20,120);
+      setup,'diameter',20,120,1,2);
     const spacing=input(simText('Wheel spacing','Hjulavstand','Колея','Spurweite')+mm,setup,'spacing',60,250);
-    const devicesMenu=devices.map((d,i)=>[d,t(['wireEmpty','devTouch','devGyro','devColor','devSonar','devIR'][i])]);
-    const plugs=setup.sensors.map((d,i)=>el('label','',String(i+1),
-      menu(t('port')+' '+(i+1),devicesMenu,d,value=>{ setup.sensors[i]=value; update(); })));
+    const ratio=input(simText('Wheel turns per motor turn','Hjulrunder per motorrunde',
+      'Оборотов колеса на оборот мотора','Radumdrehungen pro Motorumdrehung'),setup,'driveRatio',.05,10,1,4);
     const range=input(simText('Range sensor →','Avstandssensor →','Дальномер →','Abstandssensor →')+mm,
       setup,'rangeOffset',0,radius(setup));
     const ahead=input(t('color')+' →'+mm,setup,'colorOffset',-150,150);
     const side=input(t('color')+' ↓'+mm,setup,'sideOffset',-100,100);
     details.replaceChildren(el('summary','',simText('Wheels and sensors','Hjul og sensorer',
       'Колёса и датчики','Räder und Sensoren')),
-      row(pair,sign),el('div','sf-dims',size,spacing),
-      el('div','sf-dims sf-plugs',...plugs),el('div','sf-dims',range,ahead,side),
+      row(pair,sign),el('div','sf-dims',size,spacing,ratio),
+      sensorPorts(update),el('div','sf-dims',range,ahead,side),
       el('small','',simText('Offsets from the axle, forward → and right ↓. Approximate model sizes.',
         'Fra akselen, frem → og til høyre ↓. Omtrentlige mål.',
         'От оси вперёд → и вправо ↓. Размеры модели приблизительные.',
         'Abstand von der Achse nach vorn → und rechts ↓. Ungefähre Abmessungen.')));
   }
 
-  // Only the course and (optionally) the virtual robot cross the file boundary.
+  // Only the course and virtual robot can cross the file boundary.
   // The current program, physical port map and recordings stay in the editor.
   function transfer() {
     const limit=64*1024;
-    const title=simText('Share a field · JSON','Del en bane · JSON','Обмен полями · JSON','Feld teilen · JSON');
+    const title=simText('Share fields and robots · JSON','Del baner og roboter · JSON',
+      'Обмен полями и роботами · JSON','Felder und Roboter teilen · JSON');
     const previous=host.querySelector('.sf-transfer');
     const fold=el('details','sf-transfer',el('summary','',title));
     fold.open=!!previous?.open;
@@ -387,21 +433,25 @@ const SimField = (() => {
       state.classList.toggle('sf-error',error);
       state.textContent=message;
     };
-    const bad=()=>report(simText('Choose a valid field JSON file.','Velg en gyldig JSON-fil for banen.',
-      'Выберите корректный JSON-файл поля.','Wähle eine gültige JSON-Datei für das Feld.'),true);
+    const bad=()=>report(simText('Choose a valid field or robot JSON file.',
+      'Velg en gyldig JSON-fil for en bane eller robot.',
+      'Выберите корректный JSON-файл поля или робота.',
+      'Wähle eine gültige JSON-Datei für ein Feld oder einen Roboter.'),true);
     const scope=menu(simText('Save','Lagre','Сохранить','Speichern'),[
       ['field',simText('Field only','Bare banen','Только поле','Nur Feld')],
+      ['robot',simText('Robot only','Bare roboten','Только робот','Nur Roboter')],
       ['setup',simText('Full setup','Hele oppsettet','Полная настройка','Kompletter Aufbau')]
     ],previous?.querySelector('select').value||'field',()=>report(''));
     const hint=el('small','',simText(
-      'Both include the start. Only a full setup changes your robot.',
-      'Begge tar med startpunktet. Bare hele oppsettet bytter roboten din.',
-      'В обоих вариантах есть старт. Только полная настройка меняет робота.',
-      'Beide enthalten den Start. Nur der komplette Aufbau ändert deinen Roboter.'));
+      'The start belongs to the field. A full setup includes both the field and the robot.',
+      'Startpunktet hører til banen. Et helt oppsett inneholder både banen og roboten.',
+      'Стартовая позиция относится к полю. Полная настройка включает и поле, и робота.',
+      'Der Start gehört zum Feld. Der komplette Aufbau enthält Feld und Roboter.'));
     function apply(text) {
       if (text.length>limit) return bad();
+      let data;
       try {
-        const data=JSON.parse(text.replace(/^\uFEFF/,''));
+        data=JSON.parse(text.replace(/^\uFEFF/,''));
         load(JXG.RobotField.decode(data,clone(setup)));
       } catch (error) {
         if (error.message===blocked()) report(blocked(),true);
@@ -410,7 +460,9 @@ const SimField = (() => {
       }
       changed();
       const fresh=host.querySelector('.sf-transfer');
-      fresh.querySelector('output').textContent=simText('Field opened','Banen er åpnet','Поле открыто','Feld geöffnet');
+      fresh.querySelector('output').textContent=data.format==='robot-profile'?
+        simText('Robot opened','Roboten er åpnet','Робот открыт','Roboter geöffnet'):
+        simText('Field opened','Banen er åpnet','Поле открыто','Feld geöffnet');
       fresh.querySelector('summary').focus({preventScroll:true});
     }
     file.onchange=async()=>{
@@ -424,7 +476,11 @@ const SimField = (() => {
       } catch { bad(); }
     };
     function encode() {
-      try { return JSON.stringify(JXG.RobotField.encode(config(),scope.value==='field'),null,2); }
+      try {
+        const data=scope.value==='robot'?JXG.RobotField.encodeRobot(config()):
+          JXG.RobotField.encode(config(),scope.value==='field');
+        return JSON.stringify(data,null,2);
+      }
       catch (error) { report(error.message===blocked()?blocked():invalid(),true); }
     }
     const open=button(simText('Open JSON','Åpne JSON','Открыть JSON','JSON öffnen'),()=>file.click());
@@ -432,7 +488,7 @@ const SimField = (() => {
       const text=encode();
       if (!text) return;
       const link=el('a');
-      link.download=scope.value==='field'?'brick-field.json':'brick-setup.json';
+      link.download='brick-'+scope.value+'.json';
       link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
       link.click();
       setTimeout(()=>URL.revokeObjectURL(link.href),30000);
@@ -440,7 +496,7 @@ const SimField = (() => {
     });
     // The installed apps have no JSON save dialog. Keep a local text transfer
     // available there and in browsers where clipboard access is disabled.
-    const native=!!(window.mobile||window.studioCore);
+    const native=!!(window.mobile||window.studioCore||window.pywebview?.api&&!window.browserStudio);
     const text=el('textarea');
     Object.assign(text,{rows:4,spellcheck:false,maxLength:limit,ariaLabel:title});
     const copy=button(simText('Copy JSON','Kopier JSON','Копировать JSON','JSON kopieren'),async()=>{
@@ -484,7 +540,7 @@ const SimField = (() => {
     properties.classList.add('sf-props');
     notice=el('b','sf-notice');
     notice.setAttribute('role','status');
-    host.replaceChildren(controls(details),el('div','sf-view',mat),notice,properties,el('small','',hint),details,transfer());
+    host.replaceChildren(controls(),el('div','sf-view',mat),notice,properties,el('small','',hint),details,transfer());
     inspect();
     startBoard();
   }
@@ -495,5 +551,6 @@ const SimField = (() => {
     host.classList.add('sf');
     build();
   }
-  return {mount,config,load,render,choose,localize:build,sizes,signFor};
+  return {mount,config,load,render,choose,localize:build,get sizes() { return sizes(); },
+    signFor,profile,setProfile,attachments};
 })();

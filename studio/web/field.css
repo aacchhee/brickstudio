@@ -27,6 +27,14 @@
 .sf .sf-dims label { flex-wrap:nowrap }
 .sf .sf-dims input { flex:none }
 .sf .sf-plugs select { width:calc(100% - 20px); min-width:0 }
+.sf .sf-motors { margin:12px 0 0; padding:0; border:none; min-width:0;
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px }
+.sf .sf-motors legend { padding:0; margin-bottom:5px; font-size:13px; font-weight:600 }
+.sf .sf-motors label { cursor:pointer; justify-content:center; min-height:44px;
+  border:1px solid var(--line); border-radius:8px; color:var(--ink) }
+.sf .sf-motors input { width:18px; height:18px; min-height:0; min-width:0; margin:0;
+  padding:0; accent-color:var(--accent); cursor:pointer }
+.sf .sf-motors label:has(:checked) { border-color:var(--accent); background:#f2efff }
 .sf .sf-model { width:13em }
 .sf .sf-transfer button { font-size:14px; color:#4634ab; background:#f2efff }
 .sf .sf-transfer .sf-row select { flex:0 1 13em }
