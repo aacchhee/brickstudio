@@ -1,0 +1,77 @@
+"""Run the editor's virtual device with the shipped library, never a real brick."""
+import json
+import unittest
+
+from studio.api import request_json, respond
+
+
+class OfflineOnly:
+    def __getattr__(self, name):
+        raise AssertionError("Simulation requested hardware: " + name)
+
+
+def run(source, seconds=3, **inputs):
+    return respond(dict(method="simulate", source=source, trace=True, inputs=inputs, seconds=seconds), OfflineOnly())
+
+
+class PreviewTests(unittest.TestCase):
+    def test_decisions(self):
+        source = "robot.drive_until(robot.distance(4, 'cm') < 5, 0, 50)"
+        readings = [[0, 180], [1, 50], [2, 40]]
+        for op, at in [("<", 2), ("<=", 1)]:
+            result = run(source.replace("<", op), distance4=readings)
+            self.assertEqual(result["seconds"], at)
+            self.assertTrue(result["programStop"])
+            self.assertEqual(result["cleanup"], [])
+            self.assertEqual(result["angles"]["B"], 500 * at)
+            self.assertEqual([(t, test) for t, k, _, test, *_ in result["changes"] if k == "test"],
+                             [(0, False), (at, True)])
+        initial = run(source, distance4=40)
+        self.assertEqual(initial["seconds"], 0)
+        self.assertFalse(any(e[1] == "move" for e in initial["events"]))
+        limit = run(source, distance4=readings[:2])
+        self.assertFalse(limit["complete"])
+        self.assertFalse(limit["programStop"])
+        self.assertEqual(limit["cleanup"], ["B", "C"])
+        self.assertEqual([e[1] for e in limit["events"]], ["move"])
+        self.assertEqual(run("robot.start_tank(10, 10)")["cleanup"], ["B", "C"])
+
+    def test_light_and_infrared(self):
+        source = "robot.drive_until(robot.reflection(1) < 25, 0, 30)"
+        for low, at in [(18, .84), (27, 3)]:
+            result = run(source, reflection1=[[0, 70], [.6, 62], [.84, low], [.96, 72]])
+            self.assertEqual(result["seconds"], at)
+        source = "robot.drive_until(robot.proximity(4) < 20 or robot.timer() > 2, 0, 30)"
+        self.assertEqual(run(source, proximity4=[[0, 70], [.8, 20], [1.1, 12]])["seconds"], 1.1)
+        self.assertEqual(run(source, proximity4=70)["seconds"], 2.02)
+
+    def test_wheels_and_stacks(self):
+        source = """with robot.start():
+    robot.wheels('A','D','turned')
+    robot.drive_until(robot.pressed(1), 0, 40)
+with robot.start():
+    robot.wait(.2)
+    robot.wheels('B','C')
+    robot.reset_degrees('D')
+    robot.wait(.1)
+    a = robot.degrees('D')
+    b = robot.reflection(3)
+    robot.drive(0, .1, 'seconds', 30)"""
+        inputs = dict(touch1=[[0, 0], [.5, 1]], reflection3=[[0, 25], [.3, 80]])
+        result = run(source, **inputs)
+        self.assertEqual(result, run(source, **inputs))
+        self.assertEqual(result["angles"], dict(A=-200, B=30, C=30, D=-200))
+        self.assertEqual(result["variables"], dict(a=-40, b=80))
+        self.assertEqual([e for e in result["changes"] if e[1] in ("wheels", "zero")],
+                         [[0, "wheels", "AD", -1], [.2, "wheels", "BC", 1], [.2, "zero", "D", -80]])
+
+    def test_recording_size_and_time_validation(self):
+        req = dict(method="simulate", trace=True, source="robot.wait(1)\na = robot.distance(4, 'mm')",
+                   inputs={"distance4": [[i / 1000, i % 2000] for i in range(12000)]})
+        raw = json.dumps(req)
+        self.assertGreater(len(raw), 120000)
+        self.assertEqual(json.loads(request_json(raw))["variables"], dict(a=1000))
+        self.assertEqual(json.loads(request_json(raw.replace("simulate", "compile"))), {"error": "tooLarge"})
+        for bad in [[], [[1, 3]], [[0, 1], [0, 2]], [[0, 1], [2, 1], [1, 4]]]:
+            with self.assertRaises(ValueError):
+                run("robot.wait(1)", distance4=bad)

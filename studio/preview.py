@@ -1,0 +1,175 @@
+"""Observe the existing cooperative machine. Only the virtual device sees a field."""
+
+from bisect import bisect_right
+
+from ev3libs.machine import Machine, Simulator, number
+
+from .notes import written
+
+
+# Long calculations can have a million steps at the same virtual instant.
+# Bound the replay separately from the library's 500-row classroom log.
+TRACE_LIMIT = 12000
+
+
+class Preview(Simulator):
+    def __init__(self, inputs, field):
+        super().__init__(inputs)
+        self.series = {}
+        for key, value in self.inputs.items():
+            if isinstance(value, list):
+                times = [number(t, 0) for t, v in value]
+                if not times or times[0] or times != sorted(set(times)):
+                    raise ValueError("Start at zero and use increasing times")
+                self.series[key] = times
+        self.field = field
+        self.wheels = ("B", "C", 1)
+        self.frames = [[0, field.snapshot()]] if field else []
+        self.changes = []
+        self.outputs = []
+        self.observed = {}
+        self.truncated = False
+        self.cleanup = None
+        self.program_stop = False
+
+    def record(self, *change):
+        if len(self.changes) < TRACE_LIMIT:
+            self.changes.append([self.now, *change])
+        else:
+            self.truncated = True
+
+    def log(self, *event):
+        super().log(*event)
+        if self.cleanup is None:
+            if len(self.outputs) < TRACE_LIMIT:
+                self.outputs.append([self.now, *event])
+            else:
+                self.truncated = True
+
+    def read(self, kind, port=0):
+        key = kind + str(port)
+        if kind in ("speed", "degrees"):
+            return super().read(kind, port)
+        if self.field:
+            value = self.field.read(kind, port)
+            if value is not None:
+                return value
+        if key in self.series:
+            i = bisect_right(self.series[key], self.now) - 1
+            return number(self.inputs[key][i][1])
+        value = super().read(kind, port)
+        self.observed[key] = value
+        return value
+
+    def sync(self):
+        if self.field:
+            self.field.sync(self.running, self.wheels)
+
+    def motor(self, *args):
+        super().motor(*args)
+        self.sync()
+        if self.running:
+            self.program_stop = False
+
+    def stop(self, ports):
+        active = len(self.running)
+        super().stop(ports)
+        self.sync()
+        if active and not self.running and self.cleanup is None:
+            self.program_stop = True
+
+    def advance(self, seconds):
+        if self.field:
+            # A motor can finish within a tick (e.g. two different shaft speeds).
+            end = self.now + seconds
+            running = self.running.copy()
+            start = self.now
+            for finish in sorted({t for _, t in running.values() if t and start < t < end}):
+                self.field.advance(finish - start, running, self.wheels)
+                running = {p: state for p, state in running.items() if state[1] != finish}
+                start = finish
+            self.field.advance(end - start, running, self.wheels)
+        super().advance(seconds)
+        if self.field and self.now - self.frames[-1][0] >= .009999:
+            self.frames.append([self.now, self.field.snapshot()])
+
+    def finish(self):
+        # The machine switches off outputs even if the lesson didn't stop them.
+        self.cleanup = list(self.running)
+        self.log_length = len(self.trace)
+        if self.field:
+            frame = [self.now, self.field.snapshot()]
+            if self.frames[-1][0] == self.now:
+                self.frames[-1] = frame
+            else:
+                self.frames.append(frame)
+        super().finish()
+
+
+class Observer(Machine):
+    """Keep execution order, short circuit evaluation and task scheduling in Machine."""
+
+    def __init__(self, program, device):
+        super().__init__(program, device, seed=0)
+        self.previous = {}
+        self.locations = {}
+
+    def decision(self, block, result):
+        path = getattr(block, "path", None)
+        if path is None:
+            return
+        key = id(block)
+        if self.previous.get(key) != bool(result):
+            self.previous[key] = bool(result)
+            self.device.record("test", path, bool(result), block["op"], block.line)
+
+    def evaluate(self, v, env, depth):
+        block = self.at
+        result = yield from super().evaluate(v, env, depth)
+        if block and block["op"] in ("if", "if_else", "until", "drive_until", "motor_until"):
+            if v is block["args"][int(block["op"] == "motor_until")]:
+                self.decision(block, result)
+        return result
+
+    def condition(self, b, env, depth=0):
+        result = yield from super().condition(b, env, depth)
+        self.decision(b, result)
+        return result
+
+    def effect(self, op, a, env):
+        delay = super().effect(op, a, env)
+        if op == "set" and a[0] not in env:
+            self.device.record("variable", a[0], self.variables[a[0]])
+        elif op == "wheels":
+            ports, sign = self.wheels
+            self.device.wheels = (*ports, sign)
+            self.device.sync()
+            self.device.record("wheels", ports, sign)
+        elif op == "reset_degrees":
+            for port in a[0]:
+                self.device.record("zero", port, self.zeros[port])
+        return delay
+
+    def proceed(self, work):
+        due = super().proceed(work)
+        # Record all stacks that are waiting, including simultaneous moves.
+        path = getattr(self.at, "path", None) if due is not None else None
+        if self.current and self.locations.get(self.current) != path:
+            self.locations[self.current] = path
+            self.device.record("at", self.current, path, getattr(self.at, "line", None))
+        return due
+
+
+def preview(program, inputs=None, seconds=10, field=None):
+    number(seconds, .001, 60)
+    if field is not None:
+        from .field import Field
+        field = Field(field)
+    device = Preview(inputs, field)
+    result = written(lambda steps: Observer(steps, device).run(seconds))(program)
+    result.update(changes=device.changes, outputs=device.outputs, field=device.frames,
+                  cleanup=device.cleanup, programStop=device.program_stop,
+                  observed=device.observed, truncated=device.truncated)
+    # Do not present automatic cleanup as the child's command in the run log.
+    del result["events"][device.log_length:]
+    return result
