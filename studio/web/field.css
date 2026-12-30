@@ -9,11 +9,8 @@
 .sf .sf-zoom { margin-left:auto; gap:3px }
 .sf .sf-view { width:100%; aspect-ratio:1400/720; overflow:auto; overscroll-behavior:contain; margin:10px 0;
   border:2px solid #bbc8d7; border-radius:14px; background:#f9fbfd; box-shadow:inset 0 2px 4px #3e49710d }
-.sf .sf-view svg { display:block; user-select:none; -webkit-user-select:none }
-.sf .sf-view [data-object],.sf .sf-view [data-object] * { cursor:grab; touch-action:none }
-.sf .sf-view [data-object]:active { cursor:grabbing }
-.sf .sf-trail,.sf .sf-sight { pointer-events:none }
-.sf .sf-robot { filter:drop-shadow(0 5px 5px #16275035) }
+.sf .sf-mat { position:relative; width:100%; aspect-ratio:1400/720; border:0; margin:0; padding:0;
+  user-select:none; -webkit-user-select:none }
 .sf label { display:inline-flex; align-items:center; gap:5px; margin:0; max-width:100%; min-width:0; flex-wrap:wrap }
 .sf .sf-props { margin-bottom:8px; align-items:end }
 .sf .sf-props label { font-size:12px; color:#4f6083; font-weight:600; flex-direction:column; align-items:start; gap:4px }
@@ -30,3 +27,12 @@
 .sf .sf-dims label { flex-wrap:nowrap }
 .sf .sf-dims input { flex:none }
 .sf .sf-plugs select { width:calc(100% - 20px); min-width:0 }
+.sf .sf-model { width:13em }
+.sf .sf-transfer button { font-size:14px; color:#4634ab; background:#f2efff }
+.sf .sf-transfer .sf-row select { flex:0 1 13em }
+.sf .sf-transfer small,.sf .sf-transfer output { display:block; margin-top:8px }
+.sf .sf-transfer output { color:#087568; font-size:14px }
+.sf .sf-transfer output.sf-error { color:#923305 }
+.sf .sf-text { border:0; margin:0 }
+.sf .sf-text textarea { width:100%; display:block; font:14px/1.4 monospace; padding:7px; border:1px solid var(--line);
+  color:var(--ink); border-radius:8px; margin-bottom:8px; resize:vertical }

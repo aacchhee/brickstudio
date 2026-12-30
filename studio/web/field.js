@@ -33,8 +33,8 @@ const SimField = (() => {
   const blocked=()=>simText('Move the robot off the wall.','Flytt roboten bort fra veggen.',
     'Отодвиньте робота от стены.','Bewege den Roboter von der Wand weg.');
   const preset=name=>({...standard(),...clone(layouts[name]),layout:name});
-  let setup=preset('track'), selected=-1, zoom=1, host, changed, svg, properties, notice;
-  let frame, frames, at=0, drag=null;
+  let setup=preset('track'), selected=-1, zoom=1, host, changed, properties, notice;
+  let mat, view, waiting, frame, frames, at=0;
   const target=()=>setup.items[selected]||setup;
 
   function check(c) {
@@ -107,153 +107,57 @@ const SimField = (() => {
     return el('label','',label,box);
   }
 
-  // Preview the ruler before a run. During replay the length always comes
-  // from the same sensor sample that the program received on the worker.
-  function ruler() {
-    if (!setup.sensors.some(kind=>kind==='ultrasonic'||kind==='infrared')) return null;
-    const theta=setup.heading*Math.PI/180, dx=Math.cos(theta), dy=Math.sin(theta);
-    const x=setup.x+setup.rangeOffset*dx, y=setup.y+setup.rangeOffset*dy;
-    let hit=Infinity;
-    function edge(start,other,direction,slope,side,low,high) {
-      if (Math.abs(direction)<1e-12) return;
-      const d=(side-start)/direction, cross=other+d*slope;
-      if (d>=0 && cross>=low && cross<=high) hit=Math.min(hit,d);
-    }
-    function bounds(cx,cy,w,h) {
-      for (const sign of [-1,1]) {
-        edge(x,y,dx,dy,cx+sign*w/2,cy-h/2,cy+h/2);
-        edge(y,x,dy,dx,cy+sign*h/2,cx-w/2,cx+w/2);
+  // The simulation tab can start hidden. Wait for real dimensions before
+  // handing the surface to JSXGraph. The shared board owns subsequent resizes.
+  function startBoard() {
+    if (view) return;
+    if (!mat.clientWidth || !mat.clientHeight) {
+      if (!waiting) {
+        waiting=new ResizeObserver(startBoard);
+        waiting.observe(mat);
       }
+      return;
     }
-    bounds(width/2,height/2,width,height);
-    for (const item of setup.items) if (item.type==='wall') bounds(item.x,item.y,item.w,item.h);
-    return Math.round(hit);
-  }
-
-  function robot() {
-    const {diameter,spacing,rangeOffset,colorOffset,sideOffset,sensors}=setup;
-    const tyre=setup.model==='bobb3e'?126:Math.max(52,diameter);
-    const wheels=[-1,1].map(side=>`<g transform="translate(0 ${side*spacing/2})">
-      <rect x="${-tyre/2}" y="-13" width="${tyre}" height="26" rx="8" fill="url(#sfTyre)" stroke="#111827" stroke-width="4"/>
-    </g>`).join('');
-    const count=sensors.filter(s=>s==='color').length;
-    const spots=Array.from({length:count},(_,i)=>`<g transform="translate(${colorOffset} ${sideOffset+(i-(count-1)/2)*64})">
-      <circle r="10" fill="#fa4242" stroke="#fff" stroke-width="4"/><circle r="3" fill="#fff"/>
-    </g>`).join('');
-    const nose=sensors.includes('touch')?
-      `<path d="M${radius(setup)-5} -26v52" stroke="#e03136" stroke-width="10" stroke-linecap="round"/>`:'';
-    const range=sensors.some(s=>s==='ultrasonic'||s==='infrared')?
-      `<g transform="translate(${rangeOffset} 0)"><rect x="-26" y="-26" width="25" height="52" rx="6"
-       fill="#dfe7f2" stroke="#4c5f78" stroke-width="4"/><path d="M-4 -18v10 M-4 8v10"
-       stroke="#233246" stroke-width="10" stroke-linecap="round"/></g>`:'';
-    return `<g class="sf-robot" data-object="-1">
-      <circle class="sf-halo" r="${radius(setup)}" fill="transparent" stroke-width="5"/>
-      <rect x="-33" y="${-spacing/2}" width="66" height="${spacing}" fill="#9baec5" rx="10"/>
-      ${wheels}
-      <rect x="-66" y="-41" width="122" height="82" rx="16" fill="#dae1e8" stroke="#42536b" stroke-width="5"/>
-      <rect x="-58" y="-34" width="106" height="68" rx="10" fill="#fff"/>
-      <rect x="-52" y="-28" width="54" height="55" rx="7" fill="#26364b"/>
-      <rect x="-46" y="-20" width="40" height="40" rx="2" fill="#c3d7af"/>
-      <path d="M-32 -12l13 12-13 12" fill="none" stroke="#173c45" stroke-linecap="round" stroke-width="6"/>
-      <path d="M10 0h32 M26 -16v32" stroke="#a2afbe" stroke-width="13" stroke-linecap="round"/>
-      <circle cx="26" r="7" fill="#0c996b" stroke="white" stroke-width="2"/>
-      ${nose}${range}${spots}
-    </g>`;
-  }
-
-  function itemShape(item,i) {
-    const {x,y,w,h,type,color}=item, solid=type==='wall';
-    const edge=solid?'#a63626':color===6?'#b4c4d7':paint[color];
-    const tile=Math.min(50,w,h);
-    const studs=solid?`<rect transform="translate(${w%tile/2} ${h%tile/2}) scale(${tile/50})"
-      width="${Math.floor(w/tile)*50}" height="${Math.floor(h/tile)*50}" fill="url(#sfStuds)"/>`:'';
-    return `<g data-object="${i}" transform="translate(${x-w/2} ${y-h/2})">
-      <rect width="${w}" height="${h}" rx="${solid?6:1}" stroke-width="3" stroke="${edge}"
-        fill="${solid?'#e86146':paint[color]}"/>${studs}
-      <rect x="-9" y="-9" width="${w+18}" height="${h+18}" rx="10" fill="transparent"
-        stroke="${selected===i?'#5742c6':'none'}" stroke-width="5" stroke-dasharray="12 7"/>
-    </g>`;
+    waiting?.disconnect();
+    waiting=null;
+    view=JXG.RobotField.createBoard(mat,{
+      setup:clone(setup),cm:choice('cm'),editable:'all',
+      onSelect(index) {
+        selected=index;
+        inspect();
+      },
+      onMove(index,x,y) {
+        if (selected!==index) {
+          selected=index;
+          inspect();
+        }
+        Object.assign(target(),{x,y});
+        update();
+      }
+    });
+    draw();
+    setZoom();
   }
 
   function draw() {
-    if (!svg) return;
-    // Only checked numeric dimensions and palette colours enter the illustration.
-    const objects=setup.items.map((item,i)=>({item,i})).sort((a,b)=>
-      Number(a.item.type==='wall')-Number(b.item.type==='wall'));
-    svg.innerHTML=`<defs>
-      <pattern id="sfGrid" width="100" height="100" patternUnits="userSpaceOnUse">
-        <path d="M100 0H0V100" fill="none" stroke="#d5dee8" stroke-width="3"/>
-        <circle cx="50" cy="50" r="2.5" fill="#d1daea"/>
-      </pattern>
-      <pattern id="sfStuds" width="50" height="50" patternUnits="userSpaceOnUse">
-        <circle cx="25" cy="28" r="15" fill="#ba422d"/>
-        <circle cx="25" cy="24" r="15" fill="#ff8463" stroke="#d44930" stroke-width="2"/>
-      </pattern>
-      <pattern id="sfTyre" width="10" height="10" patternUnits="userSpaceOnUse">
-        <rect width="10" height="10" fill="#283343"/>
-        <path d="M3 0v10" stroke="#546176" stroke-width="4"/>
-      </pattern>
-    </defs>
-    <rect width="${width}" height="${height}" fill="url(#sfGrid)"/>
-    <path d="M40 664v22 M40 675h100 M140 664v22" stroke="#546480" stroke-width="5"/>
-    <text x="158" y="687" font-size="34" font-weight="600" fill="#546480">10 ${choice('cm')}</text>
-    ${objects.map(({item,i})=>itemShape(item,i)).join('')}
-    <g class="sf-sight">
-      <path stroke="#007b85" stroke-width="7" stroke-dasharray="14 11"/>
-      <circle r="9" fill="#007b85" stroke="white" stroke-width="4"/>
-      <g><rect x="-88" y="-33" width="176" height="66" rx="25" fill="#006972"/>
-      <text fill="white" y="13" font-size="39" text-anchor="middle" font-weight="700"></text></g>
-    </g>
-    <g class="sf-trail" fill="none" stroke="white" stroke-width="15" stroke-linejoin="round">
-      <polyline id="sfTrail"/>
-      <use href="#sfTrail" stroke="#5742c6" stroke-width="9"/>
-    </g>
-    ${robot()}`;
+    view?.setSetup(clone(setup),selected);
     position();
   }
-
   function position() {
-    const {x,y,heading,contact}=frame||setup;
-    const body=svg.querySelector('.sf-robot');
-    body.setAttribute('transform',`translate(${x} ${y}) rotate(${heading})`);
-    body.querySelector('circle').setAttribute('stroke',contact||overlap(setup)?'#ec4326':
-      selected===-1&&!frame?'#5742c6':'none');
-    const trail=svg.querySelector('#sfTrail');
-    if (frame) {
-      const points=[];
+    const trail=[];
+    if (view && frame) {
       for (let i=0;i<=at;i++) {
         const p=frames[i][1];
-        if (!i || i===at || Math.hypot(p.x-points.at(-1)[0],p.y-points.at(-1)[1])>3) points.push([p.x,p.y]);
+        if (!i || i===at || Math.hypot(p.x-trail.at(-1)[0],p.y-trail.at(-1)[1])>3) trail.push([p.x,p.y]);
       }
-      trail.setAttribute('points',points.join(' '));
-    } else trail.removeAttribute('points');
-    const range=frame?frame.range:ruler(), sight=svg.querySelector('.sf-sight');
-    sight.style.display=range==null?'none':'';
-    if (range!=null) {
-      const offset=setup.rangeOffset;
-      const theta=heading*Math.PI/180, dx=Math.cos(theta), dy=Math.sin(theta);
-      const end=offset+range, mid=offset+range/2;
-      sight.querySelector('path').setAttribute('d',`M${x+offset*dx} ${y+offset*dy}l${dx*range} ${dy*range}`);
-      sight.querySelector('circle').setAttribute('cx',x+end*dx);
-      sight.querySelector('circle').setAttribute('cy',y+end*dy);
-      // Keep the reading beside the ray even when it points up the mat.
-      const label=(side,shift=0)=>[clamp(x+(mid+shift)*dx-side*dy,94,width-94),
-        clamp(y+(mid+shift)*dy+side*dx,40,height-40)];
-      const places=[label(-160),label(160),label(-160,-170),label(160,-170),label(-160,170),label(160,170)];
-      const clear=([a,b])=>Math.hypot(a-x,b-y)>radius(setup)+70 &&
-        !setup.items.some(o=>Math.abs(o.x-a)<o.w/2+92 && Math.abs(o.y-b)<o.h/2+38);
-      const [labelX,labelY]=places.find(clear)||places[0];
-      sight.querySelector('g').setAttribute('transform',`translate(${labelX} ${labelY})`);
-      const port=setup.sensors.indexOf('infrared')+1;
-      const ir=frame?frame.sensors['proximity'+port]:Math.min(100,Math.round(range/7));
-      sight.querySelector('text').textContent=setup.sensors.includes('ultrasonic')?
-        range/10+' '+choice('cm'):'IR '+ir;
     }
-    notice.textContent=overlap(setup)?blocked():contact?
+    view?.show(frame??null,trail);
+    notice.textContent=overlap(setup)?blocked():frame?.contact?
       simText('Contact','Kontakt','Контакт','Kontakt'):'';
   }
   function render(result,time) {
-    if (!svg) return;
+    if (!mat) return;
+    const previous=frame;
     frames=result?.field;
     frame=null;
     if (frames?.length) {
@@ -266,7 +170,7 @@ const SimField = (() => {
       at=low;
       frame=frames[at][1];
     }
-    position();
+    if (frame!==previous) position();
   }
 
   function extent(obj) {
@@ -370,7 +274,7 @@ const SimField = (() => {
     update();
   }
 
-  function controls() {
+  function controls(details) {
     const names=labels();
     const layoutsMenu=menu(simText('Start on','Start på','Трасса','Strecke'),
       Object.keys(layouts).map(k=>[k,names[k]]),setup.layout,key=>{
@@ -394,67 +298,24 @@ const SimField = (() => {
       b.disabled=setup.items.length>=24;
       return b;
     });
-    return row(layoutsMenu,...addButtons,back,zoomTools);
+    return row(layoutsMenu,robotMenu(details),...addButtons,back,zoomTools);
   }
   function setZoom() {
-    svg.style.width=zoom*100+'%';
-    const viewport=svg.parentNode;
+    mat.style.width=zoom*100+'%';
+    view?.resize();
+    const viewport=mat.parentNode;
     const obj=selected<0&&frame?frame:target();
-    viewport.scrollLeft=svg.clientWidth*obj.x/width-viewport.clientWidth/2;
-    viewport.scrollTop=svg.clientHeight*obj.y/height-viewport.clientHeight/2;
+    viewport.scrollLeft=mat.clientWidth*obj.x/width-viewport.clientWidth/2;
+    viewport.scrollTop=mat.clientHeight*obj.y/height-viewport.clientHeight/2;
     const [minus,plus]=host.querySelectorAll('.sf-zoom button');
     minus.disabled=zoom===1;
     plus.disabled=zoom===3;
   }
 
-  function interactions() {
-    const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-    // Chromium can start scrolling even on an SVG group with touch-action:none.
-    // Allow panning the mat and page everywhere outside the movable objects.
-    svg.addEventListener('touchstart',e=>{
-      if (e.cancelable&&e.target.closest('[data-object]')) e.preventDefault();
-    },{passive:false});
-    svg.onpointerdown=e=>{
-      const hit=e.target.closest('[data-object]');
-      if (!hit || drag || e.button!==0) return;
-      selected=Number(hit.dataset.object);
-      const start=point(e), obj=selected<0&&frame?frame:target();
-      drag={id:e.pointerId,x:start.x-obj.x,y:start.y-obj.y};
-      svg.setPointerCapture(e.pointerId);
-      if (e.pointerType!=='touch') draw();
-      inspect();
-    };
-    svg.onpointermove=e=>{
-      if (e.pointerId!==drag?.id) return;
-      const obj=target(), p=point(e);
-      obj.x=Math.round((p.x-drag.x)/5)*5;
-      obj.y=Math.round((p.y-drag.y)/5)*5;
-      update();
-    };
-    svg.onlostpointercapture=svg.onpointerup=svg.onpointercancel=e=>{
-      if (drag?.id===e.pointerId) {
-        drag=null;
-        if (e.pointerType==='touch') draw();
-      }
-    };
-    svg.onkeydown=e=>{
-      const direction={ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]}[e.key];
-      if (!direction) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const obj=target(), step=e.shiftKey?1:10;
-      obj.x+=direction[0]*step;
-      obj.y+=direction[1]*step;
-      update();
-    };
-  }
-
-  function hardware(details) {
+  function robotMenu(details) {
     const modelNames=Object.keys(sizes).map(id=>PortProfiles.find(p=>p.id===id)).filter(p=>p?.drive);
     const names=modelNames.map(p=>[p.id,p.names[['en','nb','ru','de'].indexOf(language)]]);
-    const mount=simText('Wheel ports','Hjulporter','Порты колёс','Radanschlüsse');
-    const program=simText('As programmed','Som programmert','Как в программе','Wie im Programm');
-    const selectModel=menu(t('wireModel'),[['',t('wireNoModel')],...names],setup.model,id=>{
+    const selectModel=menu(t('wireModel'),[['',simText('Default robot','Standardrobot','Обычный робот','Standardroboter')],...names],setup.model,id=>{
       const model=modelNames.find(p=>p.id===id);
       const settings=standard();
       if (model) {
@@ -466,9 +327,15 @@ const SimField = (() => {
       }
       Object.assign(setup,settings);
       hardware(details);
-      details.querySelector('select').focus({preventScroll:true});
       update();
     });
+    selectModel.className='sf-model';
+    return selectModel;
+  }
+
+  function hardware(details) {
+    const mount=simText('Wheel ports','Hjulporter','Порты колёс','Radanschlüsse');
+    const program=simText('As programmed','Som programmert','Как в программе','Wie im Programm');
     const ports=[['',program]];
     for (const left of 'ABCD') for (const right of 'ABCD') {
       if (left!==right) ports.push([left+right,'← '+left+'  '+right+' →']);
@@ -494,7 +361,7 @@ const SimField = (() => {
     const side=input(t('color')+' ↓'+mm,setup,'sideOffset',-100,100);
     details.replaceChildren(el('summary','',simText('Wheels and sensors','Hjul og sensorer',
       'Колёса и датчики','Räder und Sensoren')),
-      row(selectModel,pair,sign),el('div','sf-dims',size,spacing),
+      row(pair,sign),el('div','sf-dims',size,spacing),
       el('div','sf-dims sf-plugs',...plugs),el('div','sf-dims',range,ahead,side),
       el('small','',simText('Offsets from the axle, forward → and right ↓. Approximate model sizes.',
         'Fra akselen, frem → og til høyre ↓. Omtrentlige mål.',
@@ -502,29 +369,124 @@ const SimField = (() => {
         'Abstand von der Achse nach vorn → und rechts ↓. Ungefähre Abmessungen.')));
   }
 
+  // Only the course and (optionally) the virtual robot cross the file boundary.
+  // The current program, physical port map and recordings stay in the editor.
+  function transfer() {
+    const limit=64*1024;
+    const title=simText('Share a field · JSON','Del en bane · JSON','Обмен полями · JSON','Feld teilen · JSON');
+    const previous=host.querySelector('.sf-transfer');
+    const fold=el('details','sf-transfer',el('summary','',title));
+    fold.open=!!previous?.open;
+    const file=el('input');
+    file.type='file';
+    file.accept='.json,application/json';
+    file.hidden=true;
+    const state=el('output');
+    state.setAttribute('role','status');
+    const report=(message,error=false)=>{
+      state.classList.toggle('sf-error',error);
+      state.textContent=message;
+    };
+    const bad=()=>report(simText('Choose a valid field JSON file.','Velg en gyldig JSON-fil for banen.',
+      'Выберите корректный JSON-файл поля.','Wähle eine gültige JSON-Datei für das Feld.'),true);
+    const scope=menu(simText('Save','Lagre','Сохранить','Speichern'),[
+      ['field',simText('Field only','Bare banen','Только поле','Nur Feld')],
+      ['setup',simText('Full setup','Hele oppsettet','Полная настройка','Kompletter Aufbau')]
+    ],previous?.querySelector('select').value||'field',()=>report(''));
+    const hint=el('small','',simText(
+      'Both include the start. Only a full setup changes your robot.',
+      'Begge tar med startpunktet. Bare hele oppsettet bytter roboten din.',
+      'В обоих вариантах есть старт. Только полная настройка меняет робота.',
+      'Beide enthalten den Start. Nur der komplette Aufbau ändert deinen Roboter.'));
+    function apply(text) {
+      if (text.length>limit) return bad();
+      try {
+        const data=JSON.parse(text.replace(/^\uFEFF/,''));
+        load(JXG.RobotField.decode(data,clone(setup)));
+      } catch (error) {
+        if (error.message===blocked()) report(blocked(),true);
+        else bad();
+        return;
+      }
+      changed();
+      const fresh=host.querySelector('.sf-transfer');
+      fresh.querySelector('output').textContent=simText('Field opened','Banen er åpnet','Поле открыто','Feld geöffnet');
+      fresh.querySelector('summary').focus({preventScroll:true});
+    }
+    file.onchange=async()=>{
+      const chosen=file.files[0];
+      file.value='';
+      if (!chosen) return;
+      if (chosen.size>limit) return bad();
+      try {
+        const text=await chosen.text();
+        if (host.contains(file)) apply(text);
+      } catch { bad(); }
+    };
+    function encode() {
+      try { return JSON.stringify(JXG.RobotField.encode(config(),scope.value==='field'),null,2); }
+      catch (error) { report(error.message===blocked()?blocked():invalid(),true); }
+    }
+    const open=button(simText('Open JSON','Åpne JSON','Открыть JSON','JSON öffnen'),()=>file.click());
+    const save=button(simText('Save JSON','Lagre JSON','Сохранить JSON','JSON speichern'),()=>{
+      const text=encode();
+      if (!text) return;
+      const link=el('a');
+      link.download=scope.value==='field'?'brick-field.json':'brick-setup.json';
+      link.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      report(link.download);
+    });
+    // The installed apps have no JSON save dialog. Keep a local text transfer
+    // available there and in browsers where clipboard access is disabled.
+    const native=!!(window.mobile||window.studioCore);
+    const text=el('textarea');
+    Object.assign(text,{rows:4,spellcheck:false,maxLength:limit,ariaLabel:title});
+    const copy=button(simText('Copy JSON','Kopier JSON','Копировать JSON','JSON kopieren'),async()=>{
+      const data=encode();
+      if (!data) return;
+      text.value=data;
+      try {
+        await navigator.clipboard.writeText(data);
+        report(t('wireCopied'));
+      } catch {
+        text.focus();
+        text.select();
+        report(t('wireSelect'));
+      }
+    });
+    const use=button(simText('Use pasted JSON','Bruk innlimt JSON','Загрузить из текста','Eingefügtes JSON verwenden'),
+      ()=>apply(text.value));
+    const manual=el('details','sf-text',el('summary','',simText('Copy or paste','Kopier eller lim inn',
+      'Копировать или вставить','Kopieren oder einfügen')),text,row(copy,use));
+    manual.open=native;
+    fold.append(row(scope,...(native?[]:[save]),file,open),hint,manual,state);
+    return fold;
+  }
+
   function build() {
     if (!host) return;
-    drag=null;
+    waiting?.disconnect();
+    view?.destroy();
+    waiting=view=null;
     const hint=simText('Drag the robot, walls and strips. Distances are estimates.',
       'Dra roboten, veggene og stripene. Avstandene er omtrentlige.',
       'Перемещайте робота, стены и полосы. Расстояния приблизительные.',
       'Ziehe den Roboter, Wände und Streifen. Abstände sind Schätzwerte.');
-    const details=el('details');
-    details.open=!!host.querySelector('details[open]');
+    const details=el('details','sf-hardware');
+    details.open=!!host.querySelector('.sf-hardware[open]');
     hardware(details);
-    svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
-    svg.setAttribute('viewBox',`0 0 ${width} ${height}`);
-    svg.setAttribute('tabindex','0');
-    svg.setAttribute('aria-label',hint);
+    mat=el('div','sf-mat');
+    mat.tabIndex=0;
+    mat.setAttribute('aria-label',hint);
     properties=row();
     properties.classList.add('sf-props');
     notice=el('b','sf-notice');
     notice.setAttribute('role','status');
-    host.replaceChildren(controls(),el('div','sf-view',svg),notice,properties,el('small','',hint),details);
-    interactions();
+    host.replaceChildren(controls(details),el('div','sf-view',mat),notice,properties,el('small','',hint),details,transfer());
     inspect();
-    draw();
-    setZoom();
+    startBoard();
   }
 
   function mount(container,onChange) {
