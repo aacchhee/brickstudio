@@ -37,7 +37,7 @@ const SimField = (() => {
 
   function check(c) {
     const bounds=(v,min,max)=>Number.isFinite(v) && v>=min && v<=max;
-    if (!c || !Object.hasOwn(layouts,c.layout) || typeof c.layout!=='string' ||
+    if (!c || typeof c.layout!=='string' || !Object.hasOwn(layouts,c.layout) ||
         typeof c.model!=='string' || c.model && !Object.hasOwn(sizes,c.model) ||
         typeof c.ports!=='string' || c.ports && (!/^[A-D]{2}$/.test(c.ports) || c.ports[0]===c.ports[1]) ||
         ![-1,1].includes(c.sign) || !bounds(c.spacing,60,250) || !bounds(c.diameter,20,120) ||
@@ -93,11 +93,11 @@ const SimField = (() => {
   function input(label,obj,key,min,max,scale=1) {
     const box=el('input');
     Object.assign(box,{type:'number',inputMode:'decimal',value:obj[key]/scale,
-      min:min/scale,max:max/scale,step:scale===10?.1:1,ariaLabel:label});
+      min:min/scale,max:max/scale,step:scale===10 ? .1 : 1,ariaLabel:label});
     box.dataset.value=key;
     box.onchange=()=>{
       if (Number.isFinite(box.valueAsNumber)) {
-        obj[key]=clamp(Math.round(box.valueAsNumber*scale*10)/10,min,max);
+        obj[key]=clamp(Math.round(box.valueAsNumber*scale*10)/10,Number(box.min)*scale,Number(box.max)*scale);
         update();
       }
       box.value=obj[key]/scale;
@@ -162,9 +162,12 @@ const SimField = (() => {
   function itemShape(item,i) {
     const {x,y,w,h,type,color}=item, solid=type==='wall';
     const edge=solid?'#a63626':color===6?'#b4c4d7':paint[color];
+    const tile=Math.min(50,w,h);
+    const studs=solid?`<rect transform="translate(${w%tile/2} ${h%tile/2}) scale(${tile/50})"
+      width="${Math.floor(w/tile)*50}" height="${Math.floor(h/tile)*50}" fill="url(#sfStuds)"/>`:'';
     return `<g data-object="${i}" transform="translate(${x-w/2} ${y-h/2})">
       <rect width="${w}" height="${h}" rx="${solid?6:1}" stroke-width="3" stroke="${edge}"
-        fill="${solid?'url(#sfStuds)':paint[color]}"/>
+        fill="${solid?'#e86146':paint[color]}"/>${studs}
       <rect x="-9" y="-9" width="${w+18}" height="${h+18}" rx="10" fill="transparent"
         stroke="${selected===i?'#5742c6':'none'}" stroke-width="5" stroke-dasharray="12 7"/>
     </g>`;
@@ -181,7 +184,6 @@ const SimField = (() => {
         <circle cx="50" cy="50" r="2.5" fill="#d1daea"/>
       </pattern>
       <pattern id="sfStuds" width="50" height="50" patternUnits="userSpaceOnUse">
-        <rect width="50" height="50" fill="#e86146"/>
         <circle cx="25" cy="28" r="15" fill="#ba422d"/>
         <circle cx="25" cy="24" r="15" fill="#ff8463" stroke="#d44930" stroke-width="2"/>
       </pattern>
@@ -200,7 +202,10 @@ const SimField = (() => {
       <g><rect x="-88" y="-33" width="176" height="66" rx="25" fill="#006972"/>
       <text fill="white" y="13" font-size="39" text-anchor="middle" font-weight="700"></text></g>
     </g>
-    <polyline class="sf-trail" stroke="#5742c6" stroke-width="9" fill="none" stroke-linejoin="round"/>
+    <g class="sf-trail" fill="none" stroke="white" stroke-width="15" stroke-linejoin="round">
+      <polyline id="sfTrail"/>
+      <use href="#sfTrail" stroke="#5742c6" stroke-width="9"/>
+    </g>
     ${robot()}`;
     position();
   }
@@ -211,7 +216,7 @@ const SimField = (() => {
     body.setAttribute('transform',`translate(${x} ${y}) rotate(${heading})`);
     body.querySelector('circle').setAttribute('stroke',contact||overlap(setup)?'#ec4326':
       selected===-1&&!frame?'#5742c6':'none');
-    const trail=svg.querySelector('.sf-trail');
+    const trail=svg.querySelector('#sfTrail');
     if (frame) {
       const points=[];
       for (let i=0;i<=at;i++) {
@@ -229,10 +234,18 @@ const SimField = (() => {
       sight.querySelector('path').setAttribute('d',`M${x+offset*dx} ${y+offset*dy}l${dx*range} ${dy*range}`);
       sight.querySelector('circle').setAttribute('cx',x+end*dx);
       sight.querySelector('circle').setAttribute('cy',y+end*dy);
-      const yOffset=y+mid*dy>180?-130:130;
-      const labelX=clamp(x+mid*dx,90,width-90), labelY=clamp(y+mid*dy+yOffset,40,height-40);
+      // Keep the reading beside the ray even when it points up the mat.
+      const label=(side,shift=0)=>[clamp(x+(mid+shift)*dx-side*dy,94,width-94),
+        clamp(y+(mid+shift)*dy+side*dx,40,height-40)];
+      const places=[label(-160),label(160),label(-160,-170),label(160,-170),label(-160,170),label(160,170)];
+      const clear=([a,b])=>Math.hypot(a-x,b-y)>radius(setup)+70 &&
+        !setup.items.some(o=>Math.abs(o.x-a)<o.w/2+92 && Math.abs(o.y-b)<o.h/2+38);
+      const [labelX,labelY]=places.find(clear)||places[0];
       sight.querySelector('g').setAttribute('transform',`translate(${labelX} ${labelY})`);
-      sight.querySelector('text').textContent=range/10+' '+choice('cm');
+      const port=setup.sensors.indexOf('infrared')+1;
+      const ir=frame?frame.sensors['proximity'+port]:Math.min(100,Math.round(range/7));
+      sight.querySelector('text').textContent=setup.sensors.includes('ultrasonic')?
+        range/10+' '+choice('cm'):'IR '+ir;
     }
     notice.textContent=overlap(setup)?blocked():contact?
       simText('Contact','Kontakt','Контакт','Kontakt'):'';
@@ -265,6 +278,7 @@ const SimField = (() => {
     setup.x=clamp(setup.x,r,width-r);
     setup.y=clamp(setup.y,r,height-r);
     setup.rangeOffset=Math.min(setup.rangeOffset,r);
+    Object.assign(host.querySelector('[data-value=rangeOffset]'),{max:r,value:setup.rangeOffset});
     frame=frames=null;
     draw();
     changed();
@@ -289,10 +303,11 @@ const SimField = (() => {
       selected=+value;
       inspect();
       draw();
-      properties.firstChild.focus({preventScroll:true});
+      properties.querySelector('.sf-picker').focus({preventScroll:true});
     });
     picker.className='sf-picker';
-    properties.replaceChildren(picker,input('X · '+cm,obj,'x',rx,width-rx,10),
+    const start=simText('Start','Start','Старт','Start');
+    properties.replaceChildren(obj===setup?el('label','',start,picker):picker,input('X · '+cm,obj,'x',rx,width-rx,10),
       input('Y · '+cm,obj,'y',ry,height-ry,10));
     if (obj===setup) {
       const rotate=angle=>{
@@ -337,11 +352,15 @@ const SimField = (() => {
   function add(type) {
     if (setup.items.length>=24) return;
     const obj=type==='wall'?wall(1180,360,100,240):strip(1180,360,50,320,5);
-    for (let x=1180;x>=100;x-=120) {
-      if (Math.abs(setup.x-x)<radius(setup)+obj.w/2 ||
-          setup.items.some(i=>Math.abs(i.x-x)<(i.w+obj.w)/2)) continue;
-      obj.x=x;
-      break;
+    // Prefer free space, even on a mat with long horizontal strips.
+    search: for (const y of [360,180,540]) {
+      for (let x=1280;x>=100;x-=120) {
+        if (Math.abs(setup.x-x)<radius(setup)+obj.w/2 && Math.abs(setup.y-y)<radius(setup)+obj.h/2 ||
+            setup.items.some(i=>Math.abs(i.x-x)<(i.w+obj.w)/2 && Math.abs(i.y-y)<(i.h+obj.h)/2)) continue;
+        obj.x=x;
+        obj.y=y;
+        break search;
+      }
     }
     setup.items.push(obj);
     selected=setup.items.length-1;
@@ -388,6 +407,11 @@ const SimField = (() => {
 
   function interactions() {
     const point=e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    // Chromium can start scrolling even on an SVG group with touch-action:none.
+    // Allow panning the mat and page everywhere outside the movable objects.
+    svg.addEventListener('touchstart',e=>{
+      if (e.cancelable&&e.target.closest('[data-object]')) e.preventDefault();
+    },{passive:false});
     svg.onpointerdown=e=>{
       const hit=e.target.closest('[data-object]');
       if (!hit || drag || e.button!==0) return;
@@ -395,7 +419,7 @@ const SimField = (() => {
       const start=point(e), obj=selected<0&&frame?frame:target();
       drag={id:e.pointerId,x:start.x-obj.x,y:start.y-obj.y};
       svg.setPointerCapture(e.pointerId);
-      draw();
+      if (e.pointerType!=='touch') draw();
       inspect();
     };
     svg.onpointermove=e=>{
@@ -406,7 +430,10 @@ const SimField = (() => {
       update();
     };
     svg.onlostpointercapture=svg.onpointerup=svg.onpointercancel=e=>{
-      if (drag?.id===e.pointerId) drag=null;
+      if (drag?.id===e.pointerId) {
+        drag=null;
+        if (e.pointerType==='touch') draw();
+      }
     };
     svg.onkeydown=e=>{
       const direction={ArrowUp:[0,-1],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowRight:[1,0]}[e.key];
@@ -460,7 +487,7 @@ const SimField = (() => {
     const plugs=setup.sensors.map((d,i)=>el('label','',String(i+1),
       menu(t('port')+' '+(i+1),devicesMenu,d,value=>{ setup.sensors[i]=value; update(); })));
     const range=input(simText('Range sensor →','Avstandssensor →','Дальномер →','Abstandssensor →')+mm,
-      setup,'rangeOffset',0,80);
+      setup,'rangeOffset',0,radius(setup));
     const ahead=input(t('color')+' →'+mm,setup,'colorOffset',-150,150);
     const side=input(t('color')+' ↓'+mm,setup,'sideOffset',-100,100);
     details.replaceChildren(el('summary','',simText('Wheels and sensors','Hjul og sensorer',
@@ -476,10 +503,10 @@ const SimField = (() => {
   function build() {
     if (!host) return;
     drag=null;
-    const hint=simText('Drag the robot, walls and strips. Test on a real robot too.',
-      'Dra roboten, veggene og stripene. Prøv også på en ekte robot.',
-      'Перемещайте робота, стены и полосы. Проверьте на настоящем роботе.',
-      'Ziehe den Roboter, Wände und Streifen. Teste auch am echten Roboter.');
+    const hint=simText('Drag the robot, walls and strips. Distances are estimates.',
+      'Dra roboten, veggene og stripene. Avstandene er omtrentlige.',
+      'Перемещайте робота, стены и полосы. Расстояния приблизительные.',
+      'Ziehe den Roboter, Wände und Streifen. Abstände sind Schätzwerte.');
     const details=el('details');
     details.open=!!host.querySelector('details[open]');
     hardware(details);

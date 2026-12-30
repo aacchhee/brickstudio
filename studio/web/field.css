@@ -10,7 +10,7 @@
 .sf .sf-view { width:100%; aspect-ratio:1400/720; overflow:auto; overscroll-behavior:contain; margin:10px 0;
   border:2px solid #bbc8d7; border-radius:14px; background:#f9fbfd; box-shadow:inset 0 2px 4px #3e49710d }
 .sf .sf-view svg { display:block; user-select:none; -webkit-user-select:none }
-.sf .sf-view [data-object] { cursor:grab; touch-action:none }
+.sf .sf-view [data-object],.sf .sf-view [data-object] * { cursor:grab; touch-action:none }
 .sf .sf-view [data-object]:active { cursor:grabbing }
 .sf .sf-trail,.sf .sf-sight { pointer-events:none }
 .sf .sf-robot { filter:drop-shadow(0 5px 5px #16275035) }
