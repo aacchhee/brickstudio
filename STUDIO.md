@@ -14,6 +14,8 @@ A student can start with blocks on an Android tablet, convert the lesson to Pyth
 
 Save Python lesson files as UTF-8 and keep them within 40,000 characters. A file saved from a program put aside can include all its blocks and tabs. The editor accepts up to 5,242,880 characters for this format. If a draft is too large to export as Python, **Save code** saves a Brick Studio file ending in `-studio.py`. Use **Open code** to recover the draft and shorten it before exporting to other Python editors. Windows and Android refuse oversized files and invalid UTF-8 before replacing the editor text. If a file is refused, keep the original and use a separate copy to change its encoding or shorten it.
 
+Open **Menu → Simulator** to [try a moving obstacle, inspect wheel travel, replay a CSV or drive on a field](classroom/SIMULATOR.md). Save a named scenario separately from the lesson.
+
 ### Work across languages
 
 Choose **English**, **Norsk bokmål**, **Русский** or **Deutsch** in the toolbar or the compact Menu. The choice stays on the device. The left categories, block labels, menus, examples menu, simulation controls, warnings and app prompts change language. The program, variable names, student text, comments and Python keywords stay as written. File and permission dialogs use the operating system language. Python's own message can appear in English below an uncommon problem.
