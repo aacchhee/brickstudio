@@ -82,7 +82,7 @@ let browser, page, file;
   const book = await context.newPage();
   try {
     await book.goto(pathToFileURL(path.resolve('dist/editor/build.html')).href);
-    await require('./test-guides.cjs')(book);
+    await require('./test-guides.cjs').smoke(book);
   } finally { await book.close(); }
   await require('./test-review.cjs')({page, click, methods});
   const dimensions = () => page.evaluate(() => {

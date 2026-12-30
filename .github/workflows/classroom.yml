@@ -7,11 +7,36 @@ on:
   pull_request:
   workflow_dispatch:
 
+concurrency:
+  group: classroom-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
+
 permissions:
   contents: read
 
 jobs:
+  # An existing PR tests the merge with its base. On API errors keep the push checks.
+  check-branch:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      pull-requests: read
+    outputs:
+      covered: ${{ steps.pr.outputs.covered }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
+              -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[].head.sha' | grep -Fx "$GITHUB_SHA"; then
+            echo "covered=true" >> "$GITHUB_OUTPUT"
+          fi
+
   offline-browser:
+    needs: check-branch
+    if: ${{ !cancelled() && needs.check-branch.outputs.covered != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -45,7 +70,21 @@ jobs:
       - run: npm --prefix studio run build
       - run: python classroom/build.py
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: npm --prefix studio test
+      - id: guides
+        continue-on-error: true
+        if: github.event_name == 'pull_request'
+        run: node studio/guide-key.cjs >> "$GITHUB_OUTPUT"
+      - name: Check for a successful full guide walk on main
+        id: passed
+        if: steps.guides.outputs.key
+        continue-on-error: true
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: studio/guide-key.cjs
+          key: ${{ steps.guides.outputs.key }}
+          lookup-only: true
+      - name: Test the editor and all unverified guides
+        run: npm --prefix studio run ${{ steps.passed.outcome == 'success' && steps.passed.outputs.cache-hit == 'true' && 'test:editor' || 'test:ci' }}
       - run: node studio/test-updates.cjs
       - run: node studio/test-starts.cjs
       - run: node classroom/test.cjs

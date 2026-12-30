@@ -42,6 +42,23 @@
   missing and retried pictures, explicit source links, language changes, step
   retention and Stop from inside the reader. No physical robot, live AI provider or real user files are needed.
 
+After staging Studio, `npm --prefix studio test` runs the editor suite and the
+full offline guide walk. Use `npm --prefix studio run test:editor` or
+`npm --prefix studio run test:guides` to repeat one suite. The editor suite
+always checks the guide reader in English, Norwegian Bokmål, Russian and
+German across phone, tablet and desktop widths. Keep the staged files
+unchanged until both suites finish.
+
+CI runs both suites in parallel against one build with
+`npm --prefix studio run test:ci`. A pull request may reuse a successful
+guide walk from main when the [guide fingerprint](studio/guide-key.cjs)
+matches exactly. It covers the staged guide sources and pictures, both reader
+pages, source links, tests, dependencies, staging scripts, workflows and
+runner versions. Only a small marker is cached. No files are restored.
+A cache miss or lookup error runs the full walk. Main, manual and release
+checks always run both suites. When adding another reader resource or test
+input, include it in the fingerprint.
+
 Run `node studio/test-guide-download.cjs` to exercise the complete staged illustration
 set through the packaged reader. It checks reuse of viewed pictures, offline
 restart, reconnect, a changed image at the same URL, cancellation, corrupt

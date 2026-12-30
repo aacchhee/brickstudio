@@ -62,7 +62,7 @@ jobs:
       - name: Test a downloaded ZIP as a standard user in a Norwegian folder
         timeout-minutes: 5
         run: ./tools/check-windows.ps1
-      - run: npm --prefix studio test
+      - run: npm --prefix studio run test:ci
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BrickStudio-Windows

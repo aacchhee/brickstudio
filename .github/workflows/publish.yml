@@ -61,10 +61,21 @@ jobs:
       - run: npm --prefix studio run build
       - run: GITHUB_SHA="$REVISION" python classroom/build.py
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: npm --prefix studio test
+      - id: guides
+        continue-on-error: true
+        if: github.event_name == 'push'
+        run: node studio/guide-key.cjs >> "$GITHUB_OUTPUT"
+      - run: npm --prefix studio run test:ci
       - run: node studio/test-updates.cjs
       - run: node studio/test-starts.cjs
       - run: node classroom/test.cjs
+      - name: Record the successful full guide walk for pull requests
+        if: steps.guides.outputs.key
+        continue-on-error: true
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: studio/guide-key.cjs
+          key: ${{ steps.guides.outputs.key }}
       - name: Stage the tested website for GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
