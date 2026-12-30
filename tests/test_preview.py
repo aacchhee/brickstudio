@@ -48,6 +48,18 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(run(source, proximity4=[[0, 70], [.8, 20], [1.1, 12]])["seconds"], 1.1)
         self.assertEqual(run(source, proximity4=70)["seconds"], 2.02)
 
+    def test_short_circuit_and_completed_motion(self):
+        source = "robot.drive_until(robot.proximity(4) < 20 or robot.timer() > 2, 0, -15)"
+        near = run(source, proximity4=[[0, 70], [1.1, 12]])
+        late = run(source, proximity4=70)
+        for result, parts in [(near, [True, None]), (late, [False, True])]:
+            tests = [row[-1] for row in result["changes"] if row[1] == "test"]
+            self.assertEqual(tests, [[False, False], parts])
+        skipped = run("if robot.pressed(1) and robot.pressed(2):\n    robot.wait(1)")
+        self.assertNotIn("touch2", skipped["observed"])
+        self.assertFalse(run("robot.drive(0, 1, 'seconds', 20)")["programStop"])
+        self.assertTrue(run("robot.start_tank(30, 30)\nrobot.wait(.1)\nrobot.stop_moving()")["programStop"])
+
     def test_wheels_and_stacks(self):
         source = """with robot.start():
     robot.wheels('A','D','turned')

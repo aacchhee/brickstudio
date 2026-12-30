@@ -66,7 +66,7 @@ const WheelStand=(()=>{
     };
     rig.onchange=()=>{
       const profile=PortProfiles.find(p=>p.id===rig.value);
-      if (profile) adjust(profile.drive.join(''),profile.front==='minus'?-1:1,SimField.sizes[rig.value][0],rig.value);
+      if (profile) adjust(profile.drive.join(''),SimField.signFor(profile),SimField.sizes[rig.value][0],rig.value);
       else if (!rig.value) adjust('',1);
       else adjust(pair(),sign());
     };
@@ -105,5 +105,10 @@ const WheelStand=(()=>{
     $('heading').textContent='▲ '+front+'  ·  '+motion+(turn?' '+choice(left>right?'right':'left'):'');
     $('flipRig').textContent=simText('Flip front','Snu fronten','Сменить перед','Front drehen');
   }
-  return {build,draw,config,load};
+  function example(id) {
+    const model=PortProfiles.find(p=>p.id===id);
+    load(model?{model:id,ports:model.drive.join(''),diameter:SimField.sizes[id][0],sign:SimField.signFor(model)}:
+      {model:'',ports:'',diameter:56,sign:1});
+  }
+  return {build,draw,config,load,example};
 })();

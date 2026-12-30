@@ -22,6 +22,8 @@ const SimField = (() => {
   // starting estimates. A tracked base is represented by equivalent wheels.
   const sizes={discovery:[56,118],endeavour:[56,102],'driving-base':[56,120],
     'simple-sugo-standard':[56,144],'simple-sugo':[56,144],bobb3e:[40,136]};
+  // BOBB3E's profile lists the drive pair. The forks define the front in STUDIO.md.
+  const signFor=model=>(model.front ?? (model.id==='bobb3e'?'minus':'plus'))==='minus'?-1:1;
   const radius=c=>Math.max(80,c.spacing/2+8);
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const overlap=c=>c.items.some(item=>item.type==='wall' &&
@@ -448,7 +450,7 @@ const SimField = (() => {
   }
 
   function hardware(details) {
-    const modelNames=PortProfiles.filter(p=>Object.hasOwn(sizes,p.id));
+    const modelNames=Object.keys(sizes).map(id=>PortProfiles.find(p=>p.id===id)).filter(p=>p?.drive);
     const names=modelNames.map(p=>[p.id,p.names[['en','nb','ru','de'].indexOf(language)]]);
     const mount=simText('Wheel ports','Hjulporter','Порты колёс','Radanschlüsse');
     const program=simText('As programmed','Som programmert','Как в программе','Wie im Programm');
@@ -458,7 +460,7 @@ const SimField = (() => {
       if (model) {
         settings.model=id;
         settings.ports=model.drive.join('');
-        settings.sign=model.front==='minus'?-1:1;
+        settings.sign=signFor(model);
         [settings.diameter,settings.spacing]=sizes[id];
         settings.sensors=['1','2','3','4'].map(port=>model.ports[port]||'');
       }
@@ -531,5 +533,5 @@ const SimField = (() => {
     host.classList.add('sf');
     build();
   }
-  return {mount,config,load,render,choose,localize:build,sizes};
+  return {mount,config,load,render,choose,localize:build,sizes,signFor};
 })();

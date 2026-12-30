@@ -7,7 +7,7 @@ const SimLab=(()=>{
     line:"for i in range(300):\n    if robot.reflection(3) < 25:\n        robot.start_tank(20, 35)\n    else:\n        robot.start_tank(35, 20)\n    robot.wait(0.02)\nrobot.stop_moving()",
     turn:"robot.drive(0, 1, 'seconds', 40)\nrobot.drive(-65, 0.6, 'seconds', 50)\nrobot.drive(0, 1, 'seconds', 40)",
     sumo:"robot.wheels('A', 'D')\nrobot.drive_until(robot.reflection(1) < 25, 0, 40)",
-    bobb3e:"robot.drive_until(robot.proximity(4) < 20 or robot.timer() > 2, 0, 30)"
+    bobb3e:"robot.drive_until(robot.proximity(4) < 20 or robot.timer() > 2, 0, -15)"
   };
   const title=()=>simText('Simulator','Simulator','Симулятор','Simulator');
   const more=()=>simText('Try more readings','Prøv flere målinger','Несколько измерений','Mehrere Messwerte');
@@ -171,10 +171,11 @@ const SimLab=(()=>{
     }
     for (const key of missing) add(simText('No matching sensor · default','Mangler sensor · standardverdi',
       'Нет датчика · по умолчанию','Kein passender Sensor · Vorgabe')+' '+SimInputs.describe(key,sensors[key]),'no');
-    for (const [at,,path,yes,op,line] of tests) {
+    for (const [at,,path,yes,op,line,parts] of tests) {
       const block=!python && editor.blockAt(path);
       const words=block ? editor.say(block) : sourceLines?.[line-1]?.trim() || pack().blocks[op]?.split('%')[0] || op;
-      add((yes?'✓ ':'× ')+choice(String(yes))+' · '+at.toFixed(2)+' '+t('second')+'\n'+words,yes?'yes':'no');
+      const sides=parts?'\n'+parts.map((part,i)=>(i?'② ':'① ')+(part===null?'—':choice(String(part)))).join('   '):'';
+      add((yes?'✓ ':'× ')+choice(String(yes))+' · '+at.toFixed(2)+' '+t('second')+'\n'+words+sides,yes?'yes':'no');
     }
     for (const text of values) add(text,'measured');
     if (driving.length) add(driving.join('   '),'driving');
@@ -269,12 +270,14 @@ const SimLab=(()=>{
       if (!name) return;
       const result=await send('convert',{source:examples[name]});
       files.add(name,()=>fill(result));
+      $('limit').value=10;
       if (name==='line'||name==='turn'||(name==='distance'&&mode==='field')) {
         select('field');
         SimField.choose(name==='distance'?'track':name);
       } else {
         select('series');
-        SimInputs.choose(({sumo:'reflection1',bobb3e:'proximity4',distance:'distance4'})[name]);
+        WheelStand.example(({sumo:'simple-sugo',bobb3e:'bobb3e'})[name]);
+        SimInputs.example(({sumo:'reflection1',bobb3e:'proximity4',distance:'distance4'})[name]);
       }
       update();
       status(t('example'));

@@ -32,6 +32,7 @@ class Preview(Simulator):
         self.truncated = False
         self.cleanup = None
         self.program_stop = False
+        self.advancing = False
 
     def record(self, *change):
         if len(self.changes) < TRACE_LIMIT:
@@ -93,7 +94,7 @@ class Preview(Simulator):
         active = len(self.running)
         super().stop(ports)
         self.sync()
-        if active and not self.running and self.cleanup is None:
+        if active and not self.running and self.cleanup is None and not self.advancing:
             self.program_stop = True
 
     def advance(self, seconds):
@@ -107,7 +108,12 @@ class Preview(Simulator):
                 running = {p: state for p, state in running.items() if state[1] != finish}
                 start = finish
             self.field.advance(end - start, running, self.wheels)
-        super().advance(seconds)
+        # Finishing a timed move is distinct from an explicit stop command.
+        self.advancing = True
+        try:
+            super().advance(seconds)
+        finally:
+            self.advancing = False
         if self.field and self.now - self.frames[-1][0] >= .009999:
             self.snapshot()
 
@@ -127,22 +133,43 @@ class Observer(Machine):
         super().__init__(program, device, seed=0)
         self.previous = {}
         self.locations = {}
+        self.first_operand = None
 
-    def decision(self, block, result):
+    def value(self, v, env):
+        result = super().value(v, env)
+        if self.first_operand is not None and v is self.first_operand:
+            self.first_result = bool(result)
+        return result
+
+    def decision(self, block, result, parts=None):
         path = getattr(block, "path", None)
         if path is None:
             return
         key = id(block)
-        if self.previous.get(key) != bool(result):
-            self.previous[key] = bool(result)
-            self.device.record("test", path, bool(result), block["op"], block.line)
+        state = (bool(result), parts)
+        if self.previous.get(key) != state:
+            self.previous[key] = state
+            self.device.record("test", path, bool(result), block["op"], block.line, parts)
 
     def evaluate(self, v, env, depth):
         block = self.at
-        result = yield from super().evaluate(v, env, depth)
-        if block and block["op"] in ("if", "if_else", "until", "drive_until", "motor_until"):
-            if v is block["args"][int(block["op"] == "motor_until")]:
-                self.decision(block, result)
+        test = block and block["op"] in ("if", "if_else", "until", "drive_until", "motor_until")
+        test = test and v is block["args"][int(block["op"] == "motor_until")]
+        parts = None
+        if test and isinstance(v, dict) and v["op"] in ("and", "or") and not self.calls(v):
+            # Machine.value is synchronous here. Observe the first operand once.
+            # A skipped sensor must never be read just to explain a decision.
+            self.first_operand = v["args"][0]
+            try:
+                result = yield from super().evaluate(v, env, depth)
+            finally:
+                self.first_operand = None
+            skipped = self.first_result == (v["op"] == "or")
+            parts = [self.first_result, None if skipped else bool(result)]
+        else:
+            result = yield from super().evaluate(v, env, depth)
+        if test:
+            self.decision(block, result, parts)
         return result
 
     def condition(self, b, env, depth=0):

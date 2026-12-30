@@ -205,6 +205,10 @@ const SimInputs = (() => {
     cursor=response=frame=null;
     build();
   }
+  function example(key) {
+    load({current:key,unit:'cm',series:{[key]:presets[key]}});
+    notify();
+  }
   function choose(key,initialValue) {
     check(keyValid(key));
     const kind=kindOf(key);
@@ -762,5 +766,5 @@ const SimInputs = (() => {
     chart?.(cursor);
     refreshValues();
   }
-  return {mount,config,load,values,markers,render,localize:()=>build(),choose,describe};
+  return {mount,config,load,values,markers,render,localize:()=>build(),choose,example,describe};
 })();

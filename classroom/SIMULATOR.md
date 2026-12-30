@@ -1,6 +1,6 @@
 # Try a lesson on the virtual EV3
 
-Open **Menu → Simulator** or choose **Simulator** on the virtual brick. You can leave the EV3 switched off. **Simulate** uses the lesson in the current Blocks or Python tab. **Editor** takes you back to the same program. Each example opens a lesson for you to change.
+Open **Menu → Simulator** or choose **Simulator** on the virtual brick. You can leave the EV3 switched off. **Simulate** uses the lesson in the current Blocks or Python tab. **Editor** takes you back to the same program. Each example opens a lesson with its own setup. Save a scenario before replacing readings you want to keep.
 
 ## Will the robot stop at exactly 5 cm?
 
@@ -27,7 +27,7 @@ The small step graph beside a fixed value takes you to its timeline. Add another
 
 Pause, drag the time slider or step to the previous and next changes. Restart replays the same run. Choose **Simulate** after changing a lesson or setup. Playback speed changes how quickly you watch. The time limit controls how many simulated seconds the program can run, up to 60.
 
-- Check the time beside a true or false test to see when it last changed. Look at the sensor reading, motor commands and named variables at that instant.
+- Check the time beside a true or false test to see when it last changed. Look at the sensor reading, motor commands and named variables at that instant. For a two-part test, ① and ② show each side. A dash means the first side decided the result and the second was skipped.
 - Switch back to **Editor** during replay to see blocks or Python lines highlighted where the simulator can identify them. More than one stack can be active. Operations at the same instant appear together.
 - The result distinguishes completion, a program stopping motors and time running out. Any motors still running at the end are switched off by the simulator. That automatic stop does not add a stop command to your lesson.
 - The log shows up to 500 events. Long runs can show a partial replay. Detailed output, field samples and program changes each have a separate 12,000-entry limit.
@@ -36,7 +36,7 @@ Pause, drag the time slider or step to the previous and next changes. Restart re
 
 Watch the yellow marks on the wheels. The triangle marks the front. The display shows shaft speed commands, encoder degrees and estimated wheel travel. One full turn of a 56 mm wheel travels about 17.6 cm on a surface with no slip. Resetting an encoder changes its zero without undoing the travel.
 
-Start with the program's wheels setting. Try swapping left and right or flipping the front on the wheel display. Compare the **Simple SuGO** and **BOBB3E** lessons with their matching wheel setups. Changing the simulated mounting leaves the program and real wiring unchanged.
+Start with the program's wheels setting. Try swapping left and right or flipping the front on the wheel display. Compare the **Simple SuGO** and **BOBB3E** lessons with their matching wheel setups. On BOBB3E the forks are the front, so the example uses negative motor speed. Changing the simulated mounting leaves the program and real wiring unchanged.
 
 ## Drive on a mat
 

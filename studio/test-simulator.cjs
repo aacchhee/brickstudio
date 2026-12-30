@@ -134,12 +134,24 @@ async function check(browser) {
   assert.equal(await page.evaluate(()=>lastResult.seconds),1.1);
   await click('simPlay');
   await page.locator('#timeline').fill('0.8');
+  assert.equal(await page.inputValue('#rig'),'bobb3e');
+  assert.match(await text('heading'),/Front −.*forward/);
+  assert.deepEqual(await page.evaluate(()=>Object.keys(SimInputs.values())),['proximity4']);
+  await click('simNext');
+  assert.match(await text('simLive'),/① true.*② —/);
   await capture('bobb3e');
+  await sample('sumo');
+  assert.equal(await page.inputValue('#rig'),'simple-sugo');
+  await click('labRun');
+  assert.equal(await page.evaluate(()=>lastResult.seconds),.84);
+  await click('simPlay');
+  await page.locator('#timeline').fill('0.65');
+  await capture('sumo');
   await page.evaluate(async()=>{ $('sample').value='touch'; await $('sample').onchange(); });
   assert.equal(await page.isVisible('#simLab'),false);
   await click('moreSim');
   assert.equal(await text('simName'),'touch.py');
-  assert.equal(methods.filter(m=>m==='simulate').length,4);
+  assert.equal(methods.filter(m=>m==='simulate').length,5);
   assert.deepEqual(errors,[]);
   console.log('Offline simulator, execution, replay, wheel stand, scenarios and field passed.');
 }
