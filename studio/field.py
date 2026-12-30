@@ -115,12 +115,24 @@ class Field:
         self.heading += turn * fraction
         return fraction == 1
 
-    def advance(self, dt, running, wheels):
-        """Integrate one interval of constant motor speed from the virtual clock."""
+    def velocity(self, running, wheels):
         left, right, sign = (*self.ports, self.sign) if self.ports else wheels
         scale = sign * 10 * pi * self.diameter / 360  # mm/s per motor speed point
         a, b = running.get(left, (0,))[0] * scale, running.get(right, (0,))[0] * scale
-        speed, rate = (a + b) / 2, (a - b) / self.spacing
+        return (a + b) / 2, (a - b) / self.spacing
+
+    def sync(self, running, wheels):
+        """A gyro-rate query immediately after a motor command sees its effect."""
+        if "gyro" in self.sensors:
+            _, rate = self.velocity(running, wheels)
+            self.rate = degrees(rate)
+            for port, kind in enumerate(self.sensors, 1):
+                if kind == "gyro":
+                    self.values[f"gyro_rate{port}"] = round(self.rate)
+
+    def advance(self, dt, running, wheels):
+        """Integrate one interval of constant motor speed from the virtual clock."""
+        speed, rate = self.velocity(running, wheels)
         before = self.heading
         # Split long steps for collision detection even with very large wheels.
         count = max(1, ceil(abs(speed * dt) / 5), ceil(abs(rate * dt) / .1))

@@ -3,6 +3,7 @@
 import math
 import unittest
 
+from studio.api import respond
 from studio.field import Field
 
 
@@ -88,3 +89,57 @@ class FieldTests(unittest.TestCase):
                        {"heading": float("nan")}, {"diameter": True}, {"sign": 0}):
             with self.subTest(config=config), self.assertRaises(ValueError):
                 Field(config)
+
+    def test_rate_changes_before_clock_tick(self):
+        f = Field({})
+        wheels = ("B", "C", 1)
+        f.sync({"B": (50, None), "C": (-50, None)}, wheels)
+        self.assertEqual(f.read("gyro_rate", 2), 233)
+        self.assertEqual(f.read("angle", 2), 0)
+        f.sync({}, wheels)
+        self.assertEqual(f.read("gyro_rate", 2), 0)
+
+
+def run_on_mat(source, **config):
+    return respond(dict(method="simulate", source=source, trace=True, field=config, seconds=8))
+
+
+class FieldLessons(unittest.TestCase):
+    def test_speed_changes_arrival_time(self):
+        for speed, at in ((50, 2.26), (25, 4.52)):
+            source = f"robot.drive_until(robot.distance(4, 'cm') < 5, 0, {speed})"
+            result = run_on_mat(source)
+            self.assertEqual(result, run_on_mat(source))
+            self.assertTrue(result["programStop"])
+            self.assertEqual(result["seconds"], at)
+            self.assertGreaterEqual(result["field"][-2][1]["sensors"]["distance4"], 50)
+            self.assertLess(result["field"][-1][1]["sensors"]["distance4"], 50)
+
+    def test_program_sign_and_mounted_sign(self):
+        source = "robot.wheels('B', 'C', 'turned')\nrobot.drive(0, 1, 'rotations', 50)"
+        for config, sign in (({}, 1), (dict(ports="BC", sign=1), -1), (dict(ports="BC", sign=-1), 1)):
+            r = run_on_mat(source, x=500, **config)
+            self.assertEqual(r["angles"]["B"], -360)
+            self.assertAlmostEqual(r["field"][-1][1]["x"], 500 + sign * 56 * math.pi, places=3)
+
+    def test_line_crossing_touch_and_gyro(self):
+        for condition, speed, turn, at in (("robot.color_is(3, 'black')", 25, 0, 2.18),
+                                           ("robot.pressed(1)", 70, 0, 1.76),
+                                           ("robot.angle(2) > 45", 40, 100, .26)):
+            result = run_on_mat(f"robot.drive_until({condition}, {turn}, {speed})")
+            self.assertTrue(result["programStop"])
+            self.assertEqual(result["seconds"], at)
+
+    def test_follow_edge(self):
+        source = """for i in range(300):
+    if robot.reflection(3) < 25:
+        robot.start_tank(20, 35)
+    else:
+        robot.start_tank(35, 20)
+    robot.wait(0.02)
+robot.stop_moving()"""
+        result = run_on_mat(source, y=353, items=[dict(type="strip", x=700, y=385, w=1200, h=50, color=1)])
+        self.assertTrue(result["complete"])
+        self.assertEqual({s["sensors"]["color3"] for t, s in result["field"]}, {1, 6})
+        self.assertGreater(result["field"][-1][1]["x"], 1000)
+        self.assertTrue(all(abs(s["y"] - 360) < 1 for t, s in result["field"] if t > 2))
