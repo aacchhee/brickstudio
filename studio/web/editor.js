@@ -436,7 +436,7 @@ const remoteKeys = [[],['red up'],['red down'],['blue up'],['blue down'],['red u
   ['red down','blue up'],['red down','blue down'],['beacon'],['red up','red down'],['blue up','blue down']];
 // Shown only when the lesson uses them.
 const rareSensors = {
-  proximity:['proximity',0,100], beacon_heading:['beacon',-25,25], beacon_distance:['beacon',-1,100],
+  proximity:['proximity',0,100],
   rgb_red:['rgb',0,1023], rgb_green:['rgb',0,1023], rgb_blue:['rgb',0,1023]
 };
 function lessonText() {
@@ -445,6 +445,9 @@ function lessonText() {
 // Ports and channels can be expressions. Let the student set any channel in either view.
 function remoteChannels(text) {
   return /\bremote(?:_is)?(?:\s*\(|")/.test(text) ? [1,2,3,4] : [];
+}
+function beaconChannels(text) {
+  return /\bbeacon_(?:heading|distance)(?:\s*\(|")/.test(text) ? [1,2,3,4] : [];
 }
 function fields() {
   $('sensorFields').replaceChildren();
@@ -455,12 +458,18 @@ function fields() {
     const names = remoteKeys.map((keys,i) => i+' · '+(keys.map(choice).join(' + ') || choice('none')));
     rows.push([channel === 1 ? 'remote' : `remote_${channel}_`,t('remote',{channel}),names]);
   }
+  for (const channel of beaconChannels(text)) {
+    const place = channel === 1 ? '' : `_${channel}_`;
+    rows.push(['beacon_heading'+place,t('beacon_heading',{channel}),-25,25],
+      ['beacon_distance'+place,t('beacon_distance',{channel}),-1,100]);
+  }
   for (const [key,title,lo,hi] of rows) {
     const label = document.createElement('label'), k = key+$('port').value;
     const input = document.createElement(Array.isArray(lo) ? 'select' : 'input');
     if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(txt,i)));
     else { input.type = 'number'; input.min = lo; input.max = hi; }
-    input.value = inputs[k] ?? 0;
+    // No beacon is in sight until the student sets a distance.
+    input.value = inputs[k] ?? (key.startsWith('beacon_distance') ? -1 : 0);
     input.oninput = () => inputs[k] = Number(input.value);
     label.append(title,input);
     $('sensorFields').append(label);

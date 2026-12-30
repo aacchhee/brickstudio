@@ -149,6 +149,8 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 
 The remote block under **Sensors** asks about one button of the infrared remote: red up, red down, blue up, blue down or the beacon at the top. The second menu is **pressed** or **released**, as in the block for the EV3 buttons. A button also counts as pressed while a second one is held, so the red side can steer one motor and the blue side another. Put the block into **when** to start a stack each time a button is pressed or released. The two other menus are the port of the infrared sensor and the channel of the remote. In Python this is `robot.remote_is('red up', 'pressed', 4, 1)`. Leave out the rest for pressed, port 4 and channel 1. `robot.remote(4, 1)` still gives the sensor's own number from 0 to 11. In a simulation, open **Sensor inputs** and choose the port to press a button. This block has not been tried with a real remote yet.
 
+The two beacon blocks give the **direction** and the **distance** to a remote whose beacon is on. They have the same channel menu, so the robot can tell up to four remotes apart. In Python this is `robot.beacon_heading(4, 1)` and `robot.beacon_distance(4, 1)`. Without a beacon on that channel the direction is 0 and the distance −1. A simulation starts that way until you set the values under **Sensor inputs**. The infrared sensor needs about a second to change between nearness, buttons and beacon, so a loop that reads more than one of them on the same sensor is slow.
+
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
 Tap a note to open the piano. **Change note** edits the current note. **Play a tune** adds a new block for each key you play, just after the current block. Choose **1/2** once and every key adds a half note until you select a different length. Tapping and holding give the same duration. A note block measured in seconds keeps its duration for each new note. **Rest** adds a pause. **⌫** takes the last added block away. **✓** or Esc closes the piano. With a mouse you can also type the name straight into the note. By touch, tap the name in the piano.
@@ -233,7 +235,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -346,7 +348,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/100bab01a2e1b5c012811d82f6c84a98f984adc5/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 

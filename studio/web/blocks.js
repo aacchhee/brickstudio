@@ -35,6 +35,9 @@ function createEditor(commands, groups) {
       if (Number.isInteger(midi)) note.fields.VALUE = midi;
       if (note?.type === 'lit_number' || Number.isInteger(midi)) note.type = 'lit_note';
     }
+    // The beacon blocks read channel 1 before they had a menu for it.
+    if (['ev_beacon_heading','ev_beacon_distance'].includes(block.type) && !block.inputs?.A1)
+      block.inputs = {...block.inputs,A1:{shadow:{type:'lit_port',fields:{VALUE:'1'}}}};
     for (const name of portSockets.get(block.type) || []) {
       const shadow = block.inputs?.[name]?.shadow;
       if (shadow?.type !== 'lit_number') continue;
