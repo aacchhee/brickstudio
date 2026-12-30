@@ -54,8 +54,15 @@ const webOnly = new Set(['build.html','proprietary.html','illustrations','source
 // Existing installations validate an exact asset list before accepting an
 // editor update. Keep the new sources separate for the web and concatenate
 // them under the established native asset names.
-const simScripts=['replay.js','scenarios.js','field.js','wheels.js','lab.js'];
-const simStyles=['simulator.css','scenarios.css','field.css'];
+const vendor = 'vendor/jsxgraph/';
+for (const [name, digest] of Object.entries(require('./'+vendor+'sources.json').sha256)) {
+  const bytes = fs.readFileSync(vendor+name);
+  if (require('node:crypto').createHash('sha256').update(bytes).digest('hex') !== digest)
+    throw Error('Review the JSXGraph source and licence before updating '+name);
+  fs.writeFileSync(dist+'/'+name,bytes);
+}
+const simScripts=['jsxgraphcore.js','robot-field.js','replay.js','scenarios.js','field.js','wheels.js','lab.js'];
+const simStyles=['jsxgraph.css','simulator.css','scenarios.css','field.css'];
 for (const name of [...simScripts,...simStyles]) webOnly.add(name);
 fs.cpSync(dist, native, {recursive:true,
   filter:file=>!webOnly.has(path.relative(dist,file).split(path.sep)[0])});
@@ -63,11 +70,11 @@ fs.copyFileSync('native-guides.js',native+'/guides.js');
 fs.copyFileSync('offline-guides.js',native+'/offline-guides.js');
 let page = fs.readFileSync(native+'/index.html','utf8');
 for (const name of simScripts) {
-  fs.appendFileSync(native+'/simulation.js','\n'+fs.readFileSync('web/'+name,'utf8'));
+  fs.appendFileSync(native+'/simulation.js','\n;\n'+fs.readFileSync(dist+'/'+name,'utf8'));
   page=page.replace('<script defer src="'+name+'"></script>','');
 }
 for (const name of simStyles) {
-  fs.appendFileSync(native+'/style.css','\n'+fs.readFileSync('web/'+name,'utf8'));
+  fs.appendFileSync(native+'/style.css','\n'+fs.readFileSync(dist+'/'+name,'utf8'));
   page=page.replace('<link rel="stylesheet" href="'+name+'">','');
 }
 fs.writeFileSync(native+'/index.html',page.replace('<script defer src="guides.js">',
