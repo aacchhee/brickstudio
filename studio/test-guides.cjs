@@ -468,7 +468,7 @@ async function checkReports(book) {
     if (!linked) assert.equal(await book.locator('#link').getAttribute('href'),null);
     const credits=await book.locator('#credits').textContent(), credit=[model.credit].flat()[0];
     if (model.license)
-      assert.ok(credits.startsWith(credit.replace(/ · CC BY-NC-SA 4\.0$/,'')),id);
+      assert.ok(credits.startsWith(credit.replace(/ · CC BY-NC-SA 4\.0(?= · |$)/,'')),id);
     else if (model.designer) assert.ok(credits.startsWith(model.designer+' · LEGO · '),id);
     else assert.match(credits,/^Model inspired by Fllcasts .*LDraw\.org/);
     assert.ok((await book.locator('#licence').getAttribute('href')).startsWith(model.license || 'https://library.ldraw.org/'));
@@ -478,17 +478,26 @@ async function checkReports(book) {
       const rows=model.modules ? model.steps.filter(({optional=0})=>optional===part || !part && optional>model.modules.length) : model.steps;
       await book.locator('#startBuild').click();
       assert.equal(await steps.locator('option').count(),rows.length,key);
-      for (let i=0;i<rows.length;i++) {
-        await steps.selectOption(String(i));
-        assert.equal(await book.locator('.course:not([hidden]) .step:visible span[lang]:visible').textContent(),rows[i].text[0].replaceAll('\n',' '));
-        assert.equal(await book.locator('.drawing').count(),(rows[i].detail?3:2)-(rows[i].parts?0:1));
-        if (rows[i].detail>1) assert.equal(await book.locator('#drawings .insets img').count(),rows[i].detail);
-        const added=rows[i].parts.split(' ').filter(Boolean);
-        assert.equal(await book.locator('.inventory strong').count(),added.length);
-        // Longer beams and axles show their length.
-        assert.deepEqual(await book.locator('.inventory .length').allTextContents(),
-          added.map(entry=>require('./guides/lengths.json')[entry.split('-')[0]]).filter(Boolean));
-        await book.locator('#drawings').evaluate(area=>Promise.all([...area.querySelectorAll('img')].map(img=>img.decode())));
+      // The page walks through its own steps. One call for each step would take most of an hour.
+      const walk=await steps.evaluate(async list=>{
+        const seen=[], shown=node=>node.getClientRects().length>0 && node.checkVisibility({visibilityProperty:true});
+        const all=selector=>[...document.querySelectorAll(selector)];
+        for (const option of [...list.options]) {
+          list.value=option.value;
+          for (const name of ['input','change']) list.dispatchEvent(new Event(name,{bubbles:true}));
+          await Promise.all(all('#drawings img').map(img=>img.decode()));
+          seen.push({text:all('.course:not([hidden]) .step').filter(shown).flatMap(step=>[...step.querySelectorAll('span[lang]')]).filter(shown).map(span=>span.textContent),
+            drawings:all('.drawing').length,insets:all('#drawings .insets img').length,
+            parts:all('.inventory strong').length,lengths:all('.inventory .length').map(node=>node.textContent)});
+        }
+        return seen;
+      });
+      for (const [i,row] of rows.entries()) {
+        const added=row.parts.split(' ').filter(Boolean);
+        assert.deepEqual(walk[i],{text:[row.text[0].replaceAll('\n',' ')],drawings:(row.detail?3:2)-(row.parts?0:1),
+          insets:row.detail>1 ? row.detail : walk[i].insets,parts:added.length,
+          // Longer beams and axles show their length.
+          lengths:added.map(entry=>require('./guides/lengths.json')[entry.split('-')[0]]).filter(Boolean)},key+' step '+(i+1));
       }
       // Each part shows the ports it uses, and a part without ports shows none.
       const used=inventory.find(item=>item.id===id)?.partPorts?.[part ? key.split('/')[1] : 'base'];

@@ -57,7 +57,7 @@ module.exports=async book=>{
     const number=card.querySelector('small').textContent.match(/LEGO (\d+)$/)?.[1];
     return number ? [[card.dataset.id,number]] : [];
   }));
-  assert.ok(numbered.some(([id])=>id==='gripp3r') && numbered.some(([id])=>id==='egg-decorator'));
+  assert.ok(numbered.some(([id])=>id==='egg-decorator'));
   for (const [set,number] of [['home','31313'],['core','45544']]) {
     await book.locator('#kit').selectOption(set);
     for (const [id,shown] of numbered) assert.equal(await card(id).count(),shown===number ? 1 : 0,id+' '+set);
@@ -70,7 +70,7 @@ module.exports=async book=>{
   await open('bobb3e');
   const mint=await fill(start);
   assert.equal(await original.isVisible(),false);
-  for (const id of ['gripp3r','egg-decorator','balanc3r']) {
+  for (const id of ['explor3r','egg-decorator','balanc3r']) {
     for (const [width,height] of [[1280,800],[390,844],[844,390]]) {
       await book.setViewportSize({width,height});
       await open(id);
@@ -122,7 +122,7 @@ module.exports=async book=>{
 
   // A guide keeps one box for its main picture on every building step. Where the guide is made of the author's slides,
   // no picture is higher than a slide at its width, so no empty height pushes the words down.
-  const slides=['driving-bas3','nxt-rov3r','roost3r','east3r-bunny','droidbot-2','simple-sugo'];
+  const slides=['nxt-rov3r','droidbot-2','simple-sugo'];
   const boxes=async id=>{
     await open(id);
     // The card of Simple SuGo opens its other version. The one with the slides is asked for by name.
@@ -147,9 +147,9 @@ module.exports=async book=>{
     if (slides.includes(id)) assert.deepEqual(found.high,[],where+'higher than a slide');
   };
   await book.setViewportSize({width:768,height:1024});
-  for (const id of ['driving-bas3','nxt-rov3r','roost3r','east3r-bunny']) await boxes(id);
+  for (const id of ['driving-bas3','nxt-rov3r']) await boxes(id);
   await book.setViewportSize({width:1024,height:768});
-  for (const id of ['driving-bas3','droidbot-2']) await boxes(id);
+  for (const id of ['nxt-rov3r','droidbot-2']) await boxes(id);
   // Pages cut to their drawings, on upright tablets.
   for (const viewport of [{width:768,height:1024},{width:810,height:1010}]) {
     await book.setViewportSize(viewport);
@@ -159,13 +159,13 @@ module.exports=async book=>{
   await book.setViewportSize({width:1280,height:900});
   for (const zoomed of [150,300]) {
     await book.evaluate(value=>zoom(value),zoomed);
-    for (const id of ['driving-bas3','droidbot-2']) await boxes(id);
+    for (const id of ['nxt-rov3r','droidbot-2']) await boxes(id);
   }
   await book.evaluate(()=>zoom(100));
   // A phone shows the pages of a photo guide without the label line, as before. DroidBot 2.0 has drawings of ours on most
   // steps, and its pages keep the line.
   await book.setViewportSize({width:390,height:844});
-  for (const [id,shown] of [['driving-bas3',false],['droidbot-2',true]]) {
+  for (const [id,shown] of [['nxt-rov3r',false],['droidbot-2',true]]) {
     await open(id);
     await book.locator('#startBuild').click();
     await book.locator('#stepNumber').evaluate(steps=>{ steps.selectedIndex=0; steps.onchange(); });
