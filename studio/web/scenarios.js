@@ -105,7 +105,7 @@ const SimInputs = (() => {
     const channels=columns.filter(c=>c.rows.length);
     check(channels.length,badCsv);
     // Start at the first point where every selected input has a real reading.
-    const start=Math.max(0,...channels.filter(c=>c.kind).map(c=>c.rows[0][0]));
+    const start=earliest(channels);
     return {text,channels,marks,skipped,earliest:start,start,end:Math.min(last,start+60000),last};
   }
 
@@ -129,9 +129,10 @@ const SimInputs = (() => {
   function assigned(record,kind,port,except) {
     return record.channels.some(c=>c!==except && c.kind===kind && c.port===port);
   }
+  const earliest=channels=>Math.max(0,...channels.filter(c=>c.kind && c.port).map(c=>c.rows[0][0]));
   function importRecord({text,start,end,ports}) {
     const rec=readCSV(text);
-    check(Number.isInteger(start) && Number.isInteger(end) && within(start,rec.start,rec.last) &&
+    check(Number.isInteger(start) && Number.isInteger(end) && within(start,0,rec.last) &&
       within(end,start,Math.min(rec.last,start+60000)) && Array.isArray(ports));
     const sensors=rec.channels.filter(c=>c.kind);
     check(ports.length===sensors.length);
@@ -140,6 +141,8 @@ const SimInputs = (() => {
       c.port=ports[i];
     });
     for (const c of sensors) check(!c.port||!assigned(rec,c.kind,c.port,c));
+    rec.earliest=earliest(rec.channels);
+    check(start>=rec.earliest);
     return {...rec,start,end};
   }
   function checkTimeline(rows) {
@@ -386,7 +389,14 @@ const SimInputs = (() => {
       const ports=(csv?[0,1,2,3,4]:[1,2,3,4]).map(n=>[n,n?t('port')+' '+n:t('measure_'),
         n && (csv?assigned(recording,c.kind,n,c):series[c.kind+n] && n!==c.port)]);
       line.append(menu(t('port'),ports,c.port,v=>{
-        if (csv) { c.port=+v; notify(); build(); }
+        if (csv) {
+          c.port=+v;
+          recording.earliest=earliest(recording.channels);
+          recording.start=Math.max(recording.start,recording.earliest);
+          recording.end=Math.max(recording.start,recording.end);
+          notify();
+          build();
+        }
         else {
           const key=c.kind+v;
           series[key]=series[current];

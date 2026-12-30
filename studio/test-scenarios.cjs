@@ -159,6 +159,15 @@ async function check(browser) {
   assert.deepEqual(await values(),{touch1:[[0,1],[.403,0],[9,1]],reflection3:[[0,65],[.403,10],[9,60]]});
   await label('Port').selectOption('0');
   assert.deepEqual(await values(),{reflection3:[[0,65],[.403,10],[9,60]]});
+  await type('From',0);
+  assert.deepEqual((await values()).reflection3[0],[0,70]);
+  const single=await save();
+  await load(initial);
+  await load(single);
+  assert.equal(await label('From').inputValue(),'0');
+  await label('Port').selectOption('1');
+  assert.equal(await label('From').inputValue(),'0.1');
+  assert.deepEqual((await values()).touch1[0],[0,1]);
   for (const saved of [multiple,clipped]) {
     await load(saved);
     for (const width of [300,660,850]) {

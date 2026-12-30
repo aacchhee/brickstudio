@@ -78,7 +78,14 @@
 }
 @container (max-width:780px) {
   #simMain { grid-template-columns:minmax(0,1fr) }
-  .simRight { grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); align-items:start }
+  .simLeft,.simRight { display:contents }
+  .simLesson { order:-2 }
+  #watch { order:-1 }
+  #watch #simLive { max-height:84px }
+  #watch #transport { display:grid; gap:4px 10px; grid-template-columns:1fr 1fr; align-items:center }
+  #watch .simPad,#watch #simLive { grid-column:1/-1 }
+  #watch #simOutcome { grid-column:1/-1; padding-top:0 }
+  #watch #simLive:not(:empty) { margin-top:0 }
   .simHead { gap:6px; margin-bottom:10px }
   #simModes { order:3; width:100% }
   #simName { flex-basis:36% }

@@ -28,6 +28,7 @@ class Preview(Simulator):
         self.changes = []
         self.outputs = []
         self.observed = {}
+        self.missing = set()
         self.truncated = False
         self.cleanup = None
         self.program_stop = False
@@ -53,7 +54,10 @@ class Preview(Simulator):
         if self.field:
             value = self.field.read(kind, port)
             if value is not None:
+                self.snapshot()
                 return value
+            if kind != "button":
+                self.missing.add(key)
         if key in self.series:
             i = bisect_right(self.series[key], self.now) - 1
             return number(self.inputs[key][i][1])
@@ -61,9 +65,23 @@ class Preview(Simulator):
         self.observed[key] = value
         return value
 
+    def snapshot(self):
+        # Keep the final pose and rate at a shared timestamp. Sensor reads
+        # may occur sooner than the next animation sample.
+        if len(self.frames) >= TRACE_LIMIT and self.now != self.frames[-1][0]:
+            self.truncated = True
+            return
+        frame = [self.now, self.field.snapshot()]
+        if self.frames[-1][0] == self.now:
+            self.frames[-1] = frame
+        else:
+            self.frames.append(frame)
+
     def sync(self):
         if self.field:
             self.field.sync(self.running, self.wheels)
+            if self.cleanup is None:
+                self.snapshot()
 
     def motor(self, *args):
         super().motor(*args)
@@ -91,18 +109,14 @@ class Preview(Simulator):
             self.field.advance(end - start, running, self.wheels)
         super().advance(seconds)
         if self.field and self.now - self.frames[-1][0] >= .009999:
-            self.frames.append([self.now, self.field.snapshot()])
+            self.snapshot()
 
     def finish(self):
         # The machine switches off outputs even if the lesson didn't stop them.
         self.cleanup = list(self.running)
         self.log_length = len(self.trace)
         if self.field:
-            frame = [self.now, self.field.snapshot()]
-            if self.frames[-1][0] == self.now:
-                self.frames[-1] = frame
-            else:
-                self.frames.append(frame)
+            self.snapshot()
         super().finish()
 
 
@@ -154,14 +168,23 @@ class Observer(Machine):
         due = super().proceed(work)
         # Record all stacks that are waiting, including simultaneous moves.
         path = getattr(self.at, "path", None) if due is not None else None
-        if self.current and self.locations.get(self.current) != path:
-            self.locations[self.current] = path
+        # A broadcast can restart a receiver and stop_others cancels sleepers
+        # without ever resuming their generators.
+        for task in self.locations.keys() - self.tasks.keys():
+            del self.locations[task]
+            self.device.record("at", task, None, None)
+        if self.current in self.tasks and self.locations.get(self.current) != path:
+            if path:
+                self.locations[self.current] = path
+            else:
+                self.locations.pop(self.current, None)
             self.device.record("at", self.current, path, getattr(self.at, "line", None))
         return due
 
 
 def preview(program, inputs=None, seconds=10, field=None):
-    number(seconds, .001, 60)
+    # Match the precision of Simulator.advance so the deadline is reachable.
+    seconds = round(number(seconds, .001, 60), 8)
     if field is not None:
         from .field import Field
         field = Field(field)
@@ -169,7 +192,7 @@ def preview(program, inputs=None, seconds=10, field=None):
     result = written(lambda steps: Observer(steps, device).run(seconds))(program)
     result.update(changes=device.changes, outputs=device.outputs, field=device.frames,
                   cleanup=device.cleanup, programStop=device.program_stop,
-                  observed=device.observed, truncated=device.truncated)
+                  observed=device.observed, missing=sorted(device.missing), truncated=device.truncated)
     # Do not present automatic cleanup as the child's command in the run log.
     del result["events"][device.log_length:]
     return result

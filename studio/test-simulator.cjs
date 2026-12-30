@@ -69,7 +69,16 @@ async function check(browser) {
   assert.equal(await page.evaluate(()=>playing),false);
   assert.equal(await page.evaluate(()=>lastResult.seconds),2);
   const paused=await text('simTime');
-  await page.waitForTimeout(100);
+  await click('saves');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#scenes',{state:'hidden'});
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForTimeout(200);
+  await page.locator('#simPlay').waitFor();
+  const button=await page.locator('#simPlay').boundingBox();
+  assert.ok(button.y>=0 && button.y+button.height<844);
+  await page.setViewportSize({width:1350,height:870});
+  await page.waitForTimeout(200);
   assert.equal(await text('simTime'),paused);
   await click('simNext');
   assert.match(await text('simTime'),/^1.00/);
@@ -126,6 +135,10 @@ async function check(browser) {
   await click('simPlay');
   await page.locator('#timeline').fill('0.8');
   await capture('bobb3e');
+  await page.evaluate(async()=>{ $('sample').value='touch'; await $('sample').onchange(); });
+  assert.equal(await page.isVisible('#simLab'),false);
+  await click('moreSim');
+  assert.equal(await text('simName'),'touch.py');
   assert.equal(methods.filter(m=>m==='simulate').length,4);
   assert.deepEqual(errors,[]);
   console.log('Offline simulator, execution, replay, wheel stand, scenarios and field passed.');

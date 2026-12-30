@@ -159,7 +159,9 @@ def respond(request, brick=None, *, should_stop=None):
                 from .preview import preview
                 return preview(project.program, request.get("inputs"), request.get("seconds", 10),
                                request.get("field"))
-            return project.simulate(request.get("inputs"), request.get("seconds", 10))
+            from ev3libs.machine import number
+            seconds = round(number(request.get("seconds", 10), .001, 60), 8)
+            return project.simulate(request.get("inputs"), seconds)
         except (ValueError, TypeError, ArithmeticError) as error:
             if getattr(error, "block", None) is None:
                 raise

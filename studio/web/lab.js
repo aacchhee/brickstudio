@@ -153,7 +153,9 @@ const SimLab=(()=>{
       if (mode==='field') SimField.render(result,time);
       WheelStand.draw(frame,fieldConfig);
     }
-    const values=Object.entries(sensors).map(([key,n])=>SimInputs.describe(key,n) || key+' '+n);
+    const missing=result.missing || [];
+    const values=Object.entries(sensors).filter(([key])=>!missing.includes(key))
+      .map(([key,n])=>SimInputs.describe(key,n) || key+' '+n);
     const driving=Object.entries(speeds).map(([key,n])=>key+' '+(+n.toFixed(1))+' %');
     const data=Object.entries(variables).map(([key,n])=>key+' = '+String(n).slice(0,100));
     const signature=JSON.stringify([values,driving,data,tests]);
@@ -167,6 +169,8 @@ const SimLab=(()=>{
       el.textContent=text;
       box.append(el);
     }
+    for (const key of missing) add(simText('No matching sensor · default','Mangler sensor · standardverdi',
+      'Нет датчика · по умолчанию','Kein passender Sensor · Vorgabe')+' '+SimInputs.describe(key,sensors[key]),'no');
     for (const [at,,path,yes,op,line] of tests) {
       const block=!python && editor.blockAt(path);
       const words=block ? editor.say(block) : sourceLines?.[line-1]?.trim() || pack().blocks[op]?.split('%')[0] || op;

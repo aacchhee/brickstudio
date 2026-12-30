@@ -1,6 +1,9 @@
 """Run the editor's virtual device with the shipped library, never a real brick."""
 import json
 import unittest
+from unittest.mock import patch
+
+from ev3libs.machine import Simulator
 
 from studio.api import request_json, respond
 
@@ -75,3 +78,41 @@ with robot.start():
         for bad in [[], [[1, 3]], [[0, 1], [0, 2]], [[0, 1], [2, 1], [1, 4]]]:
             with self.assertRaises(ValueError):
                 run("robot.wait(1)", distance4=bad)
+
+    def test_sub_tick_time_limit(self):
+        advance = Simulator.advance
+
+        def bounded(device, seconds):
+            self.assertGreater(seconds, 1e-8)
+            advance(device, seconds)
+
+        with patch.object(Simulator, "advance", bounded):
+            for trace in (False, True):
+                result = respond(dict(method="simulate", source="robot.wait(1)", trace=trace,
+                                      seconds=.010000001), OfflineOnly())
+                self.assertEqual(result["seconds"], .01)
+                self.assertFalse(result["complete"])
+
+    def test_cancelled_stack_leaves_replay(self):
+        result = run("""with robot.start():
+    robot.wait(2)
+with robot.start():
+    robot.wait(.1)
+    robot.stop_others()
+    robot.wait(.2)""")
+        self.assertIn([.1, "at", 1, None, None], result["changes"])
+        self.assertEqual(result["seconds"], .3)
+
+    def test_sensor_frames_at_motor_changes(self):
+        result = respond(dict(method="simulate", field={}, source="""robot.start_tank(30, -30)
+a = robot.gyro_rate(2)
+robot.wait(.04)
+robot.stop_moving()
+b = robot.gyro_rate(2)
+robot.wait(.04)
+c = robot.distance(3, 'mm')"""), OfflineOnly())
+        frames = dict(result["field"])
+        self.assertEqual(result["variables"], dict(a=140, b=0, c=0))
+        self.assertEqual(frames[0]["sensors"]["gyro_rate2"], 140)
+        self.assertEqual(frames[.04]["sensors"]["gyro_rate2"], 0)
+        self.assertEqual(result["missing"], ["distance3"])

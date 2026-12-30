@@ -258,7 +258,7 @@ function persist() {
   }
 }
 function showPanel(open) {
-  if (!open) stopReplay();
+  if (!open && !SimLab.opened()) stopReplay();
   panel.classList.toggle('shown',open);
   if (open) fields();
   $('inspect').setAttribute('aria-expanded',String(open));
@@ -576,7 +576,7 @@ async function start() {
     $('code').value = code;
     switchTo(python);
   }
-  files = installFiles({programs, open:programs.indexOf(saved), capture, persist, renamed:name => status(name), show(state) {
+  files = installFiles({programs, open:programs.indexOf(saved), capture, persist, renamed:name => { $('simName').textContent=name; status(name); }, show(state) {
     show(state);
     welcome();
     status(files.name);
@@ -693,11 +693,13 @@ async function start() {
     $('sample').value = '';
     if (!choice) return;
     const result = await send('convert',choice === 'chime' ? {program:initial.program} : {source:samples[choice]});
+    SimLab.close();
     files.add(choice,() => fill(result));
     status(t('example'));
   });
   $('new').onclick = action(async () => {
     const result = await send('convert',{source:'pass'});
+    SimLab.close();
     files.add('my_lesson.py',() => fill(result));
     status(t('newReady'));
   });
@@ -742,6 +744,7 @@ async function start() {
     const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;
+    SimLab.close();
     files.add(file.name || '',() => {
       editor.load(program);
       $('code').value = source;
