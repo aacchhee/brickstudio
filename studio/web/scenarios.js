@@ -106,25 +106,24 @@ const SimInputs = (() => {
     check(channels.length,badCsv);
     // Start at the first point where every selected input has a real reading.
     const start=Math.max(0,...channels.filter(c=>c.kind).map(c=>c.rows[0][0]));
-    return {text,channels,marks,skipped,start,end:Math.min(last,start+60000),last};
+    return {text,channels,marks,skipped,earliest:start,start,end:Math.min(last,start+60000),last};
   }
 
-  function at(rows,time) {
+  function after(rows,time) {
     let lo=0, hi=rows.length;
     while (lo<hi) {
       const mid=(lo+hi)>>1;
       if (rows[mid][0]<=time) lo=mid+1;
       else hi=mid;
     }
-    return rows[lo-1]?.[1];
+    return lo;
   }
+  const at=(rows,time)=>rows[after(rows,time)-1]?.[1];
   function clip(record,rows) {
     const {start,end}=record, initial=at(rows,start);
     const points=initial===undefined?[]:[[0,initial]];
-    for (const [stamp,value] of rows) {
-      if (stamp>end) break;
-      if (stamp>start) points.push([(stamp-start)/1000,value]);
-    }
+    for (let i=after(rows,start);i<rows.length && rows[i][0]<=end;i++)
+      points.push([(rows[i][0]-start)/1000,rows[i][1]]);
     return points;
   }
   function assigned(record,kind,port,except) {
@@ -275,12 +274,16 @@ const SimInputs = (() => {
   }
   function numberBox(label,value,min,max,apply) {
     const input=el('input');
-    Object.assign(input,{type:'number',step:'any',value,min,max,inputMode:'decimal',ariaLabel:label});
+    Object.assign(input,{type:'number',step:'any',defaultValue:value,min,max,inputMode:'decimal',ariaLabel:label});
     input.onchange=()=>{
       if (!input.validity.valid||!Number.isFinite(input.valueAsNumber)) {
-        input.value=value;
+        input.value=input.defaultValue;
         warn(invalid());
-      } else apply(input.valueAsNumber);
+      } else {
+        if (!csv) warn('');
+        input.defaultValue=input.value;
+        apply(input.valueAsNumber);
+      }
     };
     return input;
   }
@@ -295,7 +298,8 @@ const SimInputs = (() => {
       simText('IR approach','Nærmere IR-sensoren','Приближение к ИК-датчику','Annäherung an IR-Sensor')
     ];
     const items=Object.keys(presets).map((key,i)=>[key,labels[i]]);
-    return menu(t('examples'),[['',t('examples'),true],...items],'',key=>{
+    const title=simText('Sensor examples','Sensoreksempler','Примеры показаний','Sensorbeispiele');
+    return menu(title,[['',title,true],...items],'',key=>{
       const target=kindOf(current)===kindOf(key)?current:key;
       series[target]=copy(presets[key]);
       select(target,true);
@@ -349,12 +353,13 @@ const SimInputs = (() => {
     return tools;
   }
   function symbol(kind) {
-    const name={reflection:'light',angle:'gyro',gyro_rate:'gyro',proximity:'infrared',
-      button:'buttons',rgb:'color',gyro:'gyro'}[kind]||kind.split('_')[0];
+    const family=kind.split('_')[0];
+    const name={reflection:'light',angle:'gyro',proximity:'infrared',button:'buttons',rgb:'color'}[family]||family;
     return Symbols.inline(Symbols.THINGS[name]||Symbols.THINGS.message);
   }
   function channelLabel(c) {
     if (c.variable) return c.variable;
+    if (c.kind==='button') return t('button');
     if (c.motor) return c.motor+' · '+t(c.degrees?'measure_degrees':'measure_speed');
     return (c.port||'−')+' · '+sensorName(c.kind);
   }
@@ -391,7 +396,7 @@ const SimInputs = (() => {
       }));
     }
     if (c.kind==='distance') line.append(unitMenu());
-    if (csv) line.prepend(el('code','',c.name+' →'));
+    if (csv) line.prepend(el('code','',c.name+(c.kind?' →':'')));
     else {
       const remove=button('×',()=>{
         delete series[current];
@@ -421,7 +426,9 @@ const SimInputs = (() => {
     const edit=(key,value)=>{
       rows[point][key]=value;
       notify();
-      redraw();
+      // Keep the inputs in place when Tab or a tap commits the previous value.
+      updateAdd();
+      redraw(false);
     };
     const [lo,hi]=bounds(rows,point);
     const seconds=t('second'), time=numberBox(seconds,rows[point][0],lo,hi,v=>edit(0,round(v)));
@@ -448,8 +455,11 @@ const SimInputs = (() => {
       insert(rows,round(after?(at+after)/2:Math.min(60,at+1)),rows[point][1]);
       redraw();
     });
-    add.disabled=rows.length>=maxPoints || (rows[point+1]
-      ? round(rows[point+1][0]-rows[point][0])<=.001 : rows[point][0]===60);
+    function updateAdd() {
+      add.disabled=rows.length>=maxPoints || (rows[point+1]
+        ? round(rows[point+1][0]-rows[point][0])<=.001 : rows[point][0]===60);
+    }
+    updateAdd();
     const status=el('b','',point+1+' / '+rows.length);
     bar.append(row(previous,status,next),row(el('label','',time,seconds),
       el('label','',input,kind==='distance'?choice(unit):'')),row(remove,add));
@@ -457,21 +467,73 @@ const SimInputs = (() => {
   }
 
   function chartRange(kind,rows) {
-    const vals=rows.map(pair=>pair[1]);
     if (kind && !['distance','angle','gyro_rate','beacon_heading'].includes(kind)) return limits[kind];
-    const low=Math.min(0,...vals), high=Math.max(0,...vals);
+    let low=0,high=0;
+    for (const [,value] of rows) {
+      low=Math.min(low,value);
+      high=Math.max(high,value);
+    }
     const step=10**Math.floor(Math.log10(high-low||1));
     return [Math.floor(low/step)*step,Math.ceil(high/step)*step || (low<0?0:step)];
   }
+  // Inspect any original sample before a program has run. This cursor is
+  // independent of playback and never changes the measurements.
+  function inspect(svg,c,controls,project) {
+    const {rows,kind}=c;
+    if (!rows.length) return;
+    const out=el('output','si-sample');
+    controls.append(out);
+    svg.setAttribute('role','slider');
+    svg.tabIndex=0;
+    svg.ariaValueMin=0;
+    svg.ariaValueNow=0;
+    svg.ariaValueMax=rows.length-1;
+    let index=0;
+    function show(i) {
+      index=clamp(i,0,rows.length-1);
+      const [s,v]=rows[index];
+      const time=round(recording.start/1000+s);
+      svg.ariaValueNow=index;
+      out.textContent=svg.ariaValueText='CSV · '+time+' '+t('second')+' · '+(kind?format(kind,v):displayNumber(v));
+      const {x,top,bottom}=project();
+      svg.querySelector('.si-sample-line').setAttribute('d','M'+x(s)+' '+top+'V'+bottom);
+    }
+    function pick(event) {
+      const {left,right,w}=project(), rect=svg.getBoundingClientRect();
+      const ratio=((event.clientX-rect.left)*w/rect.width-left)/(right-left);
+      show(after(rows,ratio*(recording.end-recording.start)/1000)-1);
+    }
+    svg.onkeydown=e=>{
+      const keys={Home:0,End:rows.length-1,ArrowLeft:index-1,ArrowRight:index+1,ArrowUp:index+1,ArrowDown:index-1};
+      if (!Object.hasOwn(keys,e.key)) return;
+      e.preventDefault();
+      show(keys[e.key]);
+    };
+    svg.onfocus=()=>show(index);
+    svg.onpointerdown=e=>{
+      svg.setPointerCapture(e.pointerId);
+      svg.focus({preventScroll:true});
+      pick(e);
+    };
+    svg.onpointermove=e=>{ if (svg.hasPointerCapture(e.pointerId)) pick(e); };
+    svg.onblur=()=>{
+      out.textContent='';
+      svg.querySelector('.si-sample-line').removeAttribute('d');
+    };
+  }
+
   function graph(c,controls,markers) {
     const {kind,rows}=c;
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
     svg.setAttribute('role','img');
-    const duration=csv?(recording.end-recording.start)/1000:
-      Math.max(1,...Object.values(series).map(rows=>rows.at(-1)[0]));
-    const span=csv?duration||1:Math.min(60,Math.ceil(duration*1.25));
-    let drag, project;
-    function draw() {
+    let drag, project, span;
+    function draw(rebuildControls=true) {
+      if (!drag) {
+        // A typed time or a new point can extend the whole experiment.
+        const duration=csv?(recording.end-recording.start)/1000:
+          Math.max(1,...Object.values(series).map(rows=>rows.at(-1)[0]));
+        span=csv?duration||1:Math.min(60,Math.ceil(duration*1.25));
+      }
       const w=Math.max(230,svg.clientWidth), h=svg.clientHeight||180;
       const [low,high]=drag?.range||chartRange(kind,rows);
       const left=46,right=w-25,top=23,bottom=h-30;
@@ -503,21 +565,30 @@ const SimInputs = (() => {
         if (!csv && (active||rows.length<=Math.floor(w/80))) content+='<text class="si-number" x="'+x(s)+
           '" y="'+(y(v)-12)+'">'+round(v/scale(kind))+'</text>';
       });
-      svg.innerHTML=content+'<path class="si-cursor"/>';
+      svg.innerHTML=content+'<path class="si-cursor"/><path class="si-sample-line"/>';
       const indicator=svg.querySelector('.si-cursor');
       project={x,y,low,high,left,right,top,bottom,w,h};
       chart=seconds=>indicator.setAttribute('d',seconds==null?'':'M'+x(Math.min(seconds,span))+' '+(top-2)+'V'+bottom);
       chart(cursor);
       if (!csv) {
         svg.ariaLabel=channelLabel(c)+' · '+rows.map(([s,v])=>s+' '+t('second')+' '+format(kind,v)).join(', ');
-        const name=controls.contains(document.activeElement)?document.activeElement.ariaLabel:null;
-        controls.replaceChildren(editPoints(c));
-        if (name && !drag) [...controls.querySelectorAll('button,input,select')].find(n=>n.ariaLabel===name)?.focus({preventScroll:true});
-      } else svg.ariaLabel=channelLabel(c);
+        if (rebuildControls) {
+          const index=[...controls.querySelectorAll('button,input,select')].indexOf(document.activeElement);
+          controls.replaceChildren(editPoints(c));
+          const focus=controls.querySelectorAll('button,input,select')[index];
+          if (focus && !drag) (focus.disabled?controls.querySelector('input:not(:disabled),select'):focus)?.focus({preventScroll:true});
+        }
+      } else {
+        svg.ariaLabel=channelLabel(c);
+        if (document.activeElement===svg) svg.onfocus?.();
+      }
       refreshValues();
     }
     redraw=draw;
-    if (csv) return svg;
+    if (csv) {
+      inspect(svg,c,controls,()=>project);
+      return svg;
+    }
     svg.classList.add('si-edit');
     function coordinates(event) {
       const rect=svg.getBoundingClientRect();
@@ -560,23 +631,27 @@ const SimInputs = (() => {
   function interval() {
     const {start,end,last}=recording;
     const from=simText('From','Fra','От','Von'), to=simText('To','Til','До','Bis');
-    const a=numberBox(from,start/1000,recording.start/1000,last/1000,n=>{
+    const a=numberBox(from,start/1000,recording.earliest/1000,last/1000,n=>{
       const stamp=Math.round(n*1000);
+      recording.end=Math.min(last,stamp+Math.max(recording.end-recording.start,1));
       recording.start=stamp;
-      recording.end=Math.min(last,stamp+Math.max(end-start,1));
+      b.min=stamp/1000;
+      b.max=Math.min(last,stamp+60000)/1000;
+      b.value=b.defaultValue=recording.end/1000;
       notify();
-      build();
+      build(line);
     });
     const b=numberBox(to,end/1000,start/1000,Math.min(start+60000,last)/1000,n=>{
       recording.end=Math.round(n*1000);
       notify();
-      build();
+      build(line);
     });
-    return row(el('label','',from,a,t('second')),el('label','',to,b,t('second')),
+    a.step=b.step='.001';
+    const line=row(el('label','',from,a,t('second')),el('label','',to,b,t('second')),
       el('small','', '/ '+last/1000+' '+t('second')));
+    return line;
   }
   const displayNumber=x=>Number.isFinite(x)?String(round(x)):typeof x==='boolean'?(x?'1':'0'):'—';
-  const latestMark=(rows,time)=>rows.filter(([at])=>at<=time).at(-1)?.[1]??'—';
   function comparison(outputs,markers) {
     const table=el('table','si-compare');
     const heading=el('tr','',el('th',''),el('th','',simText('Recorded','Målt','Запись','Gemessen')),
@@ -598,14 +673,14 @@ const SimInputs = (() => {
         c.simulated.textContent=displayNumber(n);
       }
       if (markers.length) {
-        marked.textContent=latestMark(markers,time);
-        simulated.textContent=latestMark((response?.outputs||response?.events||[]).filter(e=>e[1]==='mark').map(e=>[e[0],e[2]]),time);
+        marked.textContent=at(markers,time)??'—';
+        simulated.textContent=response?at(simulatedMarks,time)??'—':'—';
       }
     }};
   }
 
-  let refreshValues=()=>{};
-  function build() {
+  let refreshValues=()=>{}, simulatedMarks=[];
+  function build(keepInterval=null) {
     if (!box) return;
     const channels=csv?recording.channels.map(c=>({...c,rows:clip(recording,c.rows)})):
       Object.entries(series).map(([name,rows])=>({name,kind:kindOf(name),rows,port:+name.at(-1)}));
@@ -627,9 +702,12 @@ const SimInputs = (() => {
       compare?.update(time);
     };
     const svg=graph(c,controls,flags);
-    box.replaceChildren(toolbar(),warning);
+    if (keepInterval) {
+      box.querySelector('.si-warning').replaceWith(warning);
+      while (keepInterval.nextSibling) keepInterval.nextSibling.remove();
+    } else box.replaceChildren(toolbar(),warning);
     if (csv) {
-      box.append(interval());
+      if (!keepInterval) box.append(interval());
       if (recording.skipped) warning.textContent=simText('Skipped values or columns','Utelatte verdier eller kolonner',
         'Пропущено значений или столбцов','Werte oder Spalten übersprungen')+' · '+recording.skipped;
     }
@@ -665,11 +743,14 @@ const SimInputs = (() => {
     }).observe(box);
   }
   function render(result,time,state) {
-    response=result;
+    if (result!==response) {
+      simulatedMarks=(result?.outputs||result?.events||[]).filter(e=>e[1]==='mark').map(e=>[e[0],e[2]]);
+      response=result;
+    }
     frame=state;
     cursor=result?time:null;
     chart?.(cursor);
     refreshValues();
   }
-  return {mount,config,load,values,markers,render,localize:build,choose,describe};
+  return {mount,config,load,values,markers,render,localize:()=>build(),choose,describe};
 })();

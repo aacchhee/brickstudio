@@ -33,13 +33,19 @@ async function check(browser) {
   assert.equal(await label('Remove reading').isDisabled(),true);
   await label('Next').tap();
   await type('s',1.5);
+  assert.equal(await label('Distance').evaluate(el=>el===document.activeElement),true);
   await type('Distance',6.5);
+  await type('Distance',300);
+  assert.equal(await label('Distance').inputValue(),'6.5');
   assert.deepEqual((await values()).distance4[1],[1.5,65]);
   await label('Unit').selectOption('mm');
   await label('Next').tap();
   assert.equal(await label('Distance').inputValue(),'40');
   await page.getByText('+ Reading').tap();
   assert.equal((await values()).distance4.length,4);
+  await type('s',12);
+  const edge=await page.locator('svg.si-edit').boundingBox();
+  assert.ok((await page.locator('.picked').boundingBox()).x<edge.x+edge.width);
   await label('Remove reading').tap();
   await label('Port').selectOption('2');
   assert.deepEqual((await values()).distance2,[[0,180],[1.5,65],[2,40]]);
@@ -59,7 +65,7 @@ async function check(browser) {
   await label('Remove reading').tap();
   await load(initial);
   for (const key of ['reflection1','touch1','ambient3','angle2','proximity4'])
-    await label('Try an example').selectOption(key);
+    await label('Sensor examples').selectOption(key);
   const multiple=await save();
   assert.deepEqual(multiple.series.proximity4,[[0,70],[.8,20],[1.1,12]]);
   assert.deepEqual(multiple.series.reflection1,[[0,70],[.6,62],[.84,18],[.96,72]]);
@@ -94,7 +100,14 @@ async function check(browser) {
   assert.deepEqual((await values()).touch1,[[0,0],[.103,0],[.314,1],[.567,0],[1.08,0],[1.66,1]]);
   assert.deepEqual(await page.evaluate(()=>SimInputs.markers()),[[.314,7]]);
   assert.match(await page.locator('.si-warning').innerText(),/2/);
+  const inspect=page.getByRole('slider');
+  await inspect.press('ArrowRight');
+  assert.equal(await page.locator('.si-sample').innerText(),'CSV · 0.103 s · 16.7 cm');
+  await inspect.press('End');
+  assert.equal(await page.locator('.si-sample').innerText(),'CSV · 1.66 s · 4 cm');
+  await type('From',.5);
   await type('From',.2);
+  assert.equal(await label('To').evaluate(el=>el===document.activeElement),true);
   await type('To',1.08);
   await label('Port').selectOption('3');
   const clipped=await save();
@@ -128,7 +141,7 @@ async function check(browser) {
   await page.getByText('4 · Distance').waitFor();
   const run=spawnSync('python',['-c',
     'import sys,json\nfrom studio.api import request_json\nprint(request_json(sys.stdin.read()))'],
-    {cwd:'..',input:JSON.stringify({method:'simulate',seconds:3,inputs:await values(),
+    {cwd:'..',input:JSON.stringify({method:'simulate',trace:true,seconds:3,inputs:await values(),
       source:"robot.drive_until(robot.distance(4, 'cm') < 5, 0, 30)"}),encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);
   const result=JSON.parse(run.stdout);

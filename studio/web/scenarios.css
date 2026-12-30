@@ -44,3 +44,6 @@
 .si .si-hint { display:block; margin:9px 0 2px }
 .si select.si-add { width:9em }
 .si .si-number { paint-order:stroke; stroke:#f6f9fc; stroke-width:3px; stroke-linejoin:round }
+.si svg[role=slider] { cursor:crosshair; touch-action:pan-y }
+.si .si-sample-line { stroke:var(--accent); stroke-width:2; stroke-dasharray:4 2 }
+.si .si-sample:not(:empty) { display:block; color:var(--accent); font-weight:650; padding:3px 0 }
