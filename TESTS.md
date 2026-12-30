@@ -42,30 +42,21 @@
   missing and retried pictures, explicit source links, language changes, step
   retention and Stop from inside the reader. No physical robot, live AI provider or real user files are needed.
 
-After staging Studio, `npm --prefix studio test` runs the editor suite and the
-full offline guide walk. Use `npm --prefix studio run test:editor` or
-`npm --prefix studio run test:guides` to repeat one suite. The editor suite
-always checks the guide reader in English, Norwegian Bokmål, Russian and
-German across phone, tablet and desktop widths. Keep the staged files
-unchanged until both suites finish.
+## Choose browser coverage
 
-CI runs both suites in parallel against one build with
-`npm --prefix studio run test:ci`. A pull request may reuse a successful
-guide walk from main when the [guide fingerprint](studio/guide-key.cjs)
-matches exactly. It covers the staged guide sources and pictures, both reader
-pages, source links, tests, dependencies, staging scripts, workflows and
-runner versions. Only a small marker is cached. No files are restored.
-A cache miss or lookup error runs the full walk. Main pushes, manual runs
-and releases always run both suites. Manual publication uses the selected
-revision's `npm --prefix studio test` so older revisions can be restored
-even if they predate `test:ci`. When adding another reader resource or test
-input, include it in the fingerprint.
+After building Studio and the website, use the following commands from the repository root.
 
-A branch push skips its checks only when the classroom workflow has a
-queued, running or successful pull request run for the same repository,
-head branch and commit. If a merge conflict prevents that run, or the
-lookup fails, the push runs the full checks. Push and pull request runs
-have separate cancellation groups.
+| Command | Coverage |
+| --- | --- |
+| `npm --prefix studio test` | Short editor and simulator tests. Requires only the Studio build. |
+| `npm --prefix studio run test:site` | Routine website checks, including the short editor tests, browser compilation, simulated EV3 ports and CSV, offline reload and report service. |
+| `npm --prefix studio run test:full` | Complete editor and guide suites, startup and update recovery, full classroom browser tests and report form. |
+
+The short editor tests check the toolbar at desktop, tablet and phone widths, compile and simulate a program, walk a Discovery guide in all four languages and exercise the simulator. The full editor and catalogue walks run in parallel on the same build. Use `npm --prefix studio run test:editor` or `npm --prefix studio run test:guides` to repeat one of them. Keep the staged files unchanged while testing.
+
+Pushes and pull requests run the short checks. Use **Actions → Brick Studio website and Python tests → Run workflow** on the branch to request the full suite without publishing. The website workflow checks out the model records and prepared pictures without the CAD tree. Main runs the short browser checks before publishing. The dedicated Windows and Android release workflow retains its platform tests.
+
+A branch push skips its checks only when the classroom workflow has a queued, running or successful pull request run for the same repository, head branch and commit. If a merge conflict prevents that run or the lookup fails, the push runs the routine checks.
 
 Run `node studio/test-guide-download.cjs` to exercise the complete staged illustration
 set through the packaged reader. It checks reuse of viewed pictures, offline

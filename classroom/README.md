@@ -158,17 +158,18 @@ The build uses the current CTM Assessment bundle and records its archive digest.
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git fe793e3aed840e09f4c2b8e67d5dc9730db35ba7
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git a5a8b429f66876187bd456eb562f73ec5ab51ffc
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
 npm --prefix classroom ci --ignore-scripts
 npm --prefix studio run build
 python classroom/build.py
-node classroom/test.cjs
+npm --prefix studio run test:site
 python -m http.server 3000 --bind 127.0.0.1 --directory build/quarto/_site
 ```
 
+For the full catalogue and browser checks, run `npm --prefix studio run test:full`.
 The browser test uses installed Edge on Windows. On Linux install Chromium
 with `node studio/node_modules/playwright/cli.js install chromium`. Visit
 [localhost](http://127.0.0.1:3000/) for local development. The

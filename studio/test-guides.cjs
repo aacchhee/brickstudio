@@ -1303,25 +1303,6 @@ module.exports=async book=>{
   }
 };
 
-// A short check on every editor run, even when the full walk already passed.
-module.exports.smoke=async book=>{
-  await openRobot(book,'discovery');
-  for (const [lang,width] of [['nb',390],['ru',820],['de',1250],['en',390]]) {
-    await book.setViewportSize({width,height:820});
-    await book.locator('#lang').selectOption(lang);
-    assert.equal(await book.locator('html').getAttribute('lang'),lang);
-    assert.equal(await book.locator('.step:visible span[lang]:visible').getAttribute('lang'),lang);
-    await book.locator('#drawings img:visible').first().evaluate(img=>img.decode());
-    assert.ok(await inView(book,'#stepNext'),lang);
-    assert.ok(await book.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang);
-    await book.locator('#stepNext').click();
-    assert.equal(await book.locator('#stepNumber').inputValue(),'1');
-    await book.locator('#stepPrev').click();
-  }
-  await book.locator('#list').click();
-  assert.ok(await book.locator('#cards').isVisible());
-};
-
 if (require.main===module) (async()=>{
   process.chdir(__dirname);
   const {chromium}=require('playwright');

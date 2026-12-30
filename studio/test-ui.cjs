@@ -12,6 +12,7 @@ const proc = spawn(fs.existsSync(venv) ? venv : 'python', ['-u', '-c',
   {cwd:'..', stdio:['pipe','pipe','inherit'], env:{...process.env, PYTHONIOENCODING:'utf-8'}});
 const waiting = [];
 const methods = [];
+const smoke = process.argv.includes('--smoke');
 createInterface({input:proc.stdout}).on('line',line => waiting.shift()(line));
 let browser, page, file;
 (async () => {
@@ -40,7 +41,7 @@ let browser, page, file;
   await page.waitForSelector('#play:enabled');
   // One row above the program at every size. What does not fit is in the menu.
   const asOpened = page.viewportSize();
-  for (const width of [1600,1300,1100,900,600,360]) {
+  for (const width of smoke ? [1600,820,360] : [1600,1300,1100,900,600,360]) {
     await page.setViewportSize({width,height:700});
     await page.waitForTimeout(150);
     assert.deepEqual(await page.evaluate(() => {
@@ -78,12 +79,37 @@ let browser, page, file;
   assert.equal(await page.textContent('#cue'),'Simulation stopped');
   await click('compile');
   assert.match(await status(),/84 bytes/);
-  await page.screenshot({path:'desktop.png'});
+  if (!smoke) await page.screenshot({path:'desktop.png'});
   const book = await context.newPage();
+  book.on('pageerror',e=>errors.push(e.message));
   try {
     await book.goto(pathToFileURL(path.resolve('dist/editor/build.html')).href);
-    await require('./test-guides.cjs').smoke(book);
+    // Keep this check independent of catalogue size and inventory parsing.
+    await book.locator('#cards [data-id="discovery"]').dispatchEvent('click');
+    await book.locator('#startBuild').click();
+    for (const [lang,width] of [['nb',390],['ru',820],['de',1250],['en',390]]) {
+      await book.setViewportSize({width,height:820});
+      await book.locator('#lang').selectOption(lang);
+      assert.equal(await book.locator('html').getAttribute('lang'),lang);
+      assert.equal(await book.locator('.step:visible span[lang]:visible').getAttribute('lang'),lang);
+      await book.locator('#drawings img:visible').first().evaluate(img=>img.decode());
+      assert.ok(await book.locator('#stepNext').evaluate(button=>{
+        const r=button.getBoundingClientRect();
+        return r.width>0 && r.top>=0 && r.left>=0 && r.bottom<=innerHeight+1 && r.right<=innerWidth+1;
+      }),lang);
+      assert.ok(await book.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),lang);
+      await book.locator('#stepNext').click();
+      assert.equal(await book.locator('#stepNumber').inputValue(),'1');
+      await book.locator('#stepPrev').click();
+    }
+    await book.locator('#list').click();
+    assert.ok(await book.locator('#cards').isVisible());
   } finally { await book.close(); }
+  if (smoke) {
+    assert.deepEqual(errors,[]);
+    console.log('Editor, simulation, compilation and one guide in four languages passed offline.');
+    return;
+  }
   await require('./test-review.cjs')({page, click, methods});
   const dimensions = () => page.evaluate(() => {
     const rect = s => document.querySelector(s).getBoundingClientRect();

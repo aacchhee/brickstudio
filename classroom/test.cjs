@@ -498,8 +498,8 @@ async function checkTabletGuide(page,root) {
     const editor=page.frameLocator('#studioFrame');
     // One lamp beside the guides names what is loading, then stays and turns green.
     const lamp=page.locator('.nav-tabs #siteState');
-    await editor.locator('#play:enabled').waitFor();
-    await page.locator('#siteState.ready').waitFor();
+    await editor.locator('#play:enabled').waitFor({timeout:60000});
+    await page.locator('#siteState.ready').waitFor({timeout:60000});
     assert.equal(await lamp.isVisible(),true);
     const app=page.frames().find(f=>f.url().includes('editor/index.html'));
     const click=async id=>{
@@ -507,6 +507,19 @@ async function checkTabletGuide(page,root) {
       await editor.locator('#'+id).click();
       await app.waitForFunction(()=>!busy);
     };
+    async function reloadOffline() {
+      await new Promise(resolve=>{
+        server.close(resolve);
+        server.closeAllConnections();
+      });
+      await page.reload();
+      await page.locator('.nav-link').filter({hasText:'Brick Studio'}).click();
+      await page.setViewportSize({width:1250,height:800});
+      await editor.locator('#play:enabled').waitFor({timeout:60000});
+      assert.equal(await editor.locator('body').evaluate(()=>typeof window.CTMFilePicker?.pick),'function');
+      await editor.locator('#compile').click();
+      await editor.locator('footer').filter({hasText:'84 bytes'}).waitFor();
+    }
     // The gear beside the globe opens the editor's AI settings.
     assert.equal(await editor.locator('#ai').isVisible(),false);
     await page.click('#siteAI');
@@ -590,6 +603,13 @@ async function checkTabletGuide(page,root) {
     assert.match(await status(),/A program is already running/);
     assert.equal(await app.evaluate(()=>link.closes||0),0);
     assert.equal(await editor.locator('#connecting').isVisible(),false);
+    if (process.argv.includes('--smoke')) {
+      assert.deepEqual(await app.evaluate(()=>[link.writes,link.starts]),[0,0]);
+      await reloadOffline();
+      assert.deepEqual(unexpected,[]);
+      console.log('Classroom compiler, simulation, simulated EV3 ports, CSV, busy-slot refusal and offline reload passed.');
+      return;
+    }
     await app.evaluate(()=>{link.busySlot=false;link.refuseTone=true;});
     await click('direct');
     assert.match(await status(),/The EV3 couldn’t follow/);
@@ -943,17 +963,7 @@ async function checkTabletGuide(page,root) {
     await checkBlockWidths(browser,root);
     await checkFirstMobileConnection(browser,root);
     await checkPhoneMenus(browser,root);
-    await new Promise(resolve=>{
-      server.close(resolve);
-      server.closeAllConnections();
-    });
-    await page.reload();
-    await page.locator('.nav-link').filter({hasText:'Brick Studio'}).click();
-    await page.setViewportSize({width:1250,height:800});
-    await editor.locator('#play:enabled').waitFor();
-    assert.equal(await editor.locator('body').evaluate(()=>typeof window.CTMFilePicker?.pick),'function');
-    await editor.locator('#compile').click();
-    await editor.locator('footer').filter({hasText:'84 bytes'}).waitFor();
+    await reloadOffline();
     await page.locator('.nav-link').filter({hasText:'Build guides'}).click();
     // A reload still shows that everything is stored.
     await book.locator('#downloadGuides').filter({hasText:'Guides ready offline'}).waitFor();

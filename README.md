@@ -21,7 +21,7 @@ Use Python 3.10 or newer, Node.js and Quarto 1.9.35. From the repository root:
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git fe793e3aed840e09f4c2b8e67d5dc9730db35ba7
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git a5a8b429f66876187bd456eb562f73ec5ab51ffc
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts --no-audit
@@ -37,9 +37,10 @@ checkout, set `EV3_MODELS_SOURCE` to its path to use it for a local build.
 ```sh
 python -m unittest discover -s tests
 node studio/node_modules/playwright/cli.js install chromium
-npm --prefix studio test
-node classroom/test.cjs
+npm --prefix studio run test:site
 ```
+
+For the [full browser suite](TESTS.md#choose-browser-coverage), run `npm --prefix studio run test:full` or manually run **Brick Studio website and Python tests** in GitHub Actions.
 
 Each push to `main` [builds, tests and publishes the website](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
 Other branches and pull requests run the website checks without deploying.

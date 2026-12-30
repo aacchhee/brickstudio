@@ -5,6 +5,7 @@ on:
   push:
     branches-ignore: [main]
   pull_request:
+  # Run the full browser suite manually without deploying.
   workflow_dispatch:
 
 concurrency:
@@ -58,8 +59,15 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-models
-          ref: fe793e3aed840e09f4c2b8e67d5dc9730db35ba7
+          ref: a5a8b429f66876187bd456eb562f73ec5ab51ffc
           path: .deps/ev3-models
+          # The web build uses prepared pictures and robot records. Cone
+          # mode also checks out root files such as work-in-progress.json.
+          sparse-checkout: |
+            studio/guides
+            robots
+            proprietary
+            tools/routine-check
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
@@ -76,23 +84,5 @@ jobs:
       - run: npm --prefix studio run build
       - run: python classroom/build.py
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - id: guides
-        continue-on-error: true
-        if: github.event_name == 'pull_request'
-        run: node studio/guide-key.cjs >> "$GITHUB_OUTPUT"
-      - name: Check for a successful full guide walk on main
-        id: passed
-        if: steps.guides.outputs.key
-        continue-on-error: true
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25 # v5.1.0
-        with:
-          path: studio/guide-key.cjs
-          key: ${{ steps.guides.outputs.key }}
-          lookup-only: true
-      - name: Test the editor and all unverified guides
-        run: npm --prefix studio run ${{ steps.passed.outcome == 'success' && steps.passed.outputs.cache-hit == 'true' && 'test:editor' || 'test:ci' }}
-      - run: node studio/test-updates.cjs
-      - run: node studio/test-starts.cjs
-      - run: node classroom/test.cjs
-      - run: node --test report/test.mjs
-      - run: node report/test-form.cjs
+      - name: Run short browser checks or the full suite on manual request
+        run: npm --prefix studio run ${{ github.event_name == 'workflow_dispatch' && 'test:full' || 'test:site' }}

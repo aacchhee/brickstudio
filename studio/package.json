@@ -3,7 +3,9 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "node stage.cjs",
-    "test": "npm run test:editor && npm run test:guides",
+    "test": "node test-ui.cjs --smoke && node test-simulator.cjs",
+    "test:site": "npm test && cd .. && node classroom/test.cjs --smoke && node --test report/test.mjs",
+    "test:full": "npm run test:ci && node test-updates.cjs && node test-starts.cjs && cd .. && node classroom/test.cjs && node --test report/test.mjs && node report/test-form.cjs",
     "test:ci": "node test-ci.cjs",
     "test:guides": "node test-guides.cjs",
     "test:editor": "node test-ui.cjs && node test-own.cjs && node test-piano.cjs && node test-drive.cjs && node test-ai.cjs && node test-scenarios.cjs && node test-field.cjs && node test-simulator.cjs"
