@@ -468,7 +468,7 @@ async function checkReports(book) {
     if (!linked) assert.equal(await book.locator('#link').getAttribute('href'),null);
     const credits=await book.locator('#credits').textContent(), credit=[model.credit].flat()[0];
     if (model.license)
-      assert.ok(credits.startsWith(credit.replace(/ · CC BY-NC-SA 4\.0$/,'')),id);
+      assert.ok(credits.startsWith(credit.replace(/ · CC BY-NC-SA 4\.0(?= · |$)/,'')),id);
     else if (model.designer) assert.ok(credits.startsWith(model.designer+' · LEGO · '),id);
     else assert.match(credits,/^Model inspired by Fllcasts .*LDraw\.org/);
     assert.ok((await book.locator('#licence').getAttribute('href')).startsWith(model.license || 'https://library.ldraw.org/'));
