@@ -1,0 +1,152 @@
+// Exercise the real sensor editor offline, without any physical or native bridge.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {spawnSync}=require('node:child_process');
+process.chdir(__dirname);
+
+async function check(browser) {
+  const page=await browser.newPage({viewport:{width:760,height:750},hasTouch:true});
+  const errors=[];
+  page.setDefaultTimeout(4000);
+  page.on('pageerror',error=>errors.push(error.message));
+  page.on('request',request=>errors.push(request.url()));
+  await page.context().setOffline(true);
+  await page.setContent('<div id="readings"></div>');
+  for (const path of ['web/style.css','web/scenarios.css']) await page.addStyleTag({path});
+  for (const path of ['dist/editor/languages.js','web/locale.js','web/symbols.js','web/scenarios.js'])
+    await page.addScriptTag({path});
+  await page.evaluate(()=>{
+    window.simText=(...translations)=>translations[Object.keys(Languages.names).indexOf(language)];
+    SimInputs.mount(document.getElementById('readings'),()=>{});
+  });
+  const values=()=>page.evaluate(()=>SimInputs.values());
+  const load=saved=>page.evaluate(saved=>SimInputs.load(saved),saved);
+  const save=()=>page.evaluate(()=>SimInputs.config());
+  const label=key=>page.getByLabel(key,{exact:true});
+  const type=async(key,text)=>{
+    await label(key).fill(String(text));
+    await label(key).press('Tab');
+  };
+  const initial=await save();
+  assert.deepEqual(await values(),{distance4:[[0,180],[1,50],[2,40]]});
+  assert.equal(await label('s').isDisabled(),true);
+  assert.equal(await label('Remove reading').isDisabled(),true);
+  await label('Next').tap();
+  await type('s',1.5);
+  await type('Distance',6.5);
+  assert.deepEqual((await values()).distance4[1],[1.5,65]);
+  await label('Unit').selectOption('mm');
+  await label('Next').tap();
+  assert.equal(await label('Distance').inputValue(),'40');
+  await page.getByText('+ Reading').tap();
+  assert.equal((await values()).distance4.length,4);
+  await label('Remove reading').tap();
+  await label('Port').selectOption('2');
+  assert.deepEqual((await values()).distance2,[[0,180],[1.5,65],[2,40]]);
+  await load(initial);
+
+  // Drag, add and delete directly on a step chart.
+  const dot=await page.locator('.si-dot').nth(1).boundingBox();
+  const x=dot.x+dot.width/2,y=dot.y+dot.height/2;
+  await page.mouse.move(x,y);
+  await page.mouse.down();
+  await page.mouse.move(x+60,y-25,{steps:5});
+  await page.mouse.up();
+  const [seconds,reading]=(await values()).distance4[1];
+  assert.ok(seconds>1 && seconds<2 && reading>50);
+  await page.locator('svg.si-edit').tap({position:{x:110,y:110}});
+  assert.equal((await values()).distance4.length,4);
+  await label('Remove reading').tap();
+  await load(initial);
+  for (const key of ['reflection1','touch1','ambient3','angle2','proximity4'])
+    await label('Try an example').selectOption(key);
+  const multiple=await save();
+  assert.deepEqual(multiple.series.proximity4,[[0,70],[.8,20],[1.1,12]]);
+  assert.deepEqual(multiple.series.reflection1,[[0,70],[.6,62],[.84,18],[.96,72]]);
+  assert.equal(Object.keys(multiple.series).length,6);
+  await page.evaluate(()=>SimInputs.choose('button0',0));
+  await label('Brick button').selectOption('2');
+  assert.deepEqual((await values()).button0,[[0,2]]);
+  await load(multiple);
+  assert.deepEqual(await values(),multiple.series);
+  for (const rows of [[],[[1,0]],[[0,5],[0,3]],[[0,-4]],[[0,3000]],[[0,1],[2,0],[1,1]]])
+    await assert.rejects(load({...initial,series:{distance4:rows}}));
+  assert.deepEqual(await save(),multiple);
+  assert.match(await page.evaluate(()=>SimInputs.describe('distance4',180)),/18 cm/);
+  assert.doesNotMatch(await page.evaluate(()=>SimInputs.describe('proximity4',18)),/cm|mm|%/);
+
+  const upload=text=>page.locator('input[type=file]').setInputFiles({
+    name:'measurements.csv',mimeType:'text/csv',buffer:Buffer.from(text)
+  });
+  const csv=[
+    'elapsed_ms,event,event_seq,p4_range_mm,p1_pressed,B_deg,B_speed_pct,v_count',
+    '0,0,0,180,0,20,0,',
+    '103,0,0,167,0,30,50,1',
+    '314,0,0,,1,77,50,2',
+    '314,7,1,,,,,3',
+    '567,0,0,broken,0,150,50,4',
+    '1080,0,0,50,0,160,50,5',
+    '1660,0,0,40,1,170,0,6'
+  ].join('\r\n');
+  await upload('\ufeff'+csv);
+  await page.locator('.si-compare').waitFor();
+  assert.deepEqual((await values()).distance4,[[0,180],[.103,167],[1.08,50],[1.66,40]]);
+  assert.deepEqual((await values()).touch1,[[0,0],[.103,0],[.314,1],[.567,0],[1.08,0],[1.66,1]]);
+  assert.deepEqual(await page.evaluate(()=>SimInputs.markers()),[[.314,7]]);
+  assert.match(await page.locator('.si-warning').innerText(),/2/);
+  await type('From',.2);
+  await type('To',1.08);
+  await label('Port').selectOption('3');
+  const clipped=await save();
+  assert.deepEqual(await values(),{distance3:[[0,167],[.88,50]],touch1:[[0,0],[.114,1],[.367,0],[.88,0]]});
+  assert.deepEqual(await page.evaluate(()=>SimInputs.markers()),[[.114,7]]);
+  await load(initial);
+  await load(clipped);
+  assert.deepEqual(await save(),clipped);
+  await page.evaluate(()=>SimInputs.render({events:[[.1,'mark',9]]},.114,
+    {positions:{B:37},speeds:{B:30},variables:{count:8}}));
+  assert.deepEqual(await page.locator('.si-compare td').allTextContents(),
+    ['47','37','50','30','3','8','7','9']);
+  await page.evaluate(()=>SimInputs.render({events:[]},.1,{positions:{B:0},speeds:{},variables:{}}));
+  assert.deepEqual(await page.locator('.si-compare td').allTextContents(),
+    ['0','0','50','0','1','—','—','—']);
+
+  for (const text of ['invalid','elapsed_ms,p4_range_mm\n1,NaN','elapsed_ms,p1_pressed\n0,0\n0,1',
+    'elapsed_ms,p1_pressed\n20,0\n10,1','elapsed_ms,p4_range_mm,p4_range_mm\n1,10,20']) {
+    await assert.rejects(load({...clipped,recording:{...clipped.recording,text}}));
+    assert.deepEqual(await save(),clipped);
+  }
+  await upload('elapsed_ms,p2_gyro_deg,p3_ir_relative,p1_ambient_pct,p4_light_pct\n0,-90,50,5,60\n');
+  await page.getByText('2 · Gyro (°)').waitFor();
+  assert.deepEqual(await values(),{angle2:[[0,-90]],proximity3:[[0,50]],ambient1:[[0,5]],reflection4:[[0,60]]});
+  await upload('elapsed_ms,p1_color_id,p2_red_raw,p2_green_raw,p2_blue_raw,p3_gyro_dps\n0,1,15,8,4,-87');
+  await page.getByText('1 · Color',{exact:false}).waitFor();
+  assert.deepEqual(await values(),{color1:[[0,1]],rgb_red2:[[0,15]],rgb_green2:[[0,8]],rgb_blue2:[[0,4]],gyro_rate3:[[0,-87]]});
+
+  // Run the imported measurements through the shared Python runtime.
+  await upload('elapsed_ms,p4_range_mm\n0,180\n1000,50\n2000,40');
+  await page.getByText('4 · Distance').waitFor();
+  const run=spawnSync('python',['-c',
+    'import sys,json\nfrom studio.api import request_json\nprint(request_json(sys.stdin.read()))'],
+    {cwd:'..',input:JSON.stringify({method:'simulate',seconds:3,inputs:await values(),
+      source:"robot.drive_until(robot.distance(4, 'cm') < 5, 0, 30)"}),encoding:'utf8'});
+  assert.equal(run.status,0,run.stderr);
+  const result=JSON.parse(run.stdout);
+  assert.equal(result.seconds,2,run.stdout);
+  for (const saved of [multiple,clipped]) {
+    await load(saved);
+    for (const width of [300,660,850]) {
+      await page.setViewportSize({width,height:740});
+      for (const lang of ['en','de','nb','ru']) {
+        await page.evaluate(l=>{language=l;SimInputs.localize();},lang);
+        assert.ok(await page.evaluate(()=>document.body.scrollWidth<=innerWidth),lang+' at '+width);
+      }
+    }
+  }
+  assert.deepEqual(errors,[]);
+  console.log('Sensor timeline, CSV measurements and replay passed.');
+}
+(async()=>{
+  const browser=await chromium.launch({channel:process.platform==='win32'?'msedge':'chromium'});
+  try { await check(browser); } finally { await browser.close(); }
+})().catch(e=>{ console.error(e); process.exitCode=1; });

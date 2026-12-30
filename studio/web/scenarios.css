@@ -1,0 +1,46 @@
+/* The same view works inside the narrow virtual brick and the expanded lab. */
+.si { --curve:#08786f; min-width:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.si :is(button,input,select) { min-height:42px; min-width:42px; max-width:100%; padding:5px 10px; margin:0; font-size:14px }
+.si :is(button,select) { white-space:normal }
+.si button:not(:disabled):hover,.si select:hover { border-color:var(--curve); color:var(--curve) }
+.si :is(.si-row,.si-points,.si-heading) { display:flex; align-items:center; flex-wrap:wrap; gap:7px; min-width:0 }
+.si > .si-row,.si-heading { margin-bottom:10px }
+.si .si-open { margin-left:auto; color:var(--accent); background:#f2efff }
+.si label { display:inline-flex; gap:5px; margin:0; max-width:100%; flex-wrap:wrap }
+.si input[type=number] { font-weight:650; font-size:16px; width:5.3em; padding:5px 7px; color:var(--ink) }
+.si > .si-row label input[type=number] { width:6em }
+.si .si-warning { display:block; margin:4px 0 8px; background:#fff1d1; padding:6px 10px; border-radius:8px; color:#683b00 }
+.si .si-warning:empty { display:none }
+.si .si-heading,.si .si-points { justify-content:space-between; gap:9px }
+.si .si-tabs button { display:flex; align-items:center; gap:9px; text-align:start; border-radius:12px; padding:7px 11px; background:#f8f9fd }
+.si .si-tabs button[aria-pressed=true] { border-color:var(--curve); color:#074d47; background:#e0f8f3 }
+.si .symbolText { background:var(--curve); border-radius:9px; color:white; padding:5px }
+.si .symbolText svg { width:22px; height:22px }
+.si .si-label { font-size:12px }
+.si .si-label b { display:block; font-size:16px; font-weight:680; margin-top:1px }
+.si > svg { display:block; background:#f6f9fc; border-radius:12px; width:100%; height:184px;
+  margin-bottom:9px; color:var(--curve); overflow:visible }
+.si .si-edit { touch-action:none; cursor:crosshair }
+.si .si-grid { stroke:#d8e1eb }
+.si svg text { fill:#53637d; font-size:12px; text-anchor:middle }
+.si .si-stroke { stroke:currentColor; stroke-width:3; fill:none; stroke-linejoin:round }
+.si .si-fill { fill:currentColor; opacity:.09 }
+.si .si-dot { stroke:currentColor; stroke-width:3; fill:white; cursor:grab }
+.si .si-dot.picked { stroke:white; fill:var(--accent); filter:drop-shadow(0 1px 2px #362e9044) }
+.si .si-number { fill:var(--ink); font-weight:650 }
+.si .si-cursor { stroke:#cd4f15; stroke-width:2; pointer-events:none }
+.si .si-flag { stroke:var(--accent); stroke-dasharray:3 3 }
+.si .si-mark { fill:var(--accent); font-weight:600 }
+.si .si-points b { font-size:13px; color:#455672 }
+.si .si-points button { color:var(--accent); font-size:18px; padding-inline:7px }
+.si .si-points .si-row:last-child button:last-child { background:#e0f8f3; color:#074d47; font-size:14px }
+.si .si-points input:disabled { background:#f5f6fa; opacity:.7 }
+.si .si-points select { width:auto }
+.si .si-compare { width:100%; font-size:14px; table-layout:fixed; text-align:end; border-collapse:collapse; margin:6px 0 }
+.si .si-compare th,.si .si-compare td { padding:5px; text-align:inherit; border-bottom:1px solid var(--line) }
+.si .si-compare th:first-child { text-align:start }
+.si .si-compare td:nth-child(2) { color:var(--curve) }
+.si .si-compare td:nth-child(3) { color:var(--accent) }
+.si .si-hint { display:block; margin:9px 0 2px }
+.si select.si-add { width:9em }
+.si .si-number { paint-order:stroke; stroke:#f6f9fc; stroke-width:3px; stroke-linejoin:round }
