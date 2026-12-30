@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-models
-          ref: 65095c8168863648852585f97cf262469d689afb
+          ref: 82ad49feed6b554f099889ba17ed37c9458a1bb6
           path: .deps/ev3-models
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
