@@ -767,6 +767,7 @@ let browser, page, file;
     for (const [op, {kind,args}] of Object.entries(blocks)) {
       const b = {op, args:Object.values(args).map(x => Array.isArray(x) ? x[0] :
         typeof x === 'string' && x.startsWith('@') ? x.slice(1) : x)};
+      if (op === 'wheels') b.args[2] = 'turned';
       if (['hat','loop','branch'].includes(kind)) b.body = [{op:'wait',args:[1]}];
       if (kind === 'branch') b.otherwise = [{op:'clear',args:[]}];
       const program = kind === 'hat' ? [b] : start(['bool','value'].includes(kind) ?

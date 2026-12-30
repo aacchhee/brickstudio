@@ -36,6 +36,9 @@ const Symbols = (() => {
   const picture = inner => 'data:image/svg+xml,'+encodeURIComponent(svg(inner));
   // The menu entries that a block shows as a picture. The open menu names each of them.
   const key = (up,color) => `<path d="M10 ${up ? 2.4 : 17.6}L18.4 ${up ? 16.4 : 3.6}H1.6Z" fill="${color}" stroke-width="1.6"/>`;
+  // The arrow always points to the front. The sign is the motor speed that gets us there.
+  const front = plus => '<path stroke-width="2.4" d="M5 18V2L1 7M5 2L9 7M10 13H19'+
+    (plus ? 'M14.5 8.5V17.5' : '')+'"/>';
   const PICTURES = {'red up':key(true,COLORS.red), 'red down':key(false,COLORS.red),
     'blue up':key(true,COLORS.blue), 'blue down':key(false,COLORS.blue), beacon:THINGS.beacon};
   for (const [name,color] of Object.entries(COLORS)) PICTURES[name] = `<circle cx="10" cy="10" r="7.6" fill="${color}"/>`;
@@ -179,6 +182,11 @@ const Symbols = (() => {
       return '%'+def.args0.length;
     });
     for (const arg of def.args0) {
+      if (op === 'wheels' && arg.name === 'A2') {
+        arg.type = 'field_color';
+        arg.options = arg.options.map(([alt,value]) => [
+          {width:26,height:26,alt,src:picture(front(value === 'normal'))},value]);
+      }
       if (arg.type !== 'field_dropdown' || !arg.options.some(([,value]) => ['brown','beacon'].includes(value))) continue;
       arg.type = 'field_color';
       arg.options = arg.options.map(([label,value]) => [PICTURES[value] ? {width:26, height:26, alt:label,

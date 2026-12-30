@@ -199,6 +199,10 @@ Other builds can mount the motors differently. Check the wheel direction on a st
 
 ### Steering and speed
 
+Choose the left and right motors while looking toward the front of the robot. In the wheels block, **↑+** means positive motor speed drives forward. Choose **↑−** when negative motor speed drives forward. The arrow shows the path as seen facing that front. Positive speed in Movement means forward in either case. The simulator reports the speeds at the motor shafts. Motors blocks keep each motor’s own direction.
+
+In Python, write `robot.wheels("C", "B", "turned")` for **↑−**. Use `robot.wheels("C", "B")` for **↑+**. A later wheels block sets the ports and front for the next move. **Map ports** can suggest a pair and front in the Movement menu. Check the choices before driving. Existing blocks keep their own settings.
+
 **Steering** is a number without units. At positive speed, 0 drives straight, negative values turn left and positive values turn right. At −50 or +50 the inside wheel stops. At −100 or +100 the wheels turn in opposite directions and the robot spins in place. Speed is a separate percentage.
 
 The Python method for a timed drive uses the opposite sign and twice the magnitude. A block with steering −25, speed 30 and two seconds exports as `robot.drive(2, speed=30, turn=50)`. Tests compare the compiled bytes against the original library.
@@ -235,7 +239,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -348,7 +352,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/4c0b50fefbb57690492904a954001bf53cfd1e2b/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 

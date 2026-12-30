@@ -31,11 +31,32 @@ const DrivePanel = (() => {
     return `M${wing(.7)}L${x} ${y}L${wing(-.7)}`;
   }
   const direction = value => Symbols.words.turn(backward && Math.abs(value)===100 ? -value : value);
+  // The path is relative to the front. Show its motor sign only when known.
+  // Other stacks, branches and calls can change the setting at run time.
+  function frontSign() {
+    const root = block.getRootBlock();
+    if (root.type !== 'ev_start' || block.getSurroundParent() ||
+        workspace.getBlocksByType('ev_wheels').some(b => b.getRootBlock() !== root)) return null;
+    for (let b=block.getPreviousBlock(); b; b=b.getPreviousBlock()) {
+      if (b.type === 'ev_wheels') return b.getFieldValue('A2');
+      if (b.getInput('BODY')) break;
+    }
+    return null;
+  }
   function drawRoad() {
     const road = panel().querySelector('.road'), value = Math.max(-100,Math.min(100,amount(turn)));
     const wheel = x => shape('rect',{x:x-4,y:Y-9,width:8,height:18,rx:3,class:'wheel'});
     const robot = [shape('rect',{x:X-14,y:Y-17,width:28,height:34,rx:6,class:'body'}),wheel(X-HALF),wheel(X+HALF),
       shape('path',{d:`M${X-6} ${Y-8}L${X} ${Y-14}L${X+6} ${Y-8}`,class:'nose'})];
+    const front = frontSign();
+    if (front) {
+      const sign = shape('path',{class:'nose front',d:`M${X-6} ${Y+4}h12`+
+        (front === 'turned' ? '' : `M${X} ${Y-2}v12`)});
+      const title = shape('title',{});
+      title.textContent = front === 'turned' ? choice(front) : t('normalFront');
+      sign.append(title);
+      robot.push(sign);
+    }
     if (Math.abs(value) === 100) {
       const r = 40, way = Math.sign(value)*(backward ? -1 : 1);
       road.replaceChildren(shape('path',{class:'path',d:`M${X-way*r} ${Y}A${r} ${r} 0 1 ${way > 0 ? 1 : 0} ${X} ${Y+r}`}),

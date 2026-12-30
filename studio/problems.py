@@ -59,6 +59,7 @@ ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"Too many inputs for (?P<name>\w+)|(?P<name2>\w+) needs \w+$|Check the (?P<name3>\w+) inputs|"
      r"Check the inputs for (?P<name4>\w+)|Use one duration, speed and turn|"
      r"Use seconds, degrees or rotations|(?P<name5>\w+) expects \d+ inputs|simple inputs|several inputs", "Inputs"),
+    (r"wheels needs a front from", "Front"),
     (r"(?P<name>\w+) needs a \w+ from \[(?P<options>.*)\]", "Option"),
     (r"Choose a Python name instead of (?P<name>.+)", "Name"),
     (r"use a frequency of 250 to 10000 Hz|Use a MIDI note|Use a note name", "Tone"),

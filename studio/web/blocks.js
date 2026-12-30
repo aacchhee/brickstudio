@@ -11,6 +11,7 @@ function createEditor(commands, groups) {
   const B = Blockly;
   const isName = x => typeof x === 'string' && x.startsWith('@');
   const option = (op,v) => {
+    if (op === 'wheels' && v === 'normal') return t('normalFront');
     if (v === 'none' && ['when_color','color_is','wait_color'].includes(op)) return t('noColor');
     if (['when_button','wait_button','button_is','remote_is'].includes(op)) {
       if (v === 'pressed') return t('buttonPressed');
@@ -207,6 +208,7 @@ function createEditor(commands, groups) {
     if (['drive_until','motor_until'].includes(op)) def.tooltip = t('untilTip')+(op === 'drive_until' ? '\n'+t('steeringTip') : '');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
+    if (op === 'wheels') def.tooltip = t('wheelsTip');
     if (op === 'remote_is') def.tooltip = t('remoteTip');
     if (op === 'until') {
       // Python has one word for both. The condition of "while" is the opposite of the condition of "until".
@@ -242,6 +244,9 @@ function createEditor(commands, groups) {
   }
   Object.assign(categories.find(c => c.name === 'My Blocks'),{contents:undefined,custom:'OWN',
     cssconfig:{row:'blocklyToolboxCategory ownCategory'}});
+  const movement = categories.find(c => c.name === 'Movement');
+  const moves = movement.contents;
+  Object.assign(movement,{contents:undefined,custom:'MOVEMENT'});
   for (const group of categories) group.name = pack().groups[group.name];
   for (const d of definitions) delete B.Blocks[d.type];
   B.defineBlocksWithJsonArray(definitions);
@@ -256,6 +261,11 @@ function createEditor(commands, groups) {
     grid:{spacing:CELL, length:2, colour:'#c6cede', snap:false},
     zoom:{controls:false, wheel:false, pinch:true, startScale:small() ? .72 : .95, minScale:.35, maxScale:5},
     move:{scrollbars:true,drag:true,wheel:true}
+  });
+  // Offer the mapped ports only in the drawer. Saved blocks and copies keep their own fields.
+  workspace.registerToolboxCategoryCallback('MOVEMENT',() => {
+    const fields = suggestedWheels();
+    return moves.map(item => item.type === 'ev_wheels' && fields ? {...item,fields} : item);
   });
   // A hidden page has no size, and some browsers measure its texts in the wrong font.
   let away = false;
@@ -383,6 +393,7 @@ function createEditor(commands, groups) {
       const name = 'A'+i;
       return Array.isArray(x) || isName(x) ? b.getFieldValue(name) : decode(b.getInputTargetBlock(name));
     })};
+    if (op === 'wheels' && result.args[2] === 'normal') result.args.pop();
     if (op === 'motor_to') {
       const [port,amount] = result.args;
       const angle = b.getFieldValue('UNIT') === 'rotations' ? {op:'multiply', args:[amount,360]} : amount;
@@ -601,7 +612,13 @@ function createEditor(commands, groups) {
       for (const block of workspace.getAllBlocks(false)) for (const field of block.getFields()) field.forceRerender();
       if (away) home();
     },
-    snapshot:() => B.serialization.workspaces.save(workspace),
+    snapshot() {
+      const data = B.serialization.workspaces.save(workspace);
+      everyBlock(data,b => {
+        if (b.type === 'ev_wheels' && b.fields?.A2 === 'normal') delete b.fields.A2;
+      });
+      return data;
+    },
     load(program, keep=[]) {
       inputsOf = Object.fromEntries(program.filter(b => b.op === 'define').map(b => [b.args[0],names(b.args[1])]));
       const saved = program.map((b,i) => ({...encode(b), x:small() ? 15 : 55, y:70+i*40}));

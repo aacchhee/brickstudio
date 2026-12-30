@@ -16,11 +16,18 @@ module.exports = function stageGuides() {
   fs.cpSync(path.join(checkout,'proprietary'),path.join(target,'proprietary'),{recursive:true});
   fs.copyFileSync(path.join(checkout,'work-in-progress.json'),path.join(target,'work-in-progress.json'));
   fs.copyFileSync(path.join(checkout,'tools','routine-check','sets.json'),path.join(target,'part-inventory.json'));
+  const profiles = new Map();
   for (const {id} of JSON.parse(fs.readFileSync(path.join(target,'catalogue.json'),'utf8'))) {
     const robot=path.join(checkout,'robots',id);
     const record=JSON.parse(fs.readFileSync(path.join(robot,'robot.json'),'utf8'));
     if (!record.api?.length) throw Error('Missing API profile for '+id);
+    const file=path.join(robot,'profile.json');
+    if (fs.existsSync(file)) {
+      for (const profile of JSON.parse(fs.readFileSync(file,'utf8')).profiles || [])
+        profiles.set(profile.id,profile);
+    }
     const guide=path.join(robot,'guide');
     if (fs.existsSync(guide)) fs.cpSync(guide,path.join(target,'own',id),{recursive:true});
   }
+  return profiles;
 };
