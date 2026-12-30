@@ -1,5 +1,6 @@
 'use strict';
 
+let wheelSuggestion;
 function setupWiring() {
   const dialog=$('wiringDialog'), model=$('wireModel'), chart=$('wireSockets'), fields=$('wireFields');
   const scan=$('scanPorts'), scanInfo=$('wireScanInfo'), message=$('wireStatus');
@@ -43,6 +44,15 @@ function setupWiring() {
       mapping.push('    '+JSON.stringify(port)+': '+name+',');
     }
     if (profile) choices.set(profile.id,picks);
+    wheelSuggestion=undefined;
+    if (Array.isArray(profile?.drive) && profile.drive.length===2 && !duplicates.size && !wrong.size) {
+      const mapped=profile.drive.map(port=>picks[port]);
+      // With no wheel assignments yet, show the guide pair. Never fill a partial mapping.
+      const useMapped=mapped.some(Boolean);
+      const [left,right]=useMapped ? mapped : profile.drive;
+      if (left!==right && [left,right].every(p=>/^[A-D]$/.test(p) && (useMapped || !targets.has(p))))
+        wheelSuggestion={A0:left,A1:right,A2:profile.front==='minus'?'turned':'normal'};
+    }
     chart.hidden=!detected;
     for (const [port,pin] of pins) {
       const type=deviceKey(detected?.[port]);
@@ -147,6 +157,7 @@ function setupWiring() {
       copy.textContent=t('wireSelect');
     }
   };
+  dialog.addEventListener('close',()=>editor.workspace.getToolbox().refreshSelection());
   $('closeWiring').onclick=()=>dialog.close();
   $('mapPorts').onclick=$('mapPhysicalPorts').onclick=()=>{
     if (busy || stopping || dialog.open) return;

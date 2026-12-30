@@ -28,6 +28,8 @@ def demo(op):
     spec = BLOCKS[op]
     args = [x[0] if isinstance(x, list) else x[1:] if isinstance(x, str) and x.startswith("@") else x
             for x in spec["args"].values()]
+    if op == "wheels":
+        args[2] = "turned"
     kind = spec["kind"]
     body = [node("led", "green")] if kind in ("loop", "branch", "hat") else None
     block = node(op, *args, body=body, otherwise=[node("clear")] if kind == "branch" else None)
@@ -129,6 +131,13 @@ class Lessons(unittest.TestCase):
         for op in ("when_touch", "forever", "wait_color", "items", "call", "start_tank"):
             with self.assertRaises(NeedsHost):
                 record(demo(op))
+
+    def test_front_is_optional_in_saved_blocks_and_python(self):
+        for args in (["C", "B"], ["C", "B", "turned"]):
+            program = [node("start", body=[node("wheels", *args), node("start_drive", 25, 40)])]
+            lesson = Lesson(program)
+            self.assertEqual(project(lesson.python()).program, program)
+            self.assertEqual(lesson.simulate()["events"][0][3], [-40, -20] if len(args) == 3 else [40, 20])
 
     def test_wheels_motor_feedback_and_cleanup(self):
         out = project("""

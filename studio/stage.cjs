@@ -27,7 +27,7 @@ if (!apache.includes('Apache License') || !apache.includes('END OF TERMS AND CON
 fs.writeFileSync(dist+'/Blockly-LICENSE.txt',
   'Blockly 12.3.1, https://github.com/google/blockly\n\n'+apache);
 require('./localize.cjs')(dist);
-require('./stage-dependencies.cjs')();
+const modelProfiles = require('./stage-dependencies.cjs')();
 require('./guides/stage.cjs')(dist);
 const yaml = require('yaml');
 const catalogue = JSON.parse(fs.readFileSync('guides/catalogue.json','utf8'));
@@ -40,7 +40,7 @@ for (const id of fs.readdirSync('guides/own').filter(id=>id!=='parts').sort()) {
 }
 const names = profile => guideLabels[profile.id] || Array(4).fill(profile.name);
 const wiring = catalogue.flatMap(({profiles})=>profiles.map(({id,ports,optional,drive})=>({
-  id,ports,optional,drive,
+  id,ports,optional,drive:modelProfiles.get(id)?.drive ?? drive,front:modelProfiles.get(id)?.front,
   names:names(profiles[0]).map((name,index)=>variants[id] ? name+' · '+variants[id].name[index] : name)
 })));
 fs.writeFileSync(dist+'/port-profiles.js','const PortProfiles='+JSON.stringify(wiring)+';\n');

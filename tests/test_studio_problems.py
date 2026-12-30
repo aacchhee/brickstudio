@@ -17,6 +17,7 @@ TEXTS = {p.stem: set(re.findall(r"^  p([A-Z]\w*?)(?:Try)?:", p.read_text("utf-8"
 
 # Source, then the expected line and code of each problem.
 MISTAKES = [
+    ("robot.wheels('C', 'B', 'minus')", (1, "Front")),
     ("if robot.pressed(1)\n    robot.wait(1)", (1, "Colon")),
     ("if robot.pressed(1):\n    robot.wait(1)\nelse\n    robot.wait(2)", (3, "Colon")),
     ("if x = 3:\n    robot.wait(1)", (1, "Equals")),

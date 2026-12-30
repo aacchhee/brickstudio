@@ -21,7 +21,7 @@ const profiles = [
   {name:'sideways', language:'en', viewport:{width:740,height:360}, touch:true}
 ];
 let browser;
-async function check({name,language,viewport,touch}) {
+async function check({name,language,viewport,touch},frontOnly=false) {
   const context = await browser.newContext({viewport, ...(touch ? {isMobile:true,hasTouch:true,userAgent:tablet} : {})});
   const page = await context.newPage(), errors = [];
   page.setDefaultTimeout(7000);
@@ -61,6 +61,79 @@ async function check({name,language,viewport,touch}) {
     await page.waitForSelector('#value',{state:'hidden'});
     await page.evaluate(() => new Promise(next => setTimeout(next,30)));
   };
+  // An old lesson must stay unchanged even when the drawer suggests a different pair.
+  await load([{op:'wheels',args:['B','C']},drive([25,1,'seconds',40])]);
+  const old = await page.evaluate(() => {
+    const snapshot = editor.snapshot();
+    editor.restore(snapshot);
+    return snapshot.blocks.blocks[0].next.block.fields;
+  });
+  assert.deepEqual(old,{A0:'B',A1:'C'});
+  const offer = async (front,remap) => page.evaluate(([front,remap]) => {
+    const profile = PortProfiles.find(p => p.id === 'kraz3');
+    const original = profile.front;
+    profile.front = front;
+    $('mapPorts').click();
+    $('wireModel').value = profile.id;
+    $('wireModel').dispatchEvent(new Event('change'));
+    if (remap) {
+      for (const [port,value] of Object.entries(remap))
+        document.querySelector('[data-guide-port="'+port+'"]').value = value;
+      $('wireFields').dispatchEvent(new Event('change'));
+    }
+    $('closeWiring').click();
+    profile.front = original;
+    const toolbox = editor.workspace.getToolbox();
+    toolbox.setSelectedItem(toolbox.getToolboxItems()[1]);
+    const wheel = editor.workspace.getFlyout().getWorkspace().getBlocksByType('ev_wheels')[0];
+    const values = ['A0','A1','A2'].map(name => wheel.getFieldValue(name));
+    toolbox.clearSelection();
+    return values;
+  },[front,remap]);
+  assert.deepEqual(await offer(null),['C','B','normal']);
+  assert.deepEqual(await offer('minus'),['C','B','turned']);
+  assert.deepEqual(await offer('minus',{C:'A',B:'D'}),['A','D','turned']);
+  assert.deepEqual(await offer('minus',{C:'D',B:'D'}),['B','C','normal']);
+  assert.deepEqual((await body())[0].args,['B','C']);
+  const info = await page.evaluate(async () => {
+    const wheel = editor.workspace.getBlocksByType('ev_wheels')[0];
+    await Blockly.renderManagement.finishQueuedRenders();
+    const width = wheel.getSvgRoot().getBoundingClientRect().width;
+    const {source} = await send('convert',{program:editor.read()});
+    wheel.getField('A2').showEditor();
+    return {width,source,names:[...document.querySelectorAll('.blocklyMenuItem')].map(e=>e.textContent.trim()),
+      labels:[t('normalFront'),choice('turned')]};
+  });
+  assert.ok(info.width < viewport.width && info.width > 0);
+  assert.match(info.source,/robot.wheels\('B', 'C'\)/);
+  assert.deepEqual(info.names,info.labels);
+  await press(page.locator('.blocklyMenuItem').last());
+  const result = await page.evaluate(async () => {
+    const program = editor.read(), snapshot = editor.snapshot();
+    const {source} = await send('convert',{program});
+    const back = await send('convert',{source});
+    editor.load(back.program);
+    const words = editor.outline()[1].words;
+    const tip = Blockly.Tooltip.getTooltipOfObject(editor.workspace.getBlocksByType('ev_wheels')[0]);
+    const {events} = await send('simulate',{program:editor.read()});
+    editor.restore(snapshot);
+    return {source,words,tip,label:choice('turned'),extra:t('wheelsTip'),speeds:events[0][3]};
+  });
+  assert.match(result.source,/robot.wheels\('B', 'C', 'turned'\)/);
+  assert.ok(result.words.includes(result.label));
+  assert.equal(result.tip,result.words+'\n'+result.extra);
+  assert.deepEqual(result.speeds,[-40,-20]);
+  assert.deepEqual((await body())[0].args,['B','C','turned']);
+  await press(await slot('ev_drive','A0'));
+  assert.equal(await page.locator('#drive .front title').textContent(),result.label);
+  assert.equal(await page.locator('#drive [data-way="1"]').getAttribute('aria-pressed'),'true');
+  await page.evaluate(() => { DrivePanel.close(); Blockly.hideChaff(); });
+  if (frontOnly) {
+    assert.deepEqual(errors,[]);
+    await context.close();
+    return;
+  }
+
   const panel = page.locator('#drive'), drive = args => ({op:'drive',args});
   const pick = selector => press(page.locator('#drive '+selector));
   const undo = () => page.evaluate(() => editor.workspace.undo(false));
@@ -178,6 +251,11 @@ async function check({name,language,viewport,touch}) {
 }
 (async () => {
   browser = await chromium.launch({channel:process.platform === 'win32' ? 'msedge' : 'chromium'});
+  for (const language of ['en','nb','ru','de']) {
+    for (const profile of [profiles[0],profiles[3]]) {
+      if (profile.language !== language) await check({...profile,language},true);
+    }
+  }
   for (const profile of profiles) await check(profile).catch(error => { console.error(profile.name); throw error; });
   console.log('Direction, speed and symbols passed on '+profiles.length+' screens.');
 })().catch(error => {
