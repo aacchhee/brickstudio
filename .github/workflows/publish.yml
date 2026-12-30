@@ -65,7 +65,11 @@ jobs:
         continue-on-error: true
         if: github.event_name == 'push'
         run: node studio/guide-key.cjs >> "$GITHUB_OUTPUT"
-      - run: npm --prefix studio run test:ci
+      - if: github.event_name == 'push'
+        run: npm --prefix studio run test:ci
+      # A manual rollback may check out a revision from before test:ci existed.
+      - if: github.event_name == 'workflow_dispatch'
+        run: npm --prefix studio test
       - run: node studio/test-updates.cjs
       - run: node studio/test-starts.cjs
       - run: node classroom/test.cjs

@@ -15,22 +15,28 @@ permissions:
   contents: read
 
 jobs:
-  # An existing PR tests the merge with its base. On API errors keep the push checks.
+  # Conflicts can prevent a PR run. Only skip a push when the run exists.
   check-branch:
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     permissions:
-      pull-requests: read
+      actions: read
     outputs:
       covered: ${{ steps.pr.outputs.covered }}
     steps:
       - id: pr
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh api --method GET "repos/$GITHUB_REPOSITORY/pulls" -f state=open \
-              -f "head=$GITHUB_REPOSITORY_OWNER:$GITHUB_REF_NAME" --jq '.[].head.sha' | grep -Fx "$GITHUB_SHA"; then
+          if gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/classroom.yml/runs" \
+              -f event=pull_request -f "head_sha=$GITHUB_SHA" | jq -e '
+              any(.workflow_runs[];
+                .event == "pull_request" and .head_repository.full_name == env.GITHUB_REPOSITORY
+                and .head_branch == env.GITHUB_REF_NAME and .head_sha == env.GITHUB_SHA
+                and (.status == "queued" or .status == "in_progress"
+                     or (.status == "completed" and .conclusion == "success")))'; then
             echo "covered=true" >> "$GITHUB_OUTPUT"
           fi
 

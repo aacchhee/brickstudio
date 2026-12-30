@@ -55,9 +55,17 @@ guide walk from main when the [guide fingerprint](studio/guide-key.cjs)
 matches exactly. It covers the staged guide sources and pictures, both reader
 pages, source links, tests, dependencies, staging scripts, workflows and
 runner versions. Only a small marker is cached. No files are restored.
-A cache miss or lookup error runs the full walk. Main, manual and release
-checks always run both suites. When adding another reader resource or test
+A cache miss or lookup error runs the full walk. Main pushes, manual runs
+and releases always run both suites. Manual publication uses the selected
+revision's `npm --prefix studio test` so older revisions can be restored
+even if they predate `test:ci`. When adding another reader resource or test
 input, include it in the fingerprint.
+
+A branch push skips its checks only when the classroom workflow has a
+queued, running or successful pull request run for the same repository,
+head branch and commit. If a merge conflict prevents that run, or the
+lookup fails, the push runs the full checks. Push and pull request runs
+have separate cancellation groups.
 
 Run `node studio/test-guide-download.cjs` to exercise the complete staged illustration
 set through the packaged reader. It checks reuse of viewed pictures, offline
