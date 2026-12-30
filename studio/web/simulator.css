@@ -1,0 +1,92 @@
+/* Expanded simulator and the same playback controls in the compact brick. */
+#simLab [hidden], #transport[hidden], #simLab[hidden] { display:none }
+#simLab { position:absolute; inset:0; z-index:125; background:#f3f6fa; overflow:auto;
+  zoom:var(--panel-size,1); container-type:inline-size; color:var(--ink); }
+.simWrap { max-width:1320px; margin:0 auto; padding:16px 24px 36px }
+.simHead,.simLesson,.simRow,.simClock,.simPad { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.simHead { justify-content:space-between; margin-bottom:16px }
+#simModes { background:#e0e5f2; flex-wrap:wrap; max-width:100% }
+#simModes button { flex:1; min-height:39px; white-space:normal; padding:6px 16px }
+#backToCode,#saves { min-height:44px; color:#3b4574 }
+#simMain { display:grid; gap:18px; grid-template-columns:minmax(0,1fr) minmax(300px,29%); align-items:start }
+.simRight,.simLeft { display:grid; gap:14px; min-width:0; grid-template-columns:minmax(0,1fr) }
+.simLesson { gap:10px }
+#simName { flex:1 1 100px; font-size:16px; font-weight:650; overflow-wrap:anywhere }
+#labRun { color:white; background:#087568; border:none; min-height:44px; padding-inline:18px; font-size:15px }
+#labRun:hover { background:#09594f }
+#simExample { max-width:100%; min-height:42px }
+#labDuration { margin:0; gap:5px }
+#simLimit { width:72px; min-height:42px; text-align:center }
+.simBox { border:1px solid #dce4ef; background:white; border-radius:18px; padding:18px; box-shadow:0 3px 7px #36446908 }
+#moreSim,#tryMore { width:100%; min-height:42px; white-space:normal; margin:0 0 12px; padding:5px;
+  color:#4634ab; border-color:#d7cff7; background:#f2efff }
+#tryMore { margin-top:9px }
+#moreSim:hover,#tryMore:hover { background:#e7e1ff }
+#sensorFields>div { display:flex; gap:5px; align-items:center; margin-top:6px }
+#sensorFields label { flex:1; gap:4px; margin:0; min-width:0; overflow-wrap:anywhere }
+#sensorFields label :is(input,select) { max-width:45%; min-width:72px }
+.toSeries { flex:none; width:40px; padding:3px; color:var(--accent); display:grid; place-items:center }
+#constantView #fixedInputs { margin:0; padding:0; border:0 }
+#constantView #fixedInputs summary { font-weight:700; font-size:17px }
+#constantView #fixedInputs>label:last-child { display:none }
+#constantView #sensorFields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); column-gap:25px }
+#constantView :is(button,input,select) { min-height:44px }
+#compactReplay #transport { margin-top:10px }
+.simClock { justify-content:space-between; color:#384867; font-weight:650; font-size:14px; font-variant-numeric:tabular-nums }
+#simSpeed { min-height:36px; padding:4px 8px }
+#timeline { display:block; margin:0; padding:0; height:34px; min-height:34px; cursor:pointer; touch-action:pan-y }
+.simPad { flex-wrap:nowrap; gap:6px }
+.simPad button { padding:0; font-size:17px; min-width:0; min-height:44px; flex:1; color:var(--accent) }
+#simPlay { flex:1.45; background:var(--accent); color:white }
+#simOutcome { display:block; padding-top:10px; font-weight:650; font-size:14px; color:#09695f }
+#simOutcome.limited { color:#9c4116 }
+#simLive { display:flex; gap:5px; flex-wrap:wrap; max-height:184px; overflow:auto }
+#simLive:not(:empty) { margin-top:10px }
+#simLive span { white-space:pre-line; border-radius:8px; background:#edf2fa; padding:6px 9px; font-size:13px;
+  font-weight:600; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; line-height:1.4 }
+#simLive .yes,#simLive .no { flex:1 1 100%; color:#085d4e; background:#daf8e9 }
+#simLive .no { color:#813900; background:#fff0da }
+#simLive .driving { color:#473691; background:#eeeaff }
+#simLive .stored { color:#903a09; background:#fff5e6 }
+#canvas .simAt>.blocklyPath { stroke:#ffbd26; stroke-width:4px; filter:drop-shadow(0 0 4px #ffb40077) }
+.simLine { background:#178a7466 }
+.simRow { justify-content:space-between }
+#stand svg { display:block; width:100%; max-width:350px; margin:10px auto 0 }
+#rig { min-width:0; max-width:65%; padding:6px }
+#wheelNumbers { display:flex; justify-content:space-between; gap:6px }
+#wheelNumbers div { background:#f1f5fa; text-align:center; border-radius:10px; flex:1; font-weight:600;
+  font-variant-numeric:tabular-nums; line-height:1.55; font-size:13px; white-space:pre-line; padding:5px; overflow-wrap:anywhere }
+#heading { text-align:center; padding-top:12px; font-weight:650; font-size:14px; color:#4834a8 }
+#rigSettings { margin-top:14px; gap:5px }
+#rigSettings button { padding:4px 8px; white-space:normal; min-width:42px; min-height:42px }
+#swapRig { font-size:23px }
+#rigSettings label { margin:0; gap:4px }
+#tyre { width:60px; min-height:42px }
+#scenes { width:min(460px,96vw); padding:16px; border:1px solid var(--line); border-radius:14px; color:var(--ink) }
+#scenes :is(form,div) { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-bottom:10px; flex-wrap:wrap }
+#sceneName,#sceneList button:first-child { flex:1; min-width:0; overflow-wrap:anywhere }
+#saveScene { color:white; background:var(--accent) }
+#scenes button { white-space:normal; min-height:44px }
+#scenes output { display:block; margin:10px 0; font-size:14px }
+#sceneList button:first-child { text-align:left }
+@container (max-width:940px) {
+  .simWrap { padding:12px }
+  #simMain { gap:12px; grid-template-columns:minmax(0,1fr) 280px }
+  .simBox { padding:12px }
+  #simModes button { padding:5px 9px }
+  .simLesson { gap:6px }
+}
+@container (max-width:780px) {
+  #simMain { grid-template-columns:minmax(0,1fr) }
+  .simRight { grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr)); align-items:start }
+  .simHead { gap:6px; margin-bottom:10px }
+  #simModes { order:3; width:100% }
+  #simName { flex-basis:36% }
+}
+@container (max-width:500px) {
+  .simWrap { padding:8px 7px 32px }
+  #simModes button { font-size:13px; padding:5px 4px; overflow-wrap:anywhere }
+  .simBox { padding:10px; border-radius:12px }
+  #simExample { flex:1; min-width:42% }
+  #labRun { flex:1 }
+}

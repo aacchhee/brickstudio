@@ -90,3 +90,13 @@ export function reveal(line) {
   view.revealLineInCenterIfOutsideViewport(line);
   view.setPosition({lineNumber:line,column:view.getModel().getLineMaxColumn(line)});
 }
+
+// Decorations do not change the student's selection, undo history or diagnostics.
+let trace;
+export function executing(lines) {
+  if (!view) return;
+  trace ??= view.createDecorationsCollection();
+  trace.set(lines.filter(n=>n>0 && n<=view.getModel().getLineCount()).map(n=>({
+    range:new monaco.Range(n,1,n,1),options:{isWholeLine:true,className:'simLine'}
+  })));
+}
