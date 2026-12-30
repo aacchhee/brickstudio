@@ -187,11 +187,11 @@ In Python they are `robot.drive_until(robot.color_is(3, 'black'), 0, 25)`, with 
 
 ### Which way is forward on BOBB3E?
 
-**Forward is toward the infrared sensor and forks.** On BOBB3E the motors are mounted so that positive speed moves the brick end first. The arrow shows the commanded motor direction. For this build, choose the **down arrow** (the panel calls it **backward**) to go forward toward the forks. Changing the left and right port order alone cannot reverse a straight drive.
+**Forward is toward the infrared sensor and forks.** On BOBB3E the motors are mounted so that positive motor speed moves the brick end first. Put the block for the left and right motor from **Movement** below the start block and choose **B**, **C** and **↑−**. Positive speed in the Movement blocks then goes toward the forks, and the **up arrow** means forward. Blocks in **Motors** always use the motor's own direction. Changing the left and right port order alone cannot reverse a straight drive.
 
 Start with the wheels off the ground, gears clear and the EV3 **Back** button within reach. Confirm that the large motors are on B and C and the infrared sensor is on 4. Leave the fork motor on A alone.
 
-1. Put **Movement → drive until** below the start block. Use steering **0** and speed **−15%**.
+1. Put **Movement → drive until** below the block for the left and right motor. Use steering **0** and speed **15%**.
 2. Replace the touch condition with **Operators → or**. Drop **<** onto the first truth value and **>** onto the second. Drop the infrared distance from **Sensors** into the first comparison and the timer into the second. The finished condition reads **IR distance on 4 < 20 or timer > 2**. IR distance is a relative reading from 0 to 100.
 3. Choose **Check**. With a card close enough to read below 20 before Run, the wheels should stay still. Start again with the sensor clear and bring the card close after one second. Both wheels should stop. The timer stops them after about two seconds even if the sensor misses the card. Press **Back** immediately if movement is unexpected.
 
@@ -338,7 +338,7 @@ Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [ap
 
 ```powershell
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 57c7eada20858f6534486bad30e79585bd19f374
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git e987243ee36acb13381e5473841b343c085c1f34
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
