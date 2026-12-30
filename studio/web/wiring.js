@@ -1,6 +1,6 @@
 'use strict';
 
-let wheelSuggestion;
+let suggestedWheels=()=>null;
 function setupWiring() {
   const dialog=$('wiringDialog'), model=$('wireModel'), chart=$('wireSockets'), fields=$('wireFields');
   const scan=$('scanPorts'), scanInfo=$('wireScanInfo'), message=$('wireStatus');
@@ -22,8 +22,8 @@ function setupWiring() {
   }
   const device={large:'devLarge',medium:'devMedium',touch:'devTouch',color:'devColor',
     ultrasonic:'devSonar',gyro:'devGyro',infrared:'devIR'};
-  const matches=(port,socket)=>{
-    const required=profile.ports[port], found=deviceKey(detected[socket]);
+  const matches=(port,socket,scan=detected)=>{
+    const required=profile.ports[port], found=deviceKey(scan[socket]);
     return required==='motor' ? ['devLarge','devMedium'].includes(found) : found===device[required];
   };
   function update() {
@@ -44,15 +44,19 @@ function setupWiring() {
       mapping.push('    '+JSON.stringify(port)+': '+name+',');
     }
     if (profile) choices.set(profile.id,picks);
-    wheelSuggestion=undefined;
-    if (Array.isArray(profile?.drive) && profile.drive.length===2 && !duplicates.size && !wrong.size) {
-      const mapped=profile.drive.map(port=>picks[port]);
-      // With no wheel assignments yet, show the guide pair. Never fill a partial mapping.
-      const useMapped=mapped.some(Boolean);
-      const [left,right]=useMapped ? mapped : profile.drive;
-      if (left!==right && [left,right].every(p=>/^[A-D]$/.test(p) && (useMapped || !targets.has(p))))
-        wheelSuggestion={A0:left,A1:right,A2:profile.front==='minus'?'turned':'normal'};
-    }
+    // Check the latest scan when the drawer opens, including a read after mapping.
+    suggestedWheels=()=>{
+      const drive=profile?.drive;
+      if (!Array.isArray(drive) || drive.length!==2 || duplicates.size || wrong.size) return null;
+      const mapped=drive.map(port=>picks[port]);
+      // With no wheel assignments yet, offer the guide pair. Never fill a partial mapping.
+      const assigned=mapped.some(Boolean);
+      const pair=assigned ? mapped : drive;
+      if (pair[0]===pair[1] || pair.some(p=>!/^[A-D]$/.test(p) || (!assigned && targets.has(p)))) return null;
+      const scan=connected?.ports || detected;
+      if (scan && (scan[pair[0]]!==scan[pair[1]] || !drive.every((port,i)=>matches(port,pair[i],scan)))) return null;
+      return {A0:pair[0],A1:pair[1],A2:profile.front==='minus'?'turned':'normal'};
+    };
     chart.hidden=!detected;
     for (const [port,pin] of pins) {
       const type=deviceKey(detected?.[port]);

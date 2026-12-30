@@ -70,10 +70,11 @@ async function check({name,language,viewport,touch},frontOnly=false) {
     return snapshot.blocks.blocks[0].next.block.fields;
   });
   assert.deepEqual(old,{A0:'B',A1:'C'});
-  const offer = async (front,remap) => page.evaluate(([front,remap]) => {
+  const offer = async (front,remap,ports) => page.evaluate(([front,remap,ports]) => {
     const profile = PortProfiles.find(p => p.id === 'kraz3');
     const original = profile.front;
     profile.front = front;
+    if (ports) connected = {ports};
     $('mapPorts').click();
     $('wireModel').value = profile.id;
     $('wireModel').dispatchEvent(new Event('change'));
@@ -83,16 +84,30 @@ async function check({name,language,viewport,touch},frontOnly=false) {
       $('wireFields').dispatchEvent(new Event('change'));
     }
     $('closeWiring').click();
-    profile.front = original;
     const toolbox = editor.workspace.getToolbox();
     toolbox.setSelectedItem(toolbox.getToolboxItems()[1]);
     const wheel = editor.workspace.getFlyout().getWorkspace().getBlocksByType('ev_wheels')[0];
     const values = ['A0','A1','A2'].map(name => wheel.getFieldValue(name));
+    profile.front = original;
     toolbox.clearSelection();
+    connected = null;
     return values;
-  },[front,remap]);
+  },[front,remap,ports]);
   assert.deepEqual(await offer(null),['C','B','normal']);
   assert.deepEqual(await offer('minus'),['C','B','turned']);
+  assert.deepEqual(await offer('minus',null,{A:7,B:126,C:126,D:7}),['B','C','normal']);
+  assert.deepEqual(await offer('minus',null,{B:7,C:7}),['C','B','turned']);
+  assert.deepEqual(await page.evaluate(() => {
+    $('mapPorts').click();
+    $('wireModel').value = 'simple-sugo';
+    $('wireModel').dispatchEvent(new Event('change'));
+    $('closeWiring').click();
+    const offline = suggestedWheels();
+    connected = {ports:{A:8,B:7,C:7,D:8}};
+    const afterScan = suggestedWheels();
+    connected = null;
+    return [offline?.A0,offline?.A1,afterScan];
+  }),['A','D',null]);
   assert.deepEqual(await offer('minus',{C:'A',B:'D'}),['A','D','turned']);
   assert.deepEqual(await offer('minus',{C:'D',B:'D'}),['B','C','normal']);
   assert.deepEqual((await body())[0].args,['B','C']);

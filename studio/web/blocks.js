@@ -263,8 +263,10 @@ function createEditor(commands, groups) {
     move:{scrollbars:true,drag:true,wheel:true}
   });
   // Offer the mapped ports only in the drawer. Saved blocks and copies keep their own fields.
-  workspace.registerToolboxCategoryCallback('MOVEMENT',() => moves.map(item =>
-    item.type === 'ev_wheels' && wheelSuggestion ? {...item,fields:wheelSuggestion} : item));
+  workspace.registerToolboxCategoryCallback('MOVEMENT',() => {
+    const fields = suggestedWheels();
+    return moves.map(item => item.type === 'ev_wheels' && fields ? {...item,fields} : item);
+  });
   // A hidden page has no size, and some browsers measure its texts in the wrong font.
   let away = false;
   const seen = () => document.getElementById('canvas').getClientRects().length>0;
