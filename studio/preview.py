@@ -13,7 +13,7 @@ TRACE_LIMIT = 12000
 
 
 class Preview(Simulator):
-    def __init__(self, inputs, field):
+    def __init__(self, inputs, field, bare=None):
         super().__init__(inputs)
         self.series = {}
         for key, value in self.inputs.items():
@@ -23,6 +23,16 @@ class Preview(Simulator):
                     raise ValueError("Start at zero and use increasing times")
                 self.series[key] = times
         self.field = field
+        self.missing_motors = set()
+        self.motors = self.attached = None
+        if bare is not None:
+            motors, sensors = bare.get("motors", []), bare.get("sensors", [""] * 4)
+            if (not isinstance(motors, list) or any(p not in tuple("ABCD") for p in motors)
+                    or len(set(motors)) != len(motors) or not isinstance(sensors, list)
+                    or len(sensors) != 4 or any(
+                        s not in ("", "color", "gyro", "touch", "ultrasonic", "infrared") for s in sensors)):
+                raise ValueError("Check the virtual ports")
+            self.motors, self.attached = motors, sensors
         self.wheels = ("B", "C", 1)
         self.frames = [[0, field.snapshot()]] if field else []
         self.changes = []
@@ -51,7 +61,23 @@ class Preview(Simulator):
     def read(self, kind, port=0):
         key = kind + str(port)
         if kind in ("speed", "degrees"):
+            if self.motors is not None and port not in self.motors:
+                self.missing_motors.add(port)
+                return 0
             return super().read(kind, port)
+        if self.attached is not None and kind != "button":
+            required = {"touch": "touch", "angle": "gyro", "gyro_rate": "gyro",
+                        "distance": "ultrasonic", "proximity": "infrared",
+                        "color": "color", "reflection": "color", "ambient": "color"}.get(kind)
+            if kind.startswith("rgb_"):
+                required = "color"
+            if kind.startswith(("remote", "beacon_")):
+                required = "infrared"
+            if self.attached[int(port) - 1] != required:
+                self.missing.add(key)
+                value = -1 if kind.startswith("beacon_distance") else 0
+                self.observed[key] = value
+                return value
         if self.field:
             value = self.field.read(kind, port)
             if value is not None:
@@ -84,8 +110,15 @@ class Preview(Simulator):
             if self.cleanup is None:
                 self.snapshot()
 
-    def motor(self, *args):
-        super().motor(*args)
+    def motor(self, ports, speeds, duration, power=False):
+        if self.motors is not None:
+            self.missing_motors.update(set(ports) - set(self.motors))
+            pairs = [(p, speed) for p, speed in zip(ports, speeds) if p in self.motors]
+            if not pairs:
+                return
+            ports = "".join(p for p, speed in pairs)
+            speeds = [speed for p, speed in pairs]
+        super().motor(ports, speeds, duration, power)
         self.sync()
         if self.running:
             self.program_stop = False
@@ -209,17 +242,21 @@ class Observer(Machine):
         return due
 
 
-def preview(program, inputs=None, seconds=10, field=None):
+def preview(program, inputs=None, seconds=10, field=None, bare=None):
     # Match the precision of Simulator.advance so the deadline is reachable.
     seconds = round(number(seconds, .001, 60), 8)
     if field is not None:
         from .field import Field
+        if isinstance(field, dict) and field.get("model") == "bare":
+            bare = field
         field = Field(field)
-    device = Preview(inputs, field)
+    device = Preview(inputs, field, bare)
     result = written(lambda steps: Observer(steps, device).run(seconds))(program)
     result.update(changes=device.changes, outputs=device.outputs, field=device.frames,
                   cleanup=device.cleanup, programStop=device.program_stop,
                   observed=device.observed, missing=sorted(device.missing), truncated=device.truncated)
+    if device.missing_motors:
+        result["missingMotors"] = sorted(device.missing_motors)
     # Do not present automatic cleanup as the child's command in the run log.
     del result["events"][device.log_length:]
     return result

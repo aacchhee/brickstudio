@@ -37,6 +37,8 @@ class Field:
         if not isinstance(config, dict):
             raise ValueError("Choose a field")
         self.diameter = checked(config.get("diameter", 56), 20, 120)
+        self.drive_ratio = checked(config.get("driveRatio", 1), .05, 10)
+        self.stationary = config.get("model") == "bare"
         self.spacing = checked(config.get("spacing", 120), 60, 250)
         self.radius = max(80, self.spacing / 2 + 8)
         self.x = checked(config.get("x", 220), self.radius, WIDTH - self.radius)
@@ -58,6 +60,12 @@ class Field:
             s not in ("", "touch", "gyro", "color", "ultrasonic", "infrared") for s in self.sensors
         ):
             raise ValueError("Check the four sensor ports")
+        colors = [port for port, sensor in enumerate(self.sensors, 1) if sensor == "color"]
+        order = config.get("colorOrder", colors)
+        if not isinstance(order, list) or any(type(p) is not int for p in order) or sorted(order) != colors:
+            raise ValueError("Check the left to right colour sensor order")
+        self.color_order = order
+        self.color_spacing = checked(config.get("colorSpacing", 64), 0, 250)
         self.walls, self.strips = [], []
         items = config.get("items", TRACK)
         if not isinstance(items, list) or len(items) > 24:
@@ -116,8 +124,10 @@ class Field:
         return fraction == 1
 
     def velocity(self, running, wheels):
+        if self.stationary:
+            return 0, 0
         left, right, sign = (*self.ports, self.sign) if self.ports else wheels
-        scale = sign * 10 * pi * self.diameter / 360  # mm/s per motor speed point
+        scale = sign * 10 * pi * self.diameter * self.drive_ratio / 360  # mm/s per motor speed point
         a, b = running.get(left, (0,))[0] * scale, running.get(right, (0,))[0] * scale
         return (a + b) / 2, (a - b) / self.spacing
 
@@ -162,7 +172,6 @@ class Field:
         self.values = {}
         self.range = None
         count = self.sensors.count("color")
-        index = 0
         for port, kind in enumerate(self.sensors, 1):
             if kind == "touch":
                 self.values[f"touch{port}"] = int(touch)
@@ -178,8 +187,8 @@ class Field:
                     # A relative scale for experiments only. No calibration implied.
                     self.values[f"proximity{port}"] = min(100, round(self.range / 7))
             elif kind == "color":
-                side = self.side_offset + (index - (count - 1) / 2) * 64
-                index += 1
+                index = self.color_order.index(port)
+                side = self.side_offset + (index - (count - 1) / 2) * self.color_spacing
                 x = self.x + self.color_offset * dx - side * dy
                 y = self.y + self.color_offset * dy + side * dx
                 color = 6 if 0 <= x <= WIDTH and 0 <= y <= HEIGHT else 0

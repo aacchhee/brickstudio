@@ -98,3 +98,8 @@
   #labRun { flex:1 }
 }
 .simPad svg { width:20px; height:20px; fill:currentColor; vertical-align:middle }
+
+#barePorts { margin-top:12px }
+#barePorts .sf-dims { margin-top:10px }
+#shafts { margin-top:12px; font-variant-numeric:tabular-nums; white-space:pre-wrap }
+#rig { max-width:100%; min-width:0 }

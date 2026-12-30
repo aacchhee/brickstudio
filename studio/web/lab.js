@@ -79,6 +79,7 @@ const SimLab=(()=>{
   }
   function select(name) {
     if (mode!==name) {
+      if (mode==='field') WheelStand.useProfile(SimField.profile());
       mode=name;
       changed();
     }
@@ -116,7 +117,9 @@ const SimLab=(()=>{
     const values=fieldConfig ? (inputs.button0?{button0:inputs.button0}:{}) :
       {...inputs,...(mode==='series'?SimInputs.values():{})};
     sourceLines=python?$('code').value.split('\n'):null;
-    return {trace:true,seconds,inputs:values,...(fieldConfig?{field:fieldConfig}:{})};
+    const profile=SimField.profile();
+    return {trace:true,seconds,inputs:values,...(fieldConfig?{field:fieldConfig}:{}),
+      ...(profile.model==='bare'?{bare:profile}:{})};
   }
   let highlights='',lastLive='';
   function highlight(locations) {
@@ -169,6 +172,8 @@ const SimLab=(()=>{
       el.textContent=text;
       box.append(el);
     }
+    for (const port of result.missingMotors || []) add(simText('No motor on','Ingen motor på',
+      'Нет мотора на','Kein Motor an')+' '+port,'no');
     for (const key of missing) add(simText('No matching sensor · default','Mangler sensor · standardverdi',
       'Нет датчика · по умолчанию','Kein passender Sensor · Vorgabe')+' '+SimInputs.describe(key,sensors[key]),'no');
     for (const [at,,path,yes,op,line,parts] of tests) {
@@ -203,13 +208,14 @@ const SimLab=(()=>{
   }
   function saveState() {
     return {version:1,mode,seconds:Number($('limit').value),fixed:{...inputs},wheels:WheelStand.config(),
-      readings:mode==='series'?SimInputs.config():null,field:mode==='field'?SimField.config():null};
+      profile:SimField.profile(),readings:mode==='series'?SimInputs.config():null,field:mode==='field'?SimField.config():null};
   }
   function restore(state) {
     if (state?.version!==1 || !Object.hasOwn(modes(),state.mode) ||
         !Number.isFinite(state.seconds) || state.seconds<.001 || state.seconds>60 ||
         !Object.entries(state.fixed).every(([key,n])=>Number.isFinite(n) && SimInputs.describe(key,n)))
       throw Error(t('problem'));
+    SimField.setProfile(state.profile ?? state.wheels?.model ?? '',true);
     WheelStand.load(state.wheels);
     if (state.mode==='series') SimInputs.load(state.readings);
     if (state.mode==='field') SimField.load(state.field);

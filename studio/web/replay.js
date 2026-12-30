@@ -101,6 +101,7 @@ function playback(result, inputs, markers=[]) {
     advance(time);
     const sensors={...result.observed};
     for (const [key,values] of Object.entries(inputs)) {
+      if (result.missing?.includes(key)) continue;
       sensors[key]=Array.isArray(values) ? values[index(values,time)]?.[1] : values;
     }
     if (result.field?.length) Object.assign(sensors,result.field[index(result.field,time)][1].sensors);

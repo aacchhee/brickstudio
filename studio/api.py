@@ -158,7 +158,7 @@ def respond(request, brick=None, *, should_stop=None):
             if request.get("trace") or "field" in request:
                 from .preview import preview
                 return preview(project.program, request.get("inputs"), request.get("seconds", 10),
-                               request.get("field"))
+                               request.get("field"), request.get("bare"))
             from ev3libs.machine import number
             seconds = round(number(request.get("seconds", 10), .001, 60), 8)
             return project.simulate(request.get("inputs"), seconds)

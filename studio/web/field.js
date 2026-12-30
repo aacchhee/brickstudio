@@ -67,6 +67,7 @@ const SimField = (() => {
     if (!known(robot.model)) robot.model='';
     delete setup.motors;
     delete setup.colorOrder;
+    delete setup.colorSpacing;
     Object.assign(setup,robot);
     if (host) {
       const details=host.querySelector('.sf-hardware');
@@ -342,7 +343,10 @@ const SimField = (() => {
     const choices=devices.map((d,i)=>[d,t(['wireEmpty','devTouch','devGyro','devColor','devSonar','devIR'][i])]);
     return el('div','sf-dims sf-plugs',...setup.sensors.map((d,i)=>el('label','',String(i+1),
       menu(t('port')+' '+(i+1),choices,d,value=>{
-        if ((setup.sensors[i]==='color')!==(value==='color')) delete setup.colorOrder;
+        if ((setup.sensors[i]==='color')!==(value==='color')) {
+          delete setup.colorOrder;
+          delete setup.colorSpacing;
+        }
         setup.sensors[i]=value;
         change();
       }))));
