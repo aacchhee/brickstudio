@@ -37,7 +37,7 @@ const Symbols = (() => {
   // The menu entries that a block shows as a picture. The open menu names each of them.
   const key = (up,color) => `<path d="M10 ${up ? 2.4 : 17.6}L18.4 ${up ? 16.4 : 3.6}H1.6Z" fill="${color}" stroke-width="1.6"/>`;
   // The arrow always points to the front. The sign is the motor speed that gets us there.
-  const front = plus => '<path stroke="#762458" stroke-width="2.4" d="M5 18V2L1 7M5 2L9 7M10 13H19'+
+  const front = plus => '<path stroke-width="2.4" d="M5 18V2L1 7M5 2L9 7M10 13H19'+
     (plus ? 'M14.5 8.5V17.5' : '')+'"/>';
   const PICTURES = {'red up':key(true,COLORS.red), 'red down':key(false,COLORS.red),
     'blue up':key(true,COLORS.blue), 'blue down':key(false,COLORS.blue), beacon:THINGS.beacon};

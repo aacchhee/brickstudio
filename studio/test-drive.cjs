@@ -39,6 +39,7 @@ async function check({name,language,viewport,touch},frontOnly=false) {
   await page.goto(pathToFileURL(path.resolve('dist/editor/index.html')).href);
   await page.waitForSelector('#play:enabled');
   const press = locator => touch ? locator.tap() : locator.click();
+  const panel = page.locator('#drive'), drive = args => ({op:'drive',args});
   const body = () => page.evaluate(() => editor.read()[0].body);
   const load = steps => page.evaluate(steps => editor.load([{op:'start',args:[],body:steps}]),steps);
   const slot = async (type,input) => {
@@ -134,7 +135,6 @@ async function check({name,language,viewport,touch},frontOnly=false) {
     return;
   }
 
-  const panel = page.locator('#drive'), drive = args => ({op:'drive',args});
   const pick = selector => press(page.locator('#drive '+selector));
   const undo = () => page.evaluate(() => editor.workspace.undo(false));
   await load([drive([0,1,'seconds',25])]);
