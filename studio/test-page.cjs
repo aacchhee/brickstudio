@@ -35,6 +35,60 @@ module.exports=async book=>{
   }
   await book.evaluate(before=>{ status.nxtbot=before; drawCards(); },checked);
 
+  // A4 export uses the selected guide and language without advancing the reader.
+  await open('bobb3e');
+  await book.locator('#lang').selectOption('de');
+  const print=book.locator('#printGuide'), from=book.locator('#printFrom'), to=book.locator('#printTo');
+  const prepare=book.locator('#preparePrint'), sheets=book.locator('#printSheet .printLeaf');
+  const position=()=>book.evaluate(()=>[el('startBuild').textContent,el('stepNumber').selectedIndex,el('about').hidden]);
+  const before=await position();
+  await book.evaluate(()=>{ window.printed=0; window.print=()=>window.printed++; });
+  await print.click();
+  assert.equal(await book.locator('#printTitle').textContent(),'Anleitung drucken · A4');
+  assert.equal(await from.inputValue(),'0');
+  assert.equal(Number(await to.inputValue()),await book.locator('#stepNumber option').count());
+  await prepare.click();
+  await book.locator('#cancelPrint').click();
+  assert.deepEqual(await position(),before);
+  await print.click();
+  await to.selectOption('2');
+  assert.equal(await book.locator('#printStatus').textContent(),'A4-Blätter · 3');
+  // A missing drawing leaves the selection available to try again.
+  await book.evaluate(()=>{
+    const decode=HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode=function(){
+      HTMLImageElement.prototype.decode=decode;
+      return Promise.reject(new Error('Missing picture'));
+    };
+  });
+  await prepare.click();
+  await book.waitForFunction(()=>!el('preparePrint').disabled);
+  assert.match(await book.locator('#printStatus').textContent(),/Ein Bild fehlt/);
+  assert.equal(await book.evaluate(()=>window.printed),0);
+  assert.equal(await sheets.count(),0);
+  await prepare.click();
+  await book.waitForFunction(()=>window.printed===1);
+  assert.deepEqual(await sheets.locator('.printHead b').allTextContents(),
+    await from.locator('option').evaluateAll(rows=>rows.slice(0,3).map(row=>row.text)));
+  assert.equal(await sheets.locator('button,select,input,[id]').count(),0);
+  assert.equal(await sheets.locator('.printPicture img').count(),3);
+  const pdf=(await book.pdf({preferCSSPageSize:true})).toString('latin1');
+  assert.equal(pdf.match(/\/Type \/Page\b/g).length,3);
+  const [,width,height]=pdf.match(/\/MediaBox\s*\[0 0 ([\d.]+) ([\d.]+)\]/);
+  assert.ok(Math.abs(width-595)<1 && Math.abs(height-842)<1,'A4 portrait');
+  assert.equal(await sheets.count(),0);
+  assert.deepEqual(await position(),before);
+  // The last assembly sheet carries the port list, the battery sheet does not.
+  await print.click();
+  const last=Number(await book.locator('#stepNumber').getAttribute('data-built'));
+  await from.selectOption(String(last));
+  await to.selectOption(String(last+1));
+  await prepare.click();
+  await book.waitForFunction(()=>window.printed===2);
+  assert.deepEqual(await sheets.evaluateAll(rows=>rows.map(row=>!!row.querySelector('.printPorts'))),[true,false]);
+  await book.evaluate(()=>{ dispatchEvent(new Event('afterprint')); delete window.print; delete window.printed; });
+  await book.locator('#lang').selectOption('en');
+
   // The question moves to the last building step and back, and the keyboard focus goes with it.
   await open('nxtbot');
   await book.locator('#startBuild').click();
