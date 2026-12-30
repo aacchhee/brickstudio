@@ -520,11 +520,17 @@ async function checkNeeds(book) {
 // Several actions become numbered lines in every language, and the words themselves stay the same.
 async function checkLines(book) {
   await openRobot(book,'rac3r');
-  await book.locator('#stepNumber').selectOption('2');
   const step=book.locator('.step:visible');
-  assert.equal(await step.locator('.numbered .line:visible').count(),3);
-  assert.match(await step.locator('.line:visible').first().innerText(),/^Build this part on the table/);
-  assert.deepEqual(await step.locator('span[lang]').evaluateAll(all=>all.map(span=>span.querySelectorAll('.line').length)),[3,3,3,3]);
+  for (const [number,count,first] of [
+    [3,2,'Fit the long blue end to the collar in the 3L beam.'],
+    [5,3,'Count to hole 5 from red elbow.']
+  ]) {
+    await book.locator('#stepNumber').selectOption({index:number-1});
+    assert.equal(await step.locator('.numbered .line:visible').count(),count);
+    assert.equal(await step.locator('.line:visible').first().innerText(),first);
+    assert.deepEqual(await step.locator('span[lang]').evaluateAll(all=>all.map(span=>
+      span.querySelectorAll('.numbered .line').length)),[count,count,count,count]);
+  }
   await book.locator('#list').click();
 }
 
