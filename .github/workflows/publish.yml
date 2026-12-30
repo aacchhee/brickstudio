@@ -25,7 +25,7 @@ jobs:
     env:
       REVISION: ${{ inputs.revision || github.sha }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - name: Require an exact revision
         run: '[[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]'
