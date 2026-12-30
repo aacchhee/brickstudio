@@ -99,6 +99,9 @@ def main(dist):
     provider_copy(assets)
     for name, body in assets.items():
         (target / name).write_bytes(body)
+    # Classroom consumes the exact archive used for this editor, including
+    # the standalone picker fallback. Keep the archive outside both outputs.
+    Path(dist).parent.joinpath("ctm-assessment.zip").write_bytes(data)
     print("AI feedback from", os.environ.get("CTM_BUNDLE") or URL)
 
 

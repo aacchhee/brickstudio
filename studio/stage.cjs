@@ -39,10 +39,16 @@ for (const id of fs.readdirSync('guides/own').filter(id=>id!=='parts').sort()) {
   else if (!model.designer) catalogue.push({id,profiles:[{...model,id}]});
 }
 const names = profile => guideLabels[profile.id] || Array(4).fill(profile.name);
+const modelRoot = path.resolve('..', process.env.EV3_MODELS_SOURCE || '.deps/ev3-models');
+const simulations = require('./profiles.cjs')(path.join(modelRoot,'robots'));
 const wiring = catalogue.flatMap(({profiles})=>profiles.map(({id,ports,optional,drive})=>({
-  id,ports,optional,drive:modelProfiles.get(id)?.drive ?? drive,front:modelProfiles.get(id)?.front,
+  id,ports,optional,simulation:simulations.get(id),drive:modelProfiles.get(id)?.drive ?? drive,front:modelProfiles.get(id)?.front,
   names:names(profiles[0]).map((name,index)=>variants[id] ? name+' · '+variants[id].name[index] : name)
 })));
+for (const id of simulations.keys()) {
+  if (!wiring.some(row=>row.id===id)) throw Error('No guide for simulator profile '+id);
+}
+console.log(simulations.size+' simulation profiles checked against model wiring');
 fs.writeFileSync(dist+'/port-profiles.js','const PortProfiles='+JSON.stringify(wiring)+';\n');
 execFileSync(require('./localize.cjs').python,['-I','ctm.py',dist],{stdio:'inherit'});
 for (const file of ['blockly_compressed.js']) {
