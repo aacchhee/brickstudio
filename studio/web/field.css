@@ -1,0 +1,32 @@
+.sf { min-width:0; font-variant-numeric:tabular-nums; overflow-wrap:anywhere }
+.sf .sf-row { display:flex; flex-wrap:wrap; align-items:center; gap:7px; min-width:0 }
+.sf :is(button,input,select) { min-width:42px; min-height:42px; max-width:100%; font-size:14px; padding:5px 9px }
+.sf :is(button,select) { white-space:normal }
+.sf button { font-size:21px; color:var(--accent) }
+.sf button.sf-add { font-size:14px; color:var(--ink); display:flex; gap:7px; align-items:center }
+.sf .sf-add::before { content:''; display:inline-block; width:14px; height:20px; background:#252d3e; border-radius:3px }
+.sf .sf-wall::before { background:radial-gradient(circle,#ffac8e 30%,#ba422d 31% 47%,#e86146 48%) center/10px 10px }
+.sf .sf-zoom { margin-left:auto; gap:3px }
+.sf .sf-view { width:100%; aspect-ratio:1400/720; overflow:auto; overscroll-behavior:contain; margin:10px 0;
+  border:2px solid #bbc8d7; border-radius:14px; background:#f9fbfd; box-shadow:inset 0 2px 4px #3e49710d }
+.sf .sf-view svg { display:block; user-select:none; -webkit-user-select:none }
+.sf .sf-view [data-object] { cursor:grab; touch-action:none }
+.sf .sf-view [data-object]:active { cursor:grabbing }
+.sf .sf-trail,.sf .sf-sight { pointer-events:none }
+.sf .sf-robot { filter:drop-shadow(0 5px 5px #16275035) }
+.sf label { display:inline-flex; align-items:center; gap:5px; margin:0; max-width:100%; min-width:0; flex-wrap:wrap }
+.sf .sf-props { margin-bottom:8px; align-items:end }
+.sf .sf-props label { font-size:12px; color:#4f6083; font-weight:600; flex-direction:column; align-items:start; gap:4px }
+.sf input[type=number] { font-weight:600; color:var(--ink); padding:5px; font-size:16px; width:5em }
+.sf .sf-colors { gap:5px; flex-basis:100% }
+.sf .sf-colors button { min-height:40px; min-width:40px; border-radius:50%; border:2px solid #29364b24 }
+.sf .sf-colors button[aria-pressed=true] { border:2px solid white; outline:2px solid var(--ink) }
+.sf .sf-notice { display:block; color:#923305; font-size:14px; margin:6px 0 }
+.sf .sf-notice:empty { display:none }
+.sf details { margin:10px 0 0; padding:0; border-bottom:none }
+.sf summary { min-height:42px; padding:12px 2px 8px; color:var(--accent); white-space:normal }
+.sf details .sf-row select { flex:auto; min-width:0; width:10em }
+.sf .sf-dims { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,204px),1fr)); gap:8px 14px; margin:10px 0 }
+.sf .sf-dims label { flex-wrap:nowrap }
+.sf .sf-dims input { flex:none }
+.sf .sf-plugs select { width:calc(100% - 20px); min-width:0 }
