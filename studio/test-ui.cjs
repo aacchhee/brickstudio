@@ -678,6 +678,40 @@ let browser, page, file;
     assert.deepEqual(roundTrip.restored,roundTrip.original,test);
   }
   assert.deepEqual(far.picture,['red up','red down','blue up','blue down','beacon']);
+  // A beacon block names its channel, and the simulator has no beacon until the student sets one.
+  const lights = await page.evaluate(async () => {
+    const source = 'if robot.beacon_distance(4, 3) > robot.beacon_heading(4, 1):\n    robot.beep(523, 0.1)\n';
+    editor.load((await send('convert',{source})).program);
+    const back = (await send('convert',{program:editor.read()})).source;
+    const block = editor.workspace.getBlocksByType('ev_beacon_distance')[0];
+    const menu = block.getInputTargetBlock('A1').getField('VALUE').getOptions().map(([,value]) => value);
+    $('port').value = '4';
+    fields();
+    const rows = [...$('sensorFields').children].slice(-8).map(row => [row.firstChild.textContent,row.querySelector('input').value]);
+    const heard = async inputs => (await send('simulate',{program:editor.read(),inputs,seconds:1})).events.some(e => e[1] === 'tone');
+    const tones = [await heard({}),await heard({beacon_distance_3_4:5}),await heard({beacon_distance4:5})];
+    const words = editor.outline().map(row => row.words);
+    // A lesson saved before the channel menu has blocks without it.
+    const saved = editor.snapshot();
+    const strip = node => {
+      if (!node || typeof node !== 'object') return;
+      if (String(node.type).startsWith('ev_beacon')) delete node.inputs.A1;
+      Object.values(node).forEach(strip);
+    };
+    strip(saved);
+    editor.restore(saved);
+    const old = (await send('convert',{program:editor.read()})).source;
+    const others = ["robot.remote_is('beacon')",'robot.beacon_heading (p)','"op":"beacon_distance","args"'].map(text => beaconChannels(text).length);
+    return {back:back === source,menu,rows,tones,words,old,others};
+  });
+  assert.ok(lights.back);
+  assert.deepEqual(lights.menu,['1','2','3','4']);
+  assert.deepEqual(lights.rows.slice(4),[['Beacon direction, channel 3','0'],['Beacon distance, channel 3 (−1 if missing)','-1'],
+    ['Beacon direction, channel 4','0'],['Beacon distance, channel 4 (−1 if missing)','-1']]);
+  assert.deepEqual(lights.tones,[false,true,false]);
+  assert.match(lights.words.join(' | '),/IR beacon distance · port 4 · channel 3.*IR beacon direction · port 4 · channel 1/);
+  assert.match(lights.old,/robot\.beacon_distance\(4, 1\) > robot\.beacon_heading\(4, 1\)/);
+  assert.deepEqual(lights.others,[0,4,4]);
   // Searching and adding up a list, and int(), from blocks to Python and back.
   const lists = await page.evaluate(async () => {
     const node = (op,...args) => ({op,args}), value = node('find',9,'s');

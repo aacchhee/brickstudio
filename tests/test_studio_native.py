@@ -208,12 +208,14 @@ class Rules(unittest.TestCase):
     def test_new_blocks(self):
         out = self.run_lesson("robot.motor_to('A', -90, 30)\nrobot.line(0, 0, 9, 9)\nrobot.pixel(3, 4)\n"
                               "a = robot.remote(4, 1)\nb = robot.remote(4, 2)\nc = robot.rgb('red', 3)\n"
-                              "d = robot.proximity(4)\ne = robot.beacon_heading(4)\nf = robot.beacon_distance(4)",
+                              "d = robot.proximity(4)\ne = robot.beacon_heading(4)\nf = robot.beacon_distance(4)\n"
+                              "g = robot.beacon_heading(4, 3)\nh = robot.beacon_distance(4, 3)\ni = robot.beacon_distance(4, 2)",
                               {"remote4": 5, "remote_2_4": 7, "rgb_red3": 300, "proximity4": 20,
-                               "beacon_heading4": -5, "beacon_distance4": 60})
+                               "beacon_heading4": -5, "beacon_distance4": 60,
+                               "beacon_heading_3_4": 20, "beacon_distance_3_4": 8})
         self.assertEqual(out["angles"]["A"], -90)
         self.assertEqual(out["display"], {"0,0,9,9": ["", "line"], "3,4,3,4": ["", "line"]})
-        self.assertEqual(out["variables"], dict(a=5, b=7, c=300, d=20, e=-5, f=60))
+        self.assertEqual(out["variables"], dict(a=5, b=7, c=300, d=20, e=-5, f=60, g=20, h=8, i=-1))
         json.dumps(out)
 
 
