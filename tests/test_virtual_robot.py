@@ -22,6 +22,14 @@ class VirtualRobotTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Preview({}, None, {"motors": bad})
 
+    def test_bare_disconnected_stop(self):
+        self.assertEqual(Field({"model": "bare"}).sensors, [""] * 4)
+        r = respond(dict(method="simulate", trace=True, bare={"motors": ["B"]},
+                         source="robot.stop_moving()"))
+        self.assertEqual(r["missingMotors"], ["C"])
+        with self.assertRaises(ValueError):
+            Preview({}, None, [])
+
     def test_bare_sensor_only_reads_its_attached_type(self):
         for kind in ("", "touch", "ultrasonic"):
             r = respond(dict(method="simulate", trace=True, inputs={"distance4": [[0,200]]},
@@ -38,6 +46,16 @@ class VirtualRobotTests(unittest.TestCase):
         for ratio in (-1, False, 1e6):
             with self.assertRaises(ValueError):
                 Field(dict(driveRatio=ratio))
+
+    def test_measured_reflection_is_independent_of_colour_id(self):
+        patch = dict(type="strip", x=280, y=360, w=40, h=20, color=1)
+        for level in (0, 45, 100):
+            f = Field({"items": [dict(patch, reflection=level)]})
+            self.assertEqual(f.read("reflection", 3), level)
+            self.assertEqual(f.read("color", 3), 1)
+        for bad in (-1, True, 100.5):
+            with self.assertRaises(ValueError):
+                Field({"items": [dict(patch, reflection=bad)]})
 
     def test_colour_order_uses_mounting_and_separation(self):
         config = dict(sensors=["color", "", "color", "ultrasonic"], colorOrder=[3, 1],

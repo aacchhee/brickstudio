@@ -1,9 +1,9 @@
 {
   "jsxgraph/jsxgraph": "b9e4ea3ccdea20f3b2433ccbd8258f7e603e7c5b",
-  "aacchhee/jsxgraph-quarto": "aea590b6e54156d8ddfc87e696a215cea253ca61",
+  "aacchhee/jsxgraph-quarto": "f6b0a1fdbd964b079b559579e1c62cb72cb24513",
   "sha256": {
     "jsxgraphcore.js": "551247ae1c02929fda9a795e0cea22551a36e0651d221b9b9608f1bbdc399cfe",
     "jsxgraph.css": "03899cf509a058c131b898f3ffaf01e99f26bd91c681515647c76ded470562ee",
-    "robot-field.js": "6409a0b0ee33a1abc304ea600831b7b1d439a2a5ad421972f9dd8b12621341c2"
+    "robot-field.js": "c7bccc98536749ec57e7fabd9bc6e491b8de1bb328f550a51e061572e989dcd8"
   }
 }

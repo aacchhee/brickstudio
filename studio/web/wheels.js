@@ -64,6 +64,7 @@ const WheelStand=(()=>{
     const sign=()=>mount.ports ? mount.sign : latest.sign;
     const adjust=(ports,front,diameter=mount.diameter,model='')=>{
       mount={model,ports,sign:front,diameter,driveRatio:mount.driveRatio??1};
+      SimField.setProfile({...SimField.profile(),...mount},true);
       rig.value=model || (ports?'custom':'');
       $('tyre').value=diameter;
       draw(latest);

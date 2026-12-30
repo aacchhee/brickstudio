@@ -15,7 +15,7 @@ const SimField = (() => {
   };
   const clone=data=>JSON.parse(JSON.stringify(data));
   // The generated port catalogue is loaded later in the editor.
-  const models=()=>PortProfiles.filter(p=>p.simulation && p.id!=='bare');
+  const models=()=>PortProfiles.filter((p,i)=>p.simulation && p.id!=='bare' && PortProfiles.findIndex(q=>q.id===p.id)===i);
   let dimensions;
   const sizes=()=>dimensions??=Object.fromEntries(models().map(({id,simulation})=>{
     const {diameter,spacing}=standard(simulation);
@@ -253,11 +253,17 @@ const SimField = (() => {
         button('×',()=>{ setup.items.splice(selected,1); selected=-1; inspect(); update(); },
           simText('Remove','Fjern','Удалить','Entfernen')));
       if (obj.type==='strip') {
+        const level=input(simText('Reflection %','Refleksjon %','Отражение %','Reflexion %'),
+          obj,'reflection',0,100);
+        const reflect=level.querySelector('input');
+        reflect.value=obj.reflection??JXG.RobotField.reflection[obj.color];
         const swatches=row();
         swatches.classList.add('sf-colors');
         for (let i=1;i<=7;i++) {
           const b=button(obj.color===i?'✓':'',()=>{
             obj.color=i;
+            delete obj.reflection;
+            reflect.value=JXG.RobotField.reflection[i];
             for (const sibling of swatches.children) {
               sibling.setAttribute('aria-pressed',String(sibling===b));
               sibling.textContent=sibling===b?'✓':'';
@@ -269,7 +275,7 @@ const SimField = (() => {
           b.setAttribute('aria-pressed',String(obj.color===i));
           swatches.append(b);
         }
-        properties.append(swatches);
+        properties.append(level,swatches);
       }
     }
   }
@@ -344,8 +350,22 @@ const SimField = (() => {
     return el('div','sf-dims sf-plugs',...setup.sensors.map((d,i)=>el('label','',String(i+1),
       menu(t('port')+' '+(i+1),choices,d,value=>{
         if ((setup.sensors[i]==='color')!==(value==='color')) {
+          // Preserve the remaining physical lens when unplugging one sensor.
+          const preset=models().find(p=>p.id===setup.model)?.simulation;
+          if (setup.colorOrder?.length===2 && setup.sensors[i]==='color') {
+            const direction=setup.colorOrder.indexOf(i+1)===0 ? 1 : -1;
+            setup.sideOffset=clamp(setup.sideOffset+direction*(setup.colorSpacing??64)/2,-100,100);
+          }
           delete setup.colorOrder;
           delete setup.colorSpacing;
+          if (preset?.colorOrder && setup.sensors.every((d,j)=>
+              ((j===i?value:d)==='color')===preset.colorOrder.includes(j+1))) {
+            setup.colorOrder=[...preset.colorOrder];
+            setup.sideOffset=preset.sideOffset;
+            setup.colorSpacing=preset.colorSpacing??64;
+          }
+          const side=host?.querySelector('[data-value=sideOffset]');
+          if (side) side.value=setup.sideOffset;
         }
         setup.sensors[i]=value;
         change();

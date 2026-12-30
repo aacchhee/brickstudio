@@ -13,12 +13,13 @@ function collect(root) {
     const data = yaml.parse(fs.readFileSync(file,'utf8'));
     const guide = JSON.parse(fs.readFileSync(path.join(root,id,'profile.json'),'utf8'));
     if (!data || !Object.keys(data).length) throw Error('No robot in '+file);
-    for (const [name,raw] of Object.entries(data)) {
+    for (const name of Object.keys(data)) {
       if (profiles.has(name)) throw Error('Duplicate simulator profile '+name);
       const p = RobotField.preset(data,name);
       const wiring = guide.profiles.find(row=>row.id===name);
       if (!wiring?.drive || wiring.drive.join('') !== p.ports ||
-          p.sensors.some((sensor,i)=>sensor !== (wiring.ports[i+1] || '')) ||
+          p.sensors.some((sensor,i)=>sensor !== (wiring.ports[i+1] || '') &&
+            (sensor || !wiring.optional?.includes(String(i+1)) || wiring.fitted?.includes(String(i+1)))) ||
           (wiring.front && p.sign !== (wiring.front === 'minus' ? -1 : 1)))
         throw Error('Simulator wiring disagrees with '+name);
       if (wiring.roles && p.colorOrder) {

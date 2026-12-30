@@ -9,7 +9,20 @@
   const clamp = (n, lo, hi) => Math.max(lo, Math.min(n, hi));
   const radius = bot => Math.max(80, bot.spacing / 2 + 8);
   const wall = (x, y, w, h) => ({type: 'wall', x, y, w, h});
-  const strip = (x, y, w, h, color = 1) => ({type: 'strip', x, y, w, h, color});
+  const reflection = [0,8,22,35,62,47,78,17];
+  function strip(x, y, w, h, color = 1, reflectance) {
+    const patch = {type:'strip', x, y, w, h, color};
+    if (reflectance !== undefined) {
+      requireValue(Number.isInteger(reflectance), 'strip reflection');
+      patch.reflection = number(reflectance, 0, 100, 'strip reflection');
+    }
+    return patch;
+  }
+  function paintStrip(item) {
+    if (item.reflection === undefined || ![1,6].includes(item.color)) return palette[item.color];
+    const shade = Math.round(255 * item.reflection / 100);
+    return 'rgb(' + [shade,shade,shade].join(',') + ')';
+  }
   const start = (x = 220, y = 360, heading = 0) => ({x, y, heading});
 
   function requireValue(ok, name) {
@@ -116,21 +129,27 @@
   function range(s) {
     const a = s.heading * Math.PI / 180, dx = Math.cos(a), dy = Math.sin(a);
     const x = s.x + dx * s.rangeOffset, y = s.y + dy * s.rangeOffset;
-    // Intersect the sensor ray with the mat boundary and each wall.
-    let hit = Infinity;
-    function edge(p, q, dp, dq, limit, centre, size) {
-      if (Math.abs(dp) < 1e-12) return;
-      const d = (limit - p) / dp;
-      if (d >= 0 && Math.abs(q + d * dq - centre) <= size / 2) hit = Math.min(hit, d);
-    }
-    for (const box of [wall(W / 2, H / 2, W, H), ...s.items]) {
+    // Use the same slab intersection and half-even rounding as Studio.
+    const boundary = (origin, delta, size) => Math.abs(delta) <= 1e-12 ? Infinity :
+      ((delta > 0 ? size : 0) - origin) / delta;
+    let hit = Math.min(boundary(x, dx, W), boundary(y, dy, H));
+    for (const box of s.items) {
       if (box.type !== 'wall') continue;
-      for (const sign of [-1, 1]) {
-        edge(x, y, dx, dy, box.x + sign * box.w / 2, box.y, box.h);
-        edge(y, x, dy, dx, box.y + sign * box.h / 2, box.x, box.w);
+      let near = 0, far = Infinity;
+      for (const [origin, delta, centre, size] of [[x, dx, box.x, box.w], [y, dy, box.y, box.h]]) {
+        const lo = centre - size/2, hi = centre + size/2;
+        if (Math.abs(delta) < 1e-12) {
+          if (origin < lo || origin > hi) far = -1;
+        } else {
+          const a = (lo - origin) / delta, b = (hi - origin) / delta;
+          near = Math.max(near, Math.min(a, b));
+          far = Math.min(far, Math.max(a, b));
+        }
       }
+      if (far >= near) hit = Math.min(hit, near);
     }
-    return Math.round(hit);
+    const floor = Math.floor(hit);
+    return Math.max(0, hit - floor === .5 && floor % 2 === 0 ? floor : Math.round(hit));
   }
 
   let serial = 0;
@@ -143,8 +162,16 @@
     const editable = options.editable ?? 'robot';
     requireValue(['robot', 'all', false].includes(editable), 'editing mode');
     const source = options.document || JXG.RobotField.course || field();
-    const selectedRobot = options.robot || JXG.RobotField.courseRobot;
-    let setup = options.setup || decode(selectedRobot ? {...source, robot:selectedRobot} : source);
+    let setup;
+    try {
+      const course = JXG.RobotField.selection;
+      const selectedRobot = options.robot || (course && preset(course.catalogue, course.id));
+      setup = options.setup || decode(selectedRobot ? {...source, robot:selectedRobot} : source);
+    } catch (error) {
+      element.setAttribute('role', 'alert');
+      element.textContent = error.message;
+      throw error;
+    }
     let selected = -1, pose = null, trail = [], drag = null;
     const limits = [0, 0, W, -H];
     const board = JXG.JSXGraph.initBoard(element.id, {
@@ -246,7 +273,7 @@
       chassis = [];
       setup.items.forEach((item, i) => {
         const solid = item.type === 'wall';
-        const tile = shape([], solid ? '#e86146' : palette[item.color], solid ? 3 : 2,
+        const tile = shape([], solid ? '#e86146' : paintStrip(item), solid ? 3 : 2,
           {strokeWidth: 1}, i);
         tiles.push(tile);
       });
@@ -296,10 +323,13 @@
       board.unsuspendUpdate();
     }
     function signature(s) {
-      return JSON.stringify([profile(s), s.items.map(i => [i.type, i.color])]);
+      return JSON.stringify([profile(s), s.items.map(i => [i.type, i.color, i.reflection])]);
     }
+    let rendered = signature(setup);
     function setSetup(next, index = -1) {
-      const changed = signature(next) !== signature(setup);
+      const key = signature(next);
+      const changed = key !== rendered;
+      rendered = key;
       setup = next;
       selected = index;
       pose = null;
@@ -406,5 +436,5 @@
       }
     };
   }
-  JXG.RobotField = {wall, strip, start, field, robot, preset, encode, encodeRobot, decode, range, createBoard};
+  JXG.RobotField = {wall, strip, reflection, start, field, robot, preset, encode, encodeRobot, decode, range, createBoard};
 })(typeof JXG === 'undefined' ? module.exports : JXG);

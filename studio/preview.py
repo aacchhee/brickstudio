@@ -26,6 +26,8 @@ class Preview(Simulator):
         self.missing_motors = set()
         self.motors = self.attached = None
         if bare is not None:
+            if not isinstance(bare, dict):
+                raise ValueError("Check the virtual ports")
             motors, sensors = bare.get("motors", []), bare.get("sensors", [""] * 4)
             if (not isinstance(motors, list) or any(p not in tuple("ABCD") for p in motors)
                     or len(set(motors)) != len(motors) or not isinstance(sensors, list)
@@ -124,6 +126,10 @@ class Preview(Simulator):
             self.program_stop = False
 
     def stop(self, ports):
+        if self.motors is not None:
+            if self.cleanup is None and not self.advancing:
+                self.missing_motors.update(set(ports) - set(self.motors))
+            ports = "".join(p for p in ports if p in self.motors)
         active = len(self.running)
         super().stop(ports)
         self.sync()

@@ -84,7 +84,14 @@ async function check(browser) {
   assert.equal((await config()).items[0].x,926);
 
   await button('+ Strip').tap();
+  const reflection=page.locator('[data-value=reflection]');
+  assert.equal(await reflection.inputValue(),'8');
+  await reflection.fill('41');
+  await reflection.press('Enter');
+  assert.equal((await config()).items.at(-1).reflection,41);
   await button('blue').tap();
+  assert.equal(await reflection.inputValue(),'22');
+  assert.equal((await config()).items.at(-1).reflection,undefined);
   assert.equal((await config()).items.at(-1).color,2);
   await button('Remove').click();
   await button('+ Wall').tap();
@@ -133,6 +140,11 @@ async function check(browser) {
   assert.deepEqual((await config()).colorOrder,[3,1]);
   await sensors.first().selectOption('gyro');
   assert.equal((await config()).colorOrder,undefined);
+  assert.equal((await config()).sideOffset,-56);
+  await sensors.first().selectOption('color');
+  assert.deepEqual((await config()).colorOrder,[3,1]);
+  assert.equal((await config()).colorSpacing,112);
+  assert.equal((await config()).sideOffset,0);
   await page.locator('.sf-hardware > summary').click();
   await model.selectOption('simple-sugo');
   await field.selectOption('line');

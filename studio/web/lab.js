@@ -22,7 +22,7 @@ const SimLab=(()=>{
     lastResult=null;
     if (mounted) {
       try { fieldConfig=mode==='field'?SimField.config():null; }
-      catch { fieldConfig=null; } // The child can still move an overlapping wall.
+      catch { fieldConfig=mode==='field'?SimField.profile():null; } // The child can still move an overlapping wall.
       WheelStand.draw(undefined,fieldConfig);
     }
   }
@@ -72,7 +72,7 @@ const SimLab=(()=>{
     $('moreSim').textContent='⤢  '+title()+(mode==='constant'?'':' · '+modes()[mode]);
     $('watch').hidden=!session;
     if (mounted && !session) {
-      try { fieldConfig=mode==='field'?SimField.config():null; } catch { fieldConfig=null; }
+      try { fieldConfig=mode==='field'?SimField.config():null; } catch { fieldConfig=mode==='field'?SimField.profile():null; }
       WheelStand.draw(undefined,fieldConfig);
     }
     if (open) session?.refresh();

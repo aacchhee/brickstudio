@@ -55,7 +55,7 @@ class Field:
             raise ValueError("Choose two wheel ports")
         if type(self.sign) is not int or self.sign not in (-1, 1):
             raise ValueError("Check the wheel direction")
-        self.sensors = config.get("sensors", ["touch", "gyro", "color", "ultrasonic"])
+        self.sensors = config.get("sensors", [""] * 4 if self.stationary else ["touch", "gyro", "color", "ultrasonic"])
         if not isinstance(self.sensors, list) or len(self.sensors) != 4 or any(
             s not in ("", "touch", "gyro", "color", "ultrasonic", "infrared") for s in self.sensors
         ):
@@ -82,7 +82,10 @@ class Field:
                 color = item.get("color")
                 if type(color) is not int or not 1 <= color <= 7:
                     raise ValueError("Choose a strip colour")
-                self.strips.append((box, color))
+                reflection = item.get("reflection", REFLECTION[color])
+                if type(reflection) is not int or not 0 <= reflection <= 100:
+                    raise ValueError("Check the reflected light percentage")
+                self.strips.append((box, color, reflection))
         if self.blocked(self.x, self.y):
             raise ValueError("Move the robot away from the wall")
         self.measure()
@@ -192,12 +195,13 @@ class Field:
                 x = self.x + self.color_offset * dx - side * dy
                 y = self.y + self.color_offset * dy + side * dx
                 color = 6 if 0 <= x <= WIDTH and 0 <= y <= HEIGHT else 0
-                for (left, top, right, bottom), value in reversed(self.strips):
+                reflection = REFLECTION[color]
+                for (left, top, right, bottom), value, level in reversed(self.strips):
                     if left <= x <= right and top <= y <= bottom:
-                        color = value
+                        color, reflection = value, level
                         break
                 self.values[f"color{port}"] = color
-                self.values[f"reflection{port}"] = REFLECTION[color]
+                self.values[f"reflection{port}"] = reflection
 
     def read(self, kind, port):
         return self.values.get(f"{kind}{port}")
