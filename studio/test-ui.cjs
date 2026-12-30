@@ -70,7 +70,8 @@ let browser, page, file;
   assert.deepEqual(await page.locator('[data-robot]:disabled').evaluateAll(buttons=>buttons.map(b=>b.id).sort()),
     ['direct','stopRecording','stopRobot','upload']);
   await page.click('#play');
-  assert.ok(await page.isVisible('#pair'));
+  // The connection dialog opens after lesson validation and the brick list.
+  await page.locator('#pair').waitFor({state:'visible'});
   await page.click('#pair [value=cancel]');
   await done();
   assert.ok(await page.evaluate(()=>document.querySelector('header').scrollWidth<=innerWidth));
