@@ -2,6 +2,7 @@
 const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {spawnSync}=require('node:child_process');
+const fs=require('node:fs'), path=require('node:path');
 process.chdir(__dirname);
 
 async function check(browser) {
@@ -139,13 +140,25 @@ async function check(browser) {
   // Run the imported measurements through the shared Python runtime.
   await upload('elapsed_ms,p4_range_mm\n0,180\n1000,50\n2000,40');
   await page.getByText('4 · Distance').waitFor();
-  const run=spawnSync('python',['-c',
+  const venv=path.resolve('../.venv/Scripts/python.exe');
+  const run=spawnSync(fs.existsSync(venv)?venv:'python',['-c',
     'import sys,json\nfrom studio.api import request_json\nprint(request_json(sys.stdin.read()))'],
     {cwd:'..',input:JSON.stringify({method:'simulate',trace:true,seconds:3,inputs:await values(),
       source:"robot.drive_until(robot.distance(4, 'cm') < 5, 0, 30)"}),encoding:'utf8'});
   assert.equal(run.status,0,run.stderr);
   const result=JSON.parse(run.stdout);
   assert.equal(result.seconds,2,run.stdout);
+  // Missing baselines start at the first usable reading. Cropping never
+  // imports a future value or changes the original absolute time scale.
+  await upload('elapsed_ms,p1_pressed,p3_light_pct\n0,,70\n100,1,65\n61403,0,10\n70000,1,60');
+  await page.getByText('1 · Touch').waitFor();
+  assert.equal(await label('From').inputValue(),'0.1');
+  assert.equal(await label('To').inputValue(),'60.1');
+  assert.deepEqual(await values(),{touch1:[[0,1]],reflection3:[[0,65]]});
+  await type('From',61);
+  assert.deepEqual(await values(),{touch1:[[0,1],[.403,0],[9,1]],reflection3:[[0,65],[.403,10],[9,60]]});
+  await label('Port').selectOption('0');
+  assert.deepEqual(await values(),{reflection3:[[0,65],[.403,10],[9,60]]});
   for (const saved of [multiple,clipped]) {
     await load(saved);
     for (const width of [300,660,850]) {
