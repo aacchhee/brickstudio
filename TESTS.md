@@ -67,7 +67,10 @@ piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
 [ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/ev3libs/testing.py).
-The workflows run Python suites in normal and optimized mode. The library
+A push runs the Python tests and `node classroom/test-quick.cjs`. It checks that the
+editor starts and simulates, and that every guide opens and pages through with its words
+and pictures. **Run workflow** in [the website workflow](.github/workflows/classroom.yml)
+starts all other tests, with Python in normal and optimized mode. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 
 ## Python test file locations

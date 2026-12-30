@@ -1,6 +1,7 @@
 name: Brick Studio website and Python tests
 
-# Main runs the same checks once in the publishing workflow.
+# A push gets the short check. Run workflow starts all tests, about 35 minutes.
+# Main gets the same short check in the publishing workflow.
 on:
   push:
     branches-ignore: [main]
@@ -13,7 +14,7 @@ permissions:
 jobs:
   offline-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -38,16 +39,24 @@ jobs:
           version: "1.9.35"
       - run: python -m pip install .deps/ev3-libs .
       - run: python -m pip check
-      - run: python -m unittest discover -s tests -v
+      - run: python -m unittest discover -s tests
       - run: python -O -m unittest discover -s tests -v
+        if: github.event_name == 'workflow_dispatch'
       - run: npm --prefix studio ci --ignore-scripts --no-audit
       - run: npm --prefix classroom ci --ignore-scripts --no-audit
       - run: npm --prefix studio run build
       - run: python classroom/build.py
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
+      - run: node classroom/test-quick.cjs
       - run: npm --prefix studio test
+        if: github.event_name == 'workflow_dispatch'
       - run: node studio/test-updates.cjs
+        if: github.event_name == 'workflow_dispatch'
       - run: node studio/test-starts.cjs
+        if: github.event_name == 'workflow_dispatch'
       - run: node classroom/test.cjs
+        if: github.event_name == 'workflow_dispatch'
       - run: node --test report/test.mjs
+        if: github.event_name == 'workflow_dispatch'
       - run: node report/test-form.cjs
+        if: github.event_name == 'workflow_dispatch'

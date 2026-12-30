@@ -172,10 +172,11 @@ python -m http.server 3000 --bind 127.0.0.1 --directory build/quarto/_site
 The browser test uses installed Edge on Windows. On Linux install Chromium
 with `node studio/node_modules/playwright/cli.js install chromium`. Visit
 [localhost](http://127.0.0.1:3000/) for local development. The
-[website checks](../.github/workflows/classroom.yml) test the site under
-`/brickstudio/` with simulated serial I/O and an offline reload. Each push to
-`main` runs [Publish Brick Studio](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
-It runs the same checks, then deploys the tested files to GitHub Pages. To republish
+full [website tests](../.github/workflows/classroom.yml) use the site under
+`/brickstudio/` with simulated serial I/O and an offline reload. They run by hand,
+with **Run workflow**. A push gets the short check `node classroom/test-quick.cjs`.
+Each push to `main` runs [Publish Brick Studio](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
+It runs the same short check, then deploys the checked files to GitHub Pages. To republish
 a particular revision, run that workflow from `main` with its full commit SHA.
 Students use the URL directly. They need no GitHub account, local
 Python installation or brick. Student files and imported books stay on

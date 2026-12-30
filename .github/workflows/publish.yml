@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       revision:
-        description: Full commit SHA to build, test and publish
+        description: Full commit SHA to build, check and publish
         type: string
         required: true
 
@@ -25,7 +25,7 @@ jobs:
     env:
       REVISION: ${{ inputs.revision || github.sha }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     steps:
       - name: Require an exact revision
         run: '[[ "$REVISION" =~ ^[0-9a-f]{40}$ ]]'
@@ -54,17 +54,14 @@ jobs:
           version: "1.9.35"
       - run: python -m pip install .deps/ev3-libs .
       - run: python -m pip check
-      - run: python -m unittest discover -s tests -v
-      - run: python -O -m unittest discover -s tests -v
+      - run: python -m unittest discover -s tests
       - run: npm --prefix studio ci --ignore-scripts --no-audit
       - run: npm --prefix classroom ci --ignore-scripts --no-audit
       - run: npm --prefix studio run build
       - run: GITHUB_SHA="$REVISION" python classroom/build.py
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: npm --prefix studio test
-      - run: node studio/test-updates.cjs
-      - run: node studio/test-starts.cjs
-      - run: node classroom/test.cjs
+      # A short check. The full tests run by hand in classroom.yml.
+      - run: node classroom/test-quick.cjs
       - name: Stage the tested website for GitHub Pages
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:

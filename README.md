@@ -41,8 +41,9 @@ npm --prefix studio test
 node classroom/test.cjs
 ```
 
-Each push to `main` [builds, tests and publishes the website](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
-Other branches and pull requests run the website checks without deploying.
+Each push to `main` [builds, checks and publishes the website](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
+Other branches and pull requests run the same short check without deploying. The full tests
+run by hand in [Brick Studio website and Python tests](https://github.com/aacchhee/brickstudio/actions/workflows/classroom.yml).
 Use [Windows and Android apps](https://github.com/aacchhee/brickstudio/actions/workflows/studio.yml)
 to request a native build. A push of a `v*` release tag builds and tests both
 apps and attaches the packages to the GitHub release.
