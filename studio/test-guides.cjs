@@ -1,4 +1,7 @@
+// The building guides, offline from the built files. Run after npm --prefix studio run build.
+const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
+const {availableParallelism}=require('node:os'), {pathToFileURL}=require('node:url');
 const fs=require('node:fs'), path=require('node:path'), yaml=require('yaml');
 const source=file=>path.join(__dirname,'guides',file);
 const read=file=>yaml.parse(fs.readFileSync(source(file),'utf8'));
@@ -249,6 +252,7 @@ async function checkCompactGuide(book) {
 
 // The list shows one row of each kind, so tests open a robot with an event instead of a visible click.
 // Marks come with words, and a report leaves nothing to type.
+const prefix='https://github.com/aacchhee/ev3-models';
 async function checkReports(book) {
   // Simulate three results for one family without changing the published evidence.
   const original=await book.evaluate(()=>{
@@ -406,7 +410,7 @@ async function checkReports(book) {
   await book.locator('#list').click();
   await book.setViewportSize(oldSize);
   await openRobot(book,'homi3',false);
-  assert.equal(await book.locator('#mark').textContent(),"Original guide only");
+  assert.equal(await book.locator('#mark').textContent(),words[statusOf('homi3').colour]);
   assert.equal(await book.locator('#problem').isVisible(),true);
   // The overview names the set to have ready. The steps leave the room to the drawing.
   assert.equal(await book.locator('#variantsTab').isVisible(),false);
@@ -414,7 +418,6 @@ async function checkReports(book) {
   await book.locator('#startBuild').click();
   assert.equal(await book.locator('#needs').isVisible(),false);
   await book.locator('#list').click();
-  const prefix='https://github.com/aacchhee/ev3-models';
   const link=async id=>{
     const url=new URL(await book.locator('#reportOpen').getAttribute('href'));
     assert.equal(url.origin+url.pathname,prefix+'/issues/new');
@@ -450,7 +453,11 @@ async function checkReports(book) {
       assert.ok(await book.locator('#workshop').isVisible());
       await book.locator('#list').click();
   }
-  for (const id of own) {
+}
+
+// Every redrawn guide says who made it, and each step shows its words, drawings and parts.
+async function checkOwn(book,ids) {
+  for (const id of ids) {
     const model=models[id], steps=book.locator('#stepNumber');
     await book.locator('[data-id="'+(model.variantOf || id)+'"]').dispatchEvent('click');
     if (model.variantOf) {
@@ -510,6 +517,7 @@ async function checkReports(book) {
     await book.locator('#list').click();
   }
 }
+
 // The note about sets and parts shows every staged row: the module's own, else the chosen version's,
 // else the note of the guide they share.
 async function checkNeeds(book) {
@@ -535,10 +543,10 @@ async function checkLines(book) {
 }
 
 // Changing the batteries takes the robot apart after the last building step. These steps have their own count.
-async function checkBatterySteps(book) {
+async function checkBatterySteps(book,some) {
   const ids=await book.locator('.course:has([data-service])').evaluateAll(all=>all.map(course=>course.id.slice(6)));
   assert.ok(ids.includes('bobb3e') && ids.includes('endeavour'),String(ids));
-  for (const id of ids.filter(id=>!id.includes('/'))) {
+  for (const id of some(ids.filter(id=>!id.includes('/')))) {
     // A version with drawings of its own is reached through the card of its robot.
     const card=models[id]?.variantOf ??
       inventory.find(item=>item.id!==id && item.profiles.some(profile=>profile.id===id))?.id ?? id;
@@ -725,11 +733,11 @@ async function checkStepPage(book) {
 }
 
 // An upright tablet: the close-ups and parts end above Back and Next, and the drawing keeps its size on every step.
-async function checkTablets(book) {
-  const close=own.filter(id=>!models[id].variantOf && models[id].steps.some(step=>step.detail));
+const close=[...own.filter(id=>!models[id].variantOf && models[id].steps.some(step=>step.detail)),'enterprise','discovery'];
+async function checkTablets(book,ids) {
   for (const viewport of [{width:768,height:1024},{width:810,height:1010}]) {
     await book.setViewportSize(viewport);
-    for (const id of [...close,'enterprise','discovery']) {
+    for (const id of ids) {
       await openRobot(book,id);
       const {seen,low,heights}=await book.evaluate(async()=>{
         const steps=el('stepNumber'), low=[], heights=new Set();
@@ -755,6 +763,9 @@ async function checkTablets(book) {
       await book.locator('#list').click();
     }
   }
+}
+
+async function checkBoxes(book) {
   // Beside the words the drawing keeps one box too, also in guides with a crowded step or an author's page among the drawings.
   for (const viewport of [{width:1024,height:768},{width:1280,height:900}]) {
     await book.setViewportSize(viewport);
@@ -844,21 +855,15 @@ async function checkPlaces(book) {
   await book.setViewportSize(size);
 }
 
-module.exports=async book=>{
-  // Adaptations keep the licence of their source. Our own drawings of a LEGO robot are CC BY-SA.
-  const checkCredit=async (licence='https://creativecommons.org/licenses/by-nc-sa/4.0/')=>{
-    const link=book.locator('#licence');
-    assert.ok(await link.isVisible());
-    assert.equal(await link.getAttribute('href'),licence);
-    assert.match(await book.locator('#credits').textContent(),/Brick Studio.*LDraw\.org/);
-  };
-  const oldSize=book.viewportSize();
-  await checkCompactGuide(book);
-  await checkStepPage(book);
-  await checkPlaces(book);
-  await checkTablets(book);
-  await require('./test-page.cjs')(book);
-  await book.setViewportSize({width:390,height:820});
+// Adaptations keep the licence of their source. Our own drawings of a LEGO robot are CC BY-SA.
+async function checkCredit(book,licence='https://creativecommons.org/licenses/by-nc-sa/4.0/') {
+  const link=book.locator('#licence');
+  assert.ok(await link.isVisible());
+  assert.equal(await link.getAttribute('href'),licence);
+  assert.match(await book.locator('#credits').textContent(),/Brick Studio.*LDraw\.org/);
+}
+
+async function checkCatalogue(book) {
   // Kinds are the way in. One row of each stays in view until a kind or a filter is chosen.
   const kinds=book.locator('#kinds button');
   assert.equal(await kinds.count(),Object.keys(read('lessons/kinds.yml')).length+1);
@@ -911,6 +916,9 @@ module.exports=async book=>{
     if (width) assert.deepEqual([w,h],[width,height],id);
     else assert.ok(Math.max(w,h)>=1000,id);
   }
+  // The introductions need a robot that was opened before.
+  await openRobot(book,'discovery',false);
+  await book.locator('#list').click();
   // Exercise every introduction without loading any external lesson or motor code.
   const published=await book.locator('#cards').evaluate(cards=>{
     const ids=[...cards.querySelectorAll('.grid>button')].map(b=>b.dataset.id);
@@ -940,6 +948,9 @@ module.exports=async book=>{
     publicIds.filter(id=>!cardPicture(id)).sort());
   for (const id of [...external.map(row=>row.id),...Object.keys(drafts)]) assert.ok(!published.includes(id),id);
   assert.deepEqual(published.sort(),publicIds.sort());
+}
+
+async function checkRovers(book) {
   const tabNames=read('labels.yml');
   for (const id of ['enterprise','discovery']) {
     const {sheets,chapters}=rover(id), pages=chapters.flatMap(chapter=>chapter.pages), count=pages.length;
@@ -1020,7 +1031,7 @@ module.exports=async book=>{
     assert.equal(await steps.inputValue(),String(onwards));
     for (const lang of ['nb','ru','de','en']) {
       await book.locator('#lang').selectOption(lang);
-      await checkCredit();
+      await checkCredit(book);
       assert.equal(await book.inputValue('#lang'),lang);
       assert.equal(await steps.inputValue(),String(onwards));
       assert.equal(await book.locator('#versions [aria-pressed=true]').getAttribute('data-version'),id+'-dual');
@@ -1031,9 +1042,9 @@ module.exports=async book=>{
     }
     await book.locator('#list').click();
   }
-  await checkReports(book);
-  await checkLines(book);
-  await checkBatterySteps(book);
+}
+
+async function checkLessons(book) {
   // Every robot and attachment has a course, and each TRACK3R tool has a complete one of its own.
   const sections=new Set([...inventory.flatMap(row=>[row.id,...Object.keys(row.modules||{}).map(key=>row.id+'/'+key)]),
     ...Object.keys(read('lessons/track3r.yml'))]);
@@ -1071,7 +1082,7 @@ module.exports=async book=>{
     assert.deepEqual(shown,Array.from({length:pages-from+1},(_,i)=>i+from).filter(page=>!skipped.includes(page)),id);
   }
   await openRobot(book,'droidbot-jr');
-  await checkCredit();
+  await checkCredit(book);
   assert.equal(await book.locator('#plateSource').isVisible(),false);
   assert.equal(await book.locator('#stepNumber option').count(),lessonSteps('droidbot-jr').length);
   await book.locator('#stepNumber').selectOption('34');
@@ -1133,7 +1144,7 @@ module.exports=async book=>{
       assert.equal(await book.locator('#seePage').isVisible(),true);
       assert.equal(await book.locator('#drawings .plate').count(),0);
     } else assert.equal(await book.locator('#stepNext').isDisabled(),true);
-    if (lesson.license) await checkCredit(lesson.license);
+    if (lesson.license) await checkCredit(book,lesson.license);
     const paged=all.findIndex(step=>step.page && step.plate);
     if (lesson.pages && paged>=0) {
       await steps.selectOption(String(paged));
@@ -1158,9 +1169,12 @@ module.exports=async book=>{
     assert.equal(await book.locator('#page').inputValue(),String(others.at(-1)));
     await book.locator('#list').click();
   }
+}
+
+async function checkPages(book) {
   for(const [id,{pages}] of Object.entries(require('./guides/cad/pages.json'))){
     await openRobot(book,id);
-    await checkCredit();
+    await checkCredit(book);
     if(id==='droidbot-2'){
       // The guide combines original pages and individual assembly drawings.
       const built=builtSteps(id).length;
@@ -1205,10 +1219,12 @@ module.exports=async book=>{
     await book.keyboard.press('Escape');
     await book.locator('#list').click();
   }
-  for (const [id,[,,folder,views]] of Object.entries(require('./guides/cad/models.json'))) {
-    if (!folder) continue;
+}
+
+async function checkModels(book,some) {
+  for (const [id,[,,folder,views]] of some(Object.entries(require('./guides/cad/models.json')).filter(([,[,,folder]])=>folder))) {
     await openRobot(book,id);
-    await checkCredit();
+    await checkCredit(book);
     assert.match(await book.locator('#description').getAttribute('href'),/RobotDesigns.html#panel/);
     const drawn=stepDrawings(id);
     const path=drawn?[]:require('./guides/cad/order.json')[id]?.map(r=>r[0])||[];
@@ -1278,7 +1294,9 @@ module.exports=async book=>{
     await book.locator('#picture').evaluate(img=>img.decode());
     await book.locator('#list').click();
   }
-  await book.setViewportSize(oldSize);
+}
+
+async function checkReader(book) {
   await book.locator('#find').fill('554');
   assert.equal(await book.locator('[data-id=fll-554]').count(),0);
   assert.equal(await book.locator('#guide-fll-554').count(),0);
@@ -1314,4 +1332,64 @@ module.exports=async book=>{
     assert.ok(await book.locator('#reader').isVisible());
     assert.equal(await book.locator('#page').inputValue(),'1');
   }
-};
+}
+
+// Every check starts with a fresh page, so several run side by side.
+const desktop={width:1250,height:800}, phone={width:390,height:820};
+function checks(some) {
+  const parts=(name,check,ids,size)=>Array.from({length:Math.ceil(ids.length/6)},(_,i)=>ids.slice(i*6,i*6+6))
+    .map(ids=>[name+' '+ids.join(', '),size,book=>check(book,ids)]);
+  return [
+    ...parts('own guides',checkOwn,some(own),phone),
+    ...parts('tablets',checkTablets,some(close),desktop),
+    ['batteries',phone,book=>checkBatterySteps(book,some)],
+    ['models',phone,book=>checkModels(book,some)],
+    ['guide page',desktop,require('./test-page.cjs')],
+    ['lessons',phone,checkLessons],
+    ['rovers',phone,checkRovers],
+    ['compact guide',desktop,checkCompactGuide],
+    ['step page',desktop,checkStepPage],
+    ['places',desktop,checkPlaces],
+    ['boxes',desktop,checkBoxes],
+    ['reports',phone,checkReports],
+    ['pages',phone,checkPages],
+    ['catalogue',phone,checkCatalogue],
+    ['lines',phone,checkLines],
+    ['reader',desktop,checkReader]
+  ];
+}
+
+// Words behind the command choose checks by name, so a repair needs only its own: node test-guides.cjs catalogue.
+// With --third the checks that repeat for each guide look at every third one, each day at the next.
+(async()=>{
+  process.chdir(__dirname);
+  const third=process.argv.includes('--third'), day=Math.floor(Date.now()/864e5)%3;
+  const words=process.argv.slice(2).filter(word=>!word.startsWith('--')), failed=[];
+  const waiting=checks(third ? ids=>ids.filter((_,i)=>i%3===day) : ids=>ids)
+    .filter(([name])=>!words.length || words.some(word=>name.includes(word))), total=waiting.length;
+  assert.ok(total,'No check has this name');
+  const url=pathToFileURL(path.resolve('dist/editor/build.html')).href;
+  const lane=async()=>{
+    const browser=await chromium.launch({channel:process.platform==='win32' ? 'msedge' : 'chromium',args:['--disable-background-networking']});
+    try {
+      while (waiting.length) {
+        const [name,viewport,check]=waiting.shift(), from=Date.now();
+        const context=await browser.newContext({viewport,offline:true}), book=await context.newPage(), errors=[];
+        book.on('pageerror',error=>errors.push(error.message));
+        try {
+          await book.goto(url);
+          await check(book);
+          assert.deepEqual(errors,[]);
+          console.log(name+' · '+Math.round((Date.now()-from)/1000)+' s');
+        } catch (error) {
+          failed.push(name);
+          console.error(name+' failed\n',error);
+        }
+        await context.close();
+      }
+    } finally { await browser.close(); }
+  };
+  await Promise.all(Array.from({length:Math.min(4,availableParallelism())},lane));
+  assert.deepEqual(failed,[]);
+  console.log(total+' guide checks passed, with '+(third ? 'a third of the guides (part '+(day+1)+' of 3).' : 'every guide.'));
+})().catch(error=>{ console.error(error); process.exitCode=1; });

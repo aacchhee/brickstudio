@@ -1,14 +1,14 @@
 'use strict';
 // A short look at the built website before every publication. The editor starts and simulates,
 // every guide opens on a computer and a phone, and each step has its words and pictures.
-// The full tests run by hand, see TESTS.md.
+// With --third it opens every third guide, each day the next ones. The longer tests run by hand, see TESTS.md.
 const {chromium}=require('../studio/node_modules/playwright');
 const assert=require('node:assert/strict');
 const http=require('node:http'), fs=require('node:fs'), path=require('node:path');
 const site=path.resolve(__dirname,'../build/quarto/_site');
 const types={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json',
   '.wasm':'application/wasm','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'};
-const missing=[], errors=[];
+const missing=[], errors=[], third=process.argv.includes('--third'), day=Math.floor(Date.now()/864e5)%3;
 const server=http.createServer((req,res)=>{
   const name=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
   if (name==='/favicon.ico') {res.writeHead(204).end();return;}
@@ -58,8 +58,9 @@ const isPicture=name=>{
 
 async function checkGuides(browser,root,lane,lanes) {
   const book=await open(browser,root+'editor/build.html','block');
-  const ids=await book.locator('#cards [data-id]').evaluateAll(cards=>cards.map(card=>card.dataset.id));
-  assert.ok(ids.length>60,'Every guide has its card');
+  const all=await book.locator('#cards [data-id]').evaluateAll(cards=>cards.map(card=>card.dataset.id));
+  assert.ok(all.length>60,'Every guide has its card');
+  const ids=third ? all.filter((_,i)=>i%3===day) : all;
   let steps=0;
   for (const id of ids.filter((_,i)=>i%lanes===lane)) {
     await book.setViewportSize({width:1280,height:800});

@@ -1,18 +1,32 @@
 name: Brick Studio website and Python tests
 
-# A push gets the short check. Run workflow starts all tests, about 35 minutes.
-# Main gets the same short check in the publishing workflow.
+# A push gets the short check with a third of the guides. Main gets it with every guide in the publishing workflow.
+# Run workflow starts the medium tests: the editor, the website and a third of the guides.
+# All tests run only when somebody chooses full there.
 on:
   push:
     branches-ignore: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Medium is enough for a change to the editor or the library. Full is for an app release.
+        type: choice
+        options: [medium, full]
+        default: medium
 
 permissions:
   contents: read
 
+# A newer push to a branch replaces the check of the older one.
+concurrency:
+  group: tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   offline-browser:
+    # A branch of this repository has its check from the push already.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -41,22 +55,29 @@ jobs:
       - run: python -m pip check
       - run: python -m unittest discover -s tests
       - run: python -O -m unittest discover -s tests -v
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.tests == 'full'
       - run: npm --prefix studio ci --ignore-scripts --no-audit
       - run: npm --prefix classroom ci --ignore-scripts --no-audit
       - run: npm --prefix studio run build
       - run: python classroom/build.py
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: node classroom/test-quick.cjs
-      - run: npm --prefix studio test
-        if: github.event_name == 'workflow_dispatch'
-      - run: node studio/test-updates.cjs
-        if: github.event_name == 'workflow_dispatch'
-      - run: node studio/test-starts.cjs
+      - run: node classroom/test-quick.cjs --third
+        if: inputs.tests != 'full'
+      - run: npm --prefix studio run test:editor
         if: github.event_name == 'workflow_dispatch'
       - run: node classroom/test.cjs
         if: github.event_name == 'workflow_dispatch'
+      - run: node studio/test-guides.cjs --third
+        if: inputs.tests == 'medium'
+      - run: node classroom/test-quick.cjs
+        if: inputs.tests == 'full'
+      - run: node studio/test-guides.cjs
+        if: inputs.tests == 'full'
+      - run: node studio/test-updates.cjs
+        if: inputs.tests == 'full'
+      - run: node studio/test-starts.cjs
+        if: inputs.tests == 'full'
       - run: node --test report/test.mjs
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.tests == 'full'
       - run: node report/test-form.cjs
-        if: github.event_name == 'workflow_dispatch'
+        if: inputs.tests == 'full'

@@ -47,6 +47,9 @@ set through the packaged reader. It checks reuse of viewed pictures, offline
 restart, reconnect, a changed image at the same URL, cancellation, corrupt
 downloads and removal without losing a lesson. The fixture serves local files.
 
+Run `npm --prefix studio run test:editor` for the editor and `node studio/test-guides.cjs` for the building guides.
+Four guide checks run side by side. Add `--third` for a third of the guides, or part of a name such as `catalogue` for one check.
+
 Run `node studio/test-values.cjs` for number, name and text entry, pointer drops near either edge of true and false, the connected and offline symbol key, and Android keyboard composition in Python.
 The manual app workflow downloads both distributions, extracts the installed editor with `tools/check-packages.py` and runs `studio/test-delivery.cjs` in Chromium with a simulated OS bridge. It checks offline reopen and a hanging update. A signed build from main also checks the public feed with the earlier signed preview while that download is available.
 

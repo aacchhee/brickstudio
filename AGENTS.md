@@ -12,8 +12,13 @@ Prioritise a clear classroom workflow, reliable core models and offline operatio
 
 ## Checks and publishing
 
-- Every push gets a short check only. The site builds, the Python tests pass, the editor starts and simulates, and every guide opens and pages through (`node classroom/test-quick.cjs`, about 90 seconds after staging). The same short check comes before each publication.
-- The full tests run by hand. Open [Brick Studio website and Python tests](https://github.com/aacchhee/brickstudio/actions/workflows/classroom.yml) and choose **Run workflow**, or use `gh workflow run classroom.yml --ref BRANCH`. Run them before an app release and after larger changes to the editor, the library, the compiler or the app start. An update of guides or texts does not need them.
+There are three sizes of test. Use the smallest one that fits.
+
+- **Short**, on every push. The site builds, the Python tests pass, the editor starts and simulates, and a third of the guides open and page through (`node classroom/test-quick.cjs --third`). This is enough for small fixes, texts and guides. Each publication opens every guide.
+- **Medium**, by hand, for a larger change to the editor, the library, the compiler or the app start. It adds the editor tests, the website tests and the guide tests with a third of the guides, each day the next third. Open [Brick Studio website and Python tests](https://github.com/aacchhee/brickstudio/actions/workflows/classroom.yml) and choose **Run workflow**, or use `gh workflow run classroom.yml --ref BRANCH`. Run it once, when the change is ready.
+- **Full**, by hand, only before an app release or when the owner asks for it. Choose **full** in the same place, or add `-f tests=full`. No change to the website, the editor or a guide needs it. The app workflow keeps its own strict checks of the app start.
+- After a failed test repair the fault and run that one test again, on your own computer or in the cloud workspace. Do not start the whole set again.
+- Tests must not depend on the state of one robot, such as its mark or its number of steps. Read such values from the staged guides, so that a robot update does not break them.
 - Minor errors do not hold back or restart an update. Put them on the list of small points and repair them together in one sweep.
 - Only a serious fault holds a robot back, one that makes a child build something wrong, get stuck or be unsafe. It holds back that one robot, not the others in the same update.
 - One publication at a time. Fetch main right before pushing and look at the live page on a computer and a phone afterwards.
