@@ -37,7 +37,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-libs
-          ref: cfa759d826d9fe254d903b15305b6f769a2ac351
+          ref: bd073d3880ce0ced2bda168712f3f84000f96528
           path: .deps/ev3-libs
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

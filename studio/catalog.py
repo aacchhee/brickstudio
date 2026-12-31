@@ -63,4 +63,6 @@ SHARED = {"most", "least", "highest", "lowest", "total", "trunc", "contains", "f
 
 # What a student wrote, for the message that blocks have no such step.
 WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "decimals": "{:.1f}", "occurs": "count()",
-           "sort": "sort()", "copies": "*", "print": "print()"}
+           "sort": "sort()", "copies": "*", "print": "print()", "atan2": "atan2()", "pairs": "str()",
+           **dict.fromkeys("cell columns put row set_row add_row delete_row".split(), "table[0][1]"),
+           **dict.fromkeys("combine spread copy_array matmul dot transpose full identity solve".split(), "numpy")}
