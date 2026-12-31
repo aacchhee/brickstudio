@@ -890,15 +890,17 @@ module.exports=async book=>{
   const publicIds=inventory.map(item=>item.id).filter(id=>!models[id]?.variantOf);
   assert.equal(await portraits.count(),publicIds.filter(cardPicture).length);
   assert.equal(await book.locator('#cards [data-id=domabot] img').count(),0);
-  // Decoding every full-size cover at once can exhaust the browser's image cache.
+  // The decoded covers together can exhaust the browser's image cache. Decode a copy of each and let it go.
   const pictures=await portraits.evaluateAll(async pics=>{
-    for (let i=0;i<pics.length;i+=6) {
-      await Promise.all(pics.slice(i,i+6).map(img=>{
-        img.loading='eager';
-        return img.decode();
-      }));
+    const sizes=[];
+    for (const img of pics) {
+      const copy=new Image(), id=img.closest('button').dataset.id;
+      copy.src=img.src;
+      await copy.decode().catch(error=>{ throw Error(id+' cover: '+error.message); });
+      sizes.push([id,img.getAttribute('src'),copy.naturalWidth,copy.naturalHeight]);
+      copy.src='';
     }
-    return pics.map(img=>[img.closest('button').dataset.id,img.getAttribute('src'),img.naturalWidth,img.naturalHeight]);
+    return sizes;
   });
   for(const [id,file,w,h] of pictures){
     // A card shows the version that has come furthest, which can have drawings of its own.
