@@ -1,3 +1,5 @@
 *.rbf binary
 *.py text eol=lf
 *.lms text eol=lf
+# Copies of other projects keep their exact bytes, also on Windows. The build checks them.
+studio/vendor/** -text
