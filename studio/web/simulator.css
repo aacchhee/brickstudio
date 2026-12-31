@@ -26,6 +26,7 @@
 #sensorFields label { flex:1; gap:4px; margin:0; min-width:0; overflow-wrap:anywhere }
 #sensorFields label :is(input,select) { max-width:45%; min-width:72px }
 .toSeries { flex:none; width:40px; padding:3px; color:var(--accent); display:grid; place-items:center }
+#fixedInputs.unused #sensorFields:not(:focus-within) { opacity:.45 }
 #constantView #fixedInputs { margin:0; padding:0; border:0 }
 #constantView #fixedInputs summary { font-weight:700; font-size:17px }
 #constantView #fixedInputs>label:last-child { display:none }

@@ -75,6 +75,8 @@ const SimLab=(()=>{
       panel.append(details);
       details.open=oldDetails;
     }
+    // Values that the chosen view doesn't use are faint until the student changes one.
+    details.classList.toggle('unused',!open && mode!=='constant');
     $('moreSim').textContent='⤢  '+title()+(mode==='constant'?'':' · '+modes()[mode]);
     $('watch').hidden=!session;
     if (mounted && !session) {
@@ -309,7 +311,7 @@ const SimLab=(()=>{
         'На этом устройстве · без кода','Auf diesem Gerät · ohne Code'));
       await list();
     });
-    $('sceneName').onkeydown=e=>{ if (e.key==='Enter') $('saveScene').click(); };
+    $('sceneName').onkeydown=e=>{ if (e.key==='Enter' && !e.repeat) $('saveScene').click(); };
     $('saveScene').onclick=attempt(async()=>{
       const name=$('sceneName').value.trim();
       if (!name) return $('sceneName').focus();

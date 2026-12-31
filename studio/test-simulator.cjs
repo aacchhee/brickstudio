@@ -181,9 +181,12 @@ async function check(browser) {
   await view('field');
   await click('backToCode');
   await lesson("robot.write(robot.distance(4, 'cm'), 1)");
+  const faint=()=>page.evaluate(()=>$('fixedInputs').classList.contains('unused'));
+  assert.equal(await faint(),true);
   await page.evaluate(()=>{ $('port').value='4'; showPanel(true); fields(); $('fixedInputs').open=true; });
   await page.locator('#sensorFields label').filter({hasText:'Distance'}).locator('input').fill('70');
   await click('simulate');
+  assert.equal(await faint(),false);
   assert.match(JSON.stringify(await page.evaluate(()=>lastResult.display)),/"7(\.0)?"/);
   assert.deepEqual(errors,[]);
   console.log('Offline simulator, execution, replay, wheel stand, scenarios and field passed.');
