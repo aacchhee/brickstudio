@@ -1,5 +1,6 @@
 """Explain mistakes in place: a code with texts, the true line and the true block."""
 
+from importlib.util import find_spec
 import re
 import unittest
 from pathlib import Path
@@ -48,8 +49,8 @@ MISTAKES = [
     ("robot.wait", (1, "NeedCall")), ("robot.wait()", (1, "Inputs")), ("robot.wait(1,5)", (1, "DecimalComma")),
     ("robot.fly()", (1, "Method")), ("go()", (1, "Unknown")), ("robot.pressed(1)", (1, "UseValue")),
     ("robot.wait('1')", (1, "NumberText")), ("x == 3", (1, "NoEffect")), ("x = input()", (1, "Input")),
-    ("robot.move('up', 1, 'seconds')", (1, "Option")), ("x = [[1, 2], [3]]", (1, "ListNested")),
-    ("x = {'a': 1}\nrobot.wait(x['a'])", (1, "Absent")), ("class Car:\n    pass\nc = Car()", (1, "Absent")),
+    ("robot.move('up', 1, 'seconds')", (1, "Option")), ("x = [[1, 2], [3]]", (1, "RowLength")),
+    ("x = {1, 2}\nrobot.wait(1)", (1, "Absent")), ("class Car:\n    pass\nc = Car()", (1, "Absent")),
     ("x = [1]\ny = x", (2, "ListCopy")), ("x = [1]\nx = x.append(2)", (2, "ListInPlace")),
     ("x = [1]\nx.sort(key=len)", (2, "SortKey")), ("x = ['b', 'a']\nx.sort()", (2, "SortText")),
     ("x = 'abc'\ny = x[0]", (2, "TextPart")), ("x = 'abc'\ny = x.upper()", (2, "TextMethod")),
@@ -77,6 +78,17 @@ MISTAKES = [
     ("def go():\n    robot.call('go')\nwith robot.start():\n    robot.call('go')", (2, "SelfCall")),
     ("robot.call('jump')", (1, "NoBlock")),
     ("if robot.pressed(5):\n    robot.wait(1)", (1, "Port")),
+    ("x = [[[1], [2]], [[3], [4]]]", (1, "ListNested")), ("x = [[0] * 3] * 4", (1, "TableTimes")),
+    ("x = [[1, 2]]\ny = list(x)", (2, "TableCopy")), ("x = [[1, 2], 3]", (1, "TableRow")),
+    ("x = [[1, 2]]\ny = x[0, 1]", (2, "TableIndex")), ("x = [[1, 2]]\nx.sort()", (2, "TableMethod")),
+    ("x = [[1, 2]]\ny = x[0]\ny[0] = 5", (2, "RowCopy")), ("x = [[1, 2]]\nfor y in x:\n    y[0] = 5", (2, "RowLoop")),
+    ("x = [[1, 2]]\nfor y, z in x:\n    x.append([y, z])", (2, "LoopResize")), ("x = [[1, 2]]\nx = {}", (1, "ShapeMixed")),
+    ("def f(m):\n    return m\nx = [[1, 2]]\ny = f(x)\ny[0][0] = 5", (4, "GivenBack")),
+    ("x = {'a': [1, 2]}", (1, "DictValue")), ("x = dict([1])", (1, "DictMake")), ("x = {}\nx.setdefault(1, 2)", (2, "DictMethod")),
+    ("x = {}\ny = x.get(1)", (2, "DictGet")), ("x = {}\ny = x", (2, "ArrayCopy")), ("x = np.eye(2)", (1, "NeedImport")),
+    ("import numpy as np\nx = np.eye(2) + np.ones(2)", (2, "ArrayTogether")), ("import numpy as np\nx = np.zeross(2)", (2, "Typo")),
+    ("import numpy as np\nx = np.sqrt(np.eye(2))", (2, "ArrayFunction")), ("import numpy as np\nx = np.linalg.eig(np.eye(2))", (2, "NoFunction")),
+    ("import numpy as np\nx = np.eye(2)\ny = x.std()", (3, "ArrayMethod")),
     ("robot.move_speed(0)\nrobot.move('forward', 1, 'seconds')", (2, "ZeroSpeed")),
 ]
 
@@ -95,7 +107,10 @@ class ProblemTest(unittest.TestCase):
         codes = set(re.findall(r'(?:return|entry\(\()\s*\(?"([A-Z][A-Za-z]+)"|", "([A-Z][A-Za-z]+)"\)', source))
         reader = (LOCALES.parent / "reader.py").read_text("utf-8")
         codes = {a or b for a, b in codes} | set(re.findall(r'(?:refuse|Refusal)\([^"\n]*"[^"]*",\s*"([A-Z]\w+)"', reader)) | {"Print", "Input", "Statement", "Step"}
-        self.assertGreater(len(codes), 45)
+        for name in ("reader", "tables"):       # the library names its own refusals
+            source = Path(find_spec(f"ev3libs.{name}").origin).read_text("utf-8")
+            codes |= set(re.findall(r'",\s*"([A-Z][a-z][A-Za-z]+)"(?=[,)]| if )', source))
+        self.assertGreater(len(codes), 90)
         for language, texts in TEXTS.items():
             self.assertEqual(codes - texts, set(), language)
 

@@ -120,14 +120,17 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 
 | Part | What works |
 | --- | --- |
-| Names and maths | `=`, `+=` and the other short forms, `a, b = b, a`, `+ - * / // % **`, `round`, `abs`, `min`, `max`, `sum`, `int`, `math.sqrt`, `math.sin`, `math.pi` and more, `random.randint`, `random.choice` |
+| Names and maths | `=`, `+=` and the other short forms, `a, b = b, a`, `+ - * / // % **`, `round`, `abs`, `min`, `max`, `sum`, `int`, `math.sqrt`, `math.sin`, `math.atan2`, `math.pi` and more, `random.randint`, `random.choice` |
 | Choices | `if`, `elif`, `else`, `and`, `or`, `not`, `0 < x < 5`, `a if test else b`, `in` |
 | Loops | `while` with any condition, `for` over `range`, lists, text in quotation marks, `enumerate`, `zip` and `reversed`, `break`, `continue`, `else` after a loop |
 | Functions | `def` with inputs, standard values, named inputs, local names, `global`, and `return` with one or several values or a list. A function takes the same inputs as its My Block. |
 | Lists | `[1, 2]`, `x[0]`, `x[-1]`, `x[1:3]`, `[2 * n for n in x if n > 3]`, `append`, `insert`, `pop`, `remove`, `sort`, `reverse`, `extend`, `index`, `count`, `len`, `sorted` |
+| Tables | `[[1, 2], [3, 4]]`, `m[i][j]`, `append`, `extend`, `pop`, `for x, y in m`, `[[0] * 3 for i in range(4)]` |
+| Dictionaries | `{"red": 1}`, `d[key]`, `in`, `get(key, 0)`, `pop`, `del`, `for key, value in d.items()`, `keys`, `values`, `update` |
+| A small numpy | `np.array`, `zeros`, `ones`, `eye`, `+ - * / **`, `@`, `.T`, `np.linalg.solve`, `np.linalg.inv`, `sum`, `mean`, `min`, `max` |
 | Text | `"a" + b`, `str()`, f-strings with formats such as `{x:.1f}` and `{x:02d}` |
 | Output and time | `print` writes on the EV3 screen, which scrolls. `time.sleep` waits. |
-| Whole files | `import` of `math`, `random` and `time`, `@classroom`, a `main()` function and `if __name__ == "__main__":` |
+| Whole files | `import` of `math`, `numpy`, `random` and `time`, `@classroom`, a `main()` function and `if __name__ == "__main__":` |
 
 `max(1, speed)` and `min(1, speed)` share one block under **Operators**, with **larger** and **smaller** in its menu. `max(a, b, c)` opens as one block inside another. `max(-100, min(100, speed))` keeps a number between two limits.
 
@@ -139,9 +142,11 @@ A function can change a variable or a list that the same line also uses, as in `
 
 In calculations yes counts as 1 and no as 0, as in Python. **change by** adds text to text. **and** and **or** answer yes or no, so the text has `bool(a or b)` where Python itself would give one of the two values.
 
-Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, and sorting a list or counting in it. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
+Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, sorting a list or counting in it, tables, looking something up in a dictionary, `math.atan2` and numpy. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 
-These do not run on the EV3 and are explained in the Problems bar: `class`, dictionaries, sets, lists inside lists, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
+These do not run on the EV3 and are explained in the Problems bar: `class`, sets, lists inside tables or dictionaries, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
+
+Every row of a table has the same length. The keys of a dictionary are all numbers or all text, and so are its values. A list, a table, a dictionary or an array holds up to 1,000 values. A row that is taken out of a table is a copy on the EV3. Where that would give another result than Python, the Problems bar asks for `list(m[0])`. Slices such as `M[:, 0]`, random arrays and eigenvalues have no counterpart on the EV3 and are explained there, too. The [compiler design](https://github.com/aacchhee/ev3-libs/blob/6877dd7e64bd92f8ffc609e9312bbd3b3d55f452/DESIGN.md#tables-dictionaries-and-arrays) lists everything. Tables and arrays have not been timed on a real EV3 yet.
 
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
 
@@ -239,7 +244,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/6877dd7e64bd92f8ffc609e9312bbd3b3d55f452/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -352,7 +357,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/f454691d534aaa0c51e1ce5597bdfd8223f29c68/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/6877dd7e64bd92f8ffc609e9312bbd3b3d55f452/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/6877dd7e64bd92f8ffc609e9312bbd3b3d55f452/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/6877dd7e64bd92f8ffc609e9312bbd3b3d55f452/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 
