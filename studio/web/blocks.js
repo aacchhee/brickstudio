@@ -208,6 +208,7 @@ function createEditor(commands, groups) {
     if (['drive_until','motor_until'].includes(op)) def.tooltip = t('untilTip')+(op === 'drive_until' ? '\n'+t('steeringTip') : '');
     if (['motor_brake','move_brake'].includes(op)) def.tooltip = t('brakeTip');
     if (['beacon_heading','beacon_distance'].includes(op)) def.tooltip = t('beaconTip');
+    if (op === 'temperature') def.tooltip = t('temperatureTip');
     if (op === 'wheels') def.tooltip = t('wheelsTip');
     if (op === 'remote_is') def.tooltip = t('remoteTip');
     if (op === 'until') {

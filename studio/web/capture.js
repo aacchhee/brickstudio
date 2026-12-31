@@ -3,7 +3,8 @@
 function setupRecording() {
   const dialog=$('dataDialog'), note=$('dataMessage'), files=$('savedRuns');
   const motors=['both','degrees','speed'];
-  const choices={7:motors,8:motors,1:['touch'],16:['touch'],29:['reflection','ambient','color','rgb'],
+  const choices={7:motors,8:motors,1:['touch'],16:['touch'],2:['reflection','ambient'],
+    5:['distance'],6:['temperature'],29:['reflection','ambient','color','rgb'],
     30:['distance'],32:['angle','gyro_rate'],33:['proximity']};
   // The modal covers the footer. A late read or export must not hide a Stop warning.
   const superseded=()=>actionStart!==stopCount;

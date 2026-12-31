@@ -29,7 +29,8 @@ async function send(method, args={}) {
       const {port,allowed,found}=data.mismatch;
       const device=id=>t(deviceKey(id));
       if (!allowed.length) throw Error(t('devConflict',{port}));
-      const need=allowed.length===2 && allowed.includes(7)?t('devMotor'):device(allowed[0]);
+      const both=allowed.length>1, need=t(both && allowed.includes(7) ? 'devMotor' :
+        both && allowed.includes(2) ? 'devReflection' : deviceKey(allowed[0]));
       const matches=Object.keys(data.ports).filter(p=>allowed.includes(data.ports[p]));
       const hint=matches.length?t('devAt',{ports:matches.join(', ')}):'';
       throw Error(t('wiringMismatch',{port,need,found:device(found),hint}));
@@ -49,11 +50,11 @@ async function send(method, args={}) {
   }
   return data;
 }
-const deviceKey=id=>({1:'devTouch',7:'devLarge',8:'devMedium',16:'devTouch',29:'devColor',
-  30:'devSonar',32:'devGyro',33:'devIR',125:'devWait',126:'devEmpty',127:'devError'})[id]||'devOther';
+const deviceKey=id=>({1:'devTouch',2:'devLight',5:'devSonar',6:'devTemperature',7:'devLarge',8:'devMedium',16:'devTouch',
+  29:'devColor',30:'devSonar',32:'devGyro',33:'devIR',125:'devWait',126:'devEmpty',127:'devError'})[id]||'devOther';
 // Device symbols come from the same drawings as the blocks.
 const portSymbol={devLarge:'motor',devMedium:'motor',devIR:'infrared',devSonar:'distance',
-  devGyro:'gyro',devColor:'color',devTouch:'touch'};
+  devGyro:'gyro',devColor:'color',devTouch:'touch',devLight:'light',devTemperature:'temperature'};
 const portIcons={
   devEmpty:'M7 12H17',devError:'M12 4V13 M12 18V20',
   devWait:'M4 12H5 M12 12H13 M20 12H21',devOther:'M7 8C7 1 19 2 17 9Q17 11 12 13V15 M12 19V20'
@@ -436,7 +437,7 @@ const remoteKeys = [[],['red up'],['red down'],['blue up'],['blue down'],['red u
   ['red down','blue up'],['red down','blue down'],['beacon'],['red up','red down'],['blue up','blue down']];
 // Shown only when the lesson uses them.
 const rareSensors = {
-  proximity:['proximity',0,100],
+  temperature:['temperature',-55,128], proximity:['proximity',0,100],
   rgb_red:['rgb',0,1023], rgb_green:['rgb',0,1023], rgb_blue:['rgb',0,1023]
 };
 function lessonText() {
@@ -468,8 +469,9 @@ function fields() {
     const input = document.createElement(Array.isArray(lo) ? 'select' : 'input');
     if (Array.isArray(lo)) lo.forEach((txt,i) => input.add(new Option(txt,i)));
     else { input.type = 'number'; input.min = lo; input.max = hi; }
-    // No beacon is in sight until the student sets a distance.
-    input.value = inputs[k] ?? (key.startsWith('beacon_distance') ? -1 : 0);
+    if (key === 'temperature') input.step = 'any';
+    // No beacon is in sight until the student sets a distance. A room has 20 °C.
+    input.value = inputs[k] ?? (key.startsWith('beacon_distance') ? -1 : key === 'temperature' ? 20 : 0);
     input.oninput = () => inputs[k] = Number(input.value);
     label.append(title,input);
     $('sensorFields').append(label);

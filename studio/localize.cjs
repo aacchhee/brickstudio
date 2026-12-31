@@ -31,6 +31,7 @@ function validate(pack, id, base) {
     '%':['motor_at','motor_to','motor_speed','motor_start_at','motor_power','speed','move_speed',
       'drive','start_drive','drive_until','motor_until','volume','light_is','reflection','ambient_is','ambient'],
     '°':['degrees','when_angle','wait_angle','angle_is','angle'],
+    '°C':['temperature'],
     [id === 'ru' ? '°/с' : '°/s']:['gyro_rate']
   };
   for (const [unit,ops] of Object.entries(units)) {
