@@ -585,7 +585,7 @@ function createEditor(commands, groups) {
     if (target) workspace.centerOnBlock(target.id,true);
   }
   return {
-    commands, blockAt, outline, own,
+    commands, blockAt, outline, say, own,
     point(id) { mark(workspace.getBlockById(id)); },
     markProblem(path) { mark(path && blockAt(path)); },
     workspace, restore, reads, checkWorkspace, loose, markLoose,

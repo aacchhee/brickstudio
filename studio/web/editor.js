@@ -259,7 +259,7 @@ function persist() {
   }
 }
 function showPanel(open) {
-  if (!open) stopReplay();
+  if (!open && !SimLab.opened()) stopReplay();
   panel.classList.toggle('shown',open);
   if (open) fields();
   $('inspect').setAttribute('aria-expanded',String(open));
@@ -290,7 +290,8 @@ function switchTo(py) {
 // An editor action and a physical Stop can finish in either order. Keep
 // controls that can cover the Stop result inert until both have finished.
 function lockEditor() {
-  for (const id of ['tools','files','view','sample','tabs','workbench']) $(id).inert = busy || stopping;
+  for (const id of ['tools','files','view','sample','tabs','workbench','simLab']) $(id).inert = busy || stopping;
+  if (SimLab.opened()) $('workbench').inert=true;
 }
 function action(fn) {
   return async () => {
@@ -472,16 +473,18 @@ function fields() {
     if (key === 'temperature') input.step = 'any';
     // No beacon is in sight until the student sets a distance. A room has 20 °C.
     input.value = inputs[k] ?? (key.startsWith('beacon_distance') ? -1 : key === 'temperature' ? 20 : 0);
-    input.oninput = () => inputs[k] = Number(input.value);
+    input.oninput = () => { inputs[k] = Number(input.value); SimLab.changed(); };
     label.append(title,input);
-    $('sensorFields').append(label);
+    const row=document.createElement('div');
+    row.append(label,SimLab.seriesButton(k));
+    $('sensorFields').append(row);
   }
 }
 let lastResult;
 function display(result) {
   lastResult = result;
   const {angles,led,display,seconds} = result;
-  $('cue').hidden=$('timeline').hidden=true;
+  $('cue').hidden=$('transport').hidden=true;
   panel.querySelector('.badge').textContent=t(connected?'simulated':'offline');
   $('elapsed').textContent = seconds.toFixed(2)+' '+t('second');
   $('angles').replaceChildren();
@@ -556,7 +559,7 @@ async function start() {
       if (!python) problems.clear();
       if (document.querySelector('#canvas .loose')) editor.markLoose(true);
       const now = meaning();
-      if (known !== undefined && now !== known) files.touch();
+      if (known !== undefined && now !== known) { stopReplay(); files.touch(); }
       known = now;
       persist();
     });
@@ -575,7 +578,7 @@ async function start() {
     $('code').value = code;
     switchTo(python);
   }
-  files = installFiles({programs, open:programs.indexOf(saved), capture, persist, renamed:name => status(name), show(state) {
+  files = installFiles({programs, open:programs.indexOf(saved), capture, persist, renamed:name => { $('simName').textContent=name; status(name); }, show(state) {
     show(state);
     welcome();
     status(files.name);
@@ -606,6 +609,7 @@ async function start() {
     editor.workspace.setScale(zoom);
     editor.home();
     switchTo(python);
+    SimLab.localize();
     if (lastResult) display(lastResult);
     else welcome();
     showPanel(showing);
@@ -658,6 +662,7 @@ async function start() {
   // The keys on the virtual brick and the menu below it hold the same input.
   const keys = document.querySelectorAll('.keypad button');
   function hold(value) {
+    if (inputs.button0!==value) SimLab.changed();
     inputs.button0 = value;
     $('button').value = String(value);
     for (const key of keys) key.setAttribute('aria-pressed',String(Number(key.dataset.key) === value));
@@ -683,18 +688,20 @@ async function start() {
   $('redo').onclick = () => editor.workspace.undo(true);
   $('inspect').onclick = () => showPanel(!panel.classList.contains('shown'));
   $('close').onclick = () => showPanel(false);
-  $('blocks').onclick = action(() => python && convert());
-  $('python').onclick = action(() => !python && convert());
+  $('blocks').onclick = action(() => { SimLab.close(); return python && convert(); });
+  $('python').onclick = action(() => { SimLab.close(); return !python && convert(); });
   $('sample').onchange = action(async () => {
     const choice = $('sample').value;
     $('sample').value = '';
     if (!choice) return;
     const result = await send('convert',choice === 'chime' ? {program:initial.program} : {source:samples[choice]});
+    SimLab.close();
     files.add(choice,() => fill(result));
     status(t('example'));
   });
   $('new').onclick = action(async () => {
     const result = await send('convert',{source:'pass'});
+    SimLab.close();
     files.add('my_lesson.py',() => fill(result));
     status(t('newReady'));
   });
@@ -739,6 +746,7 @@ async function start() {
     const {source} = await send('unwrap',{source:file.source.replace(/^\uFEFF/,'')});
     const {issue} = await send('check',{source});
     const program = issue ? [] : (await send('convert',{source})).program;
+    SimLab.close();
     files.add(file.name || '',() => {
       editor.load(program);
       $('code').value = source;
@@ -747,24 +755,27 @@ async function start() {
     status(t(issue ? issue.kind : 'opened'));
   });
   const simulate = action(async () => {
-    if (await blocked(true) || actionStart!==stopCount) return;
+    if (await blocked(true) || actionStart!==stopCount) { SimLab.close(); return; }
     const lesson=active();
     prepareAudio();
     showPanel(true);
     panel.scrollTop=0;
     status(t('running'));
-    const result=await send('simulate',{...lesson,inputs,seconds:Number($('limit').value)});
+    const setup=SimLab.request();
+    const result=await send('simulate',{...lesson,...setup});
     if (actionStart!==stopCount) return;
     // The virtual brick met a step it cannot do. Point at it.
     if (result.problem) {
+      SimLab.close();
       showPanel(false);
       problems.report([result.problem]);
       return;
     }
     display(result);
-    replay(result);
+    replay(result,setup.inputs,SimLab.markers());
   });
   $('simulate').onclick = () => playing ? stopReplay() : simulate();
+  SimLab.setup(simulate);
   $('compile').onclick = action(async () => {
     if (await blocked()) return;
     const result = await send('compile',active());
@@ -934,6 +945,7 @@ async function start() {
   setRuntime('loaded');
   $('compile').disabled = $('simulate').disabled = $('play').disabled = false;
   function welcome() {
+    SimLab.close();
     display({angles:{A:0,B:0,C:0,D:0},led:'off',display:{'18,46':['Brick Studio','large'],'18,72':[t('ready'),'normal']},
              seconds:0,events:[],variables:{},lists:{}});
     lastResult = null;

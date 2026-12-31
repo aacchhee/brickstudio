@@ -5,18 +5,18 @@ explains any step it cannot do. It is a preview, not proof that the robot behave
 
 ## After the hardware tests
 
-Expanding the virtual EV3 waits for the first tests on a real EV3. The measurements decide what to build.
+The [simulator experiments](SIMULATOR.md) use an ideal model. Use real measurements to decide how to calibrate it.
 
 1. Run the same lessons on the EV3 and on the virtual brick. Note every difference in timing,
    motor angle, stopping, sensor readings, sound and screen.
 2. Correct the virtual brick where it differs. Start with motor speed and ramps, **hold** and
    **brake**, sensor delay and the time a loop takes. Keep each recorded run as a test.
 3. Explain what still differs in the simulation itself, in all four languages.
-4. Then build the simulation field below.
+4. Repeat the field exercises below with each calibrated model.
 
 ## Simulation field
 
-This is a separate project.
+These are the design targets for the [driving field](SIMULATOR.md#drive-on-a-mat). The field is available from **Menu → Simulator**.
 
 The first exercise should work entirely on one tablet. Place an Endeavour or Discovery
 on a field, add a wall and a strip of dark tape, and program the robot to follow the line
