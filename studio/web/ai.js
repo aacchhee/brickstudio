@@ -66,7 +66,7 @@ const AI = (() => {
       responses:[{id:'program',label:'The program with line numbers',format:'code',language:'python',value:numbered}],
       materials:[{id:'commands',role:'reference',text:'Robot commands with example values:\n'+commands}],
       evidence, criteria:[...common,
-        'Use the listed robot commands. Beginner Python includes loops, functions, lists and print. Supported modules include math, random, time and a small part of numpy.',
+        'Use the listed robot commands. Beginner Python includes loops, functions, lists, sets, dictionaries, None and print. Supported modules include math, random, time, deque from collections and a small part of numpy.',
         'Show at most one changed line of code.',
         ...(linked ? ['Point to a line by its number in double square brackets, such as [[8]]. The app replaces it with a link.'] : [])]
     };

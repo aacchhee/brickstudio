@@ -50,6 +50,9 @@ SYNTAX = [(re.compile(pattern), code) for pattern, code in (
     (r"expected ':'", "Colon"),
 )]
 ROBOT = [(re.compile(pattern), code) for pattern, code in (
+    (r"Assertion failed(?:: (?P<name>(?s:.+)))?$", "Assert"),
+    (r"None is not a number", "NoneValue"),
+    (r"Use text here", "NotText"),
     (r"(?P<op>\w+) is not on the virtual brick", "Virtual"),
     (r"The list has 0 items", "EmptyList"),
     (r"The list has (?P<count>\d+) items", "ListItem"),
@@ -229,6 +232,8 @@ def describe(error, block=None, statement=None):
                 if right:
                     return "Typo", {"name": value.value, "right": right}
         params["options"] = ", ".join(options[:6]) + (", …" if len(options) > 6 else "")
+    if code == "Assert" and params:
+        return "AssertText", params
     if code == "Unset":
         name = params["name"]
         if name.lower() in CONSTANTS:

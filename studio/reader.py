@@ -2,4 +2,4 @@
 
 from ev3libs.reader import BUILTINS, LIBRARIES, Refusal, main_guard
 
-MODULES = ("math", "numpy", "random", "studio", "time")
+MODULES = ("collections", "math", "numpy", "random", "studio", "time")
