@@ -18,7 +18,18 @@
   <script defer src="blocks.js"></script>
   <script defer src="zoom.js"></script>
   <script defer src="guides.js"></script>
+  <link rel="stylesheet" href="jsxgraph.css">
+  <script defer src="jsxgraphcore.js"></script>
+  <script defer src="robot-field.js"></script>
+  <link rel="stylesheet" href="simulator.css">
+  <link rel="stylesheet" href="scenarios.css">
+  <link rel="stylesheet" href="field.css">
+  <script defer src="replay.js"></script>
   <script defer src="simulation.js"></script>
+  <script defer src="scenarios.js"></script>
+  <script defer src="field.js"></script>
+  <script defer src="wheels.js"></script>
+  <script defer src="lab.js"></script>
   <script defer src="python-editor.js"></script>
   <script defer src="files.js"></script>
   <script defer src="ai.js"></script>
@@ -98,6 +109,7 @@
         <h2>View</h2>
         <button id="palette">Hide block list</button>
         <button id="symbols" type="button" aria-haspopup="dialog">Block symbols</button>
+        <button id="openLab">Simulator</button>
         <button id="inspect" aria-expanded="false">Virtual brick</button>
         <div class="scale" role="group" aria-label="App zoom">
           <b aria-hidden="true">Aa</b>
@@ -125,11 +137,26 @@
     </section>
     <aside>
       <div class="title"><h2>Virtual brick</h2><span class="badge">OFFLINE</span><button id="close" aria-label="Close preview">×</button></div>
+      <button id="moreSim">Simulator</button>
       <div class="device">
         <canvas id="screen" width="178" height="128" aria-label="Simulated EV3 screen"></canvas>
         <output id="cue" hidden></output>
-        <progress id="timeline" value="0" hidden></progress>
+
         <div class="keypad" role="group" aria-label="Brick button"><span id="led"></span><button type="button" data-key="4" aria-pressed="false"></button><button type="button" data-key="1" aria-pressed="false"></button><button type="button" data-key="2" aria-pressed="false"></button><button type="button" data-key="3" aria-pressed="false"></button><button type="button" data-key="5" aria-pressed="false"></button></div>
+      </div>
+      <div id="compactReplay">
+        <section id="transport" hidden>
+          <div class="simClock"><span id="simTime"></span>
+            <select id="simSpeed"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+          </div>
+          <input id="timeline" type="range" min="0" value="0" step=".001">
+          <div class="simPad">
+            <button id="simRestart"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" d="M4 10a8 8 0 1 1 1 7M4 3v7h7"/></svg></button><button id="simPrev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h3v16H5zm14 0L9 12l10 8z"/></svg></button>
+            <button id="simPlay"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l14 9-14 9z"/></svg></button><button id="simNext"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 4h3v16h-3zM5 4l10 8-10 8z"/></svg></button>
+          </div>
+          <output id="simOutcome"></output>
+          <div id="simLive"></div>
+        </section>
       </div>
       <div id="angles"></div>
       <section id="physical" hidden>
@@ -144,15 +171,51 @@
       </section>
       <div class="title"><h2 id="logHeading">Run log</h2><span id="elapsed"></span></div>
       <div id="events">Run a simulation to see the lesson here.</div>
-      <details>
+      <details id="fixedInputs">
         <summary>Sensor inputs</summary>
+        <button id="tryMore"></button>
         <label>Port <select id="port"><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
         <div id="sensorFields"></div>
         <label>Brick button <select id="button"></select></label>
         <label>Preview length (s) <input id="limit" type="number" value="10" min="1" max="60"></label>
       </details>
     </aside>
+    <section id="simLab" hidden>
+      <div class="simWrap">
+        <div class="simHead">
+          <button id="backToCode"></button>
+          <div class="mode" id="simModes">
+            <button data-mode="constant"></button>
+            <button data-mode="series"></button>
+            <button data-mode="field"></button>
+          </div>
+          <button id="saves"></button>
+        </div>
+        <div id="simMain">
+          <div class="simLeft">
+            <div class="simLesson">
+              <span id="simName"></span>
+              <select id="simExample"></select>
+              <label id="labDuration"><input type="number" min=".001" max="60" step="any" id="simLimit"> s</label>
+              <button id="labRun"></button>
+            </div>
+            <section id="constantView" class="simBox" hidden></section>
+            <section id="seriesView" class="simBox" hidden></section>
+            <section id="fieldView" class="simBox" hidden></section>
+          </div>
+          <div class="simRight">
+            <div class="simBox" id="watch"></div>
+            <section class="simBox" id="stand"></section>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
+  <dialog id="scenes">
+    <form method="dialog"><h2></h2><button value="cancel" type="submit">×</button></form>
+    <div><input id="sceneName" maxlength="48"><button id="saveScene"></button></div>
+    <output role="status"></output><section id="sceneList"></section>
+  </dialog>
   <section id="problems" hidden></section>
   <footer role="status">Starting the offline editor…</footer>
   <dialog id="legend" aria-labelledby="legendTitle">

@@ -39,7 +39,7 @@ function localize(id) {
     '#symbols':'blockSymbols','#portSymbols':'blockSymbols','#legendTitle':'blockSymbols','#legend button':'wireClose',
     '#mapPorts span':'mapPorts','#mapPhysicalPorts':'mapPorts',
     '#connectionTitle':'connect','#stepsToConnect':'portHelp','#connectionReload':'reloadPage',
-    'aside h2':'brick','aside .badge':'offline','summary':'sensors','#logHeading':'log',
+    'aside h2':'brick','aside .badge':'offline','#fixedInputs summary':'sensors','#logHeading':'log',
     '#pair h2':'pair','#pair p':'addressHint',
     '#ai':'aiSettings','#pair [value=cancel]':'cancel','#pair [value=ok]':'confirm'
   })) {

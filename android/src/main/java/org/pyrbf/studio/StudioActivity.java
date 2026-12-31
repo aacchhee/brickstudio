@@ -213,7 +213,10 @@ public final class StudioActivity extends Activity {
 
     @Override public void onBackPressed() {
         view.evaluateJavascript("(()=>{const book=document.getElementById('book');" +
-                "if(!book?.open)return false;book.close();return true})()", handled -> {
+                "if(book?.open){book.close();return true}" +
+                "const saved=document.getElementById('scenes');if(saved?.open){saved.close();return true}" +
+                "if(typeof SimLab!=='undefined'&&SimLab.opened()){document.getElementById('backToCode').click();return true}" +
+                "return false})()", handled -> {
             if (!closed && !"true".equals(handled)) super.onBackPressed();
         });
     }

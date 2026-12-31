@@ -155,7 +155,13 @@ def respond(request, brick=None, *, should_stop=None):
     if method == "simulate":
         try:
             project.program = locate(project.program)
-            return project.simulate(request.get("inputs"), request.get("seconds", 10))
+            if request.get("trace") or "field" in request:
+                from .preview import preview
+                return preview(project.program, request.get("inputs"), request.get("seconds", 10),
+                               request.get("field"), request.get("bare"))
+            from ev3libs.machine import number
+            seconds = round(number(request.get("seconds", 10), .001, 60), 8)
+            return project.simulate(request.get("inputs"), seconds)
         except (ValueError, TypeError, ArithmeticError) as error:
             if getattr(error, "block", None) is None:
                 raise
@@ -334,13 +340,16 @@ def _stream_sound(brick, image, should_stop=None):
 
 def request_json(text, channel=None):
     try:
-        if len(text) > (2_000_000 if channel is not None else 120000):
+        if len(text) > 2_000_000:
+            raise ValueError("tooLarge")
+        request = json.loads(text)
+        if channel is None and len(text) > 120000 and request.get("method") != "simulate":
             raise ValueError("tooLarge")
         brick = None
         if channel is not None:
             from .mobile import AndroidBrick
             brick = AndroidBrick(channel)
-        result = respond(json.loads(text), brick, should_stop=getattr(channel, "stopRequested", None))
+        result = respond(request, brick, should_stop=getattr(channel, "stopRequested", None))
         return json.dumps(result, allow_nan=False)
     except RunFault as error:
         return json.dumps(error.response)

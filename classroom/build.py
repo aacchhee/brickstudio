@@ -10,7 +10,7 @@ import shutil
 from zipfile import ZipFile
 
 from app_bundle import compiler_archive, RUNTIME, FEED
-from studio.ctm import FEEDBACK, bundle_bytes, picker_bytes, upstream_brand
+from studio.ctm import FEEDBACK, picker_bytes, upstream_brand
 
 from quarto_build import BUILD, ROOT, SOURCE, render
 
@@ -62,7 +62,7 @@ def vendor():
 
 
 def vendor_ctm():
-    archive = bundle_bytes()
+    archive = (ROOT / "studio/dist/ctm-assessment.zip").read_bytes()
     with ZipFile(BytesIO(archive)) as bundle:
         libs = "_extensions/ctm-libs/"
         assets = {

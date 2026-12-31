@@ -633,7 +633,7 @@ let browser, page, file;
     $('port').value = '4';
     fields();
     const rows = [...$('sensorFields').children].slice(-4), {options} = rows[1].querySelector('select');
-    const panel = [...rows.map(row => row.firstChild.textContent),options.length,options[8].text];
+    const panel = [...rows.map(row => row.querySelector('label').firstChild.textContent),options.length,options[8].text];
     const heard = async codes => (await send('simulate',{program:editor.read(),inputs:codes,seconds:1})).events
       .some(e => e[1] === 'tone');
     const tones = [await heard({remote_2_4:4}),await heard({remote_2_4:8}),await heard({remote4:4})];
@@ -682,7 +682,7 @@ let browser, page, file;
     const menu = block.getInputTargetBlock('A1').getField('VALUE').getOptions().map(([,value]) => value);
     $('port').value = '4';
     fields();
-    const rows = [...$('sensorFields').children].slice(-8).map(row => [row.firstChild.textContent,row.querySelector('input').value]);
+    const rows = [...$('sensorFields').children].slice(-8).map(row => [row.querySelector('label').firstChild.textContent,row.querySelector('input').value]);
     const heard = async inputs => (await send('simulate',{program:editor.read(),inputs,seconds:1})).events.some(e => e[1] === 'tone');
     const tones = [await heard({}),await heard({beacon_distance_3_4:5}),await heard({beacon_distance4:5})];
     const words = editor.outline().map(row => row.words);

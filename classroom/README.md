@@ -18,8 +18,8 @@ The two editor views share one Python lesson. VS Code uses the
 3. Return to **Brick Studio** and try **Try an example - Play two tones**. Choose **Simulate**
    above the program. On a small screen this opens the virtual brick. The virtual brick shows 523 Hz followed by 784 Hz. Listen on an unmuted device.
    The progress bar, light, screen, angles and log follow the simulated timeline.
-   Press the same button to stop a long preview. Sensor inputs are set manually.
-   See the [plan for a later simulation field](SIMULATION_PLAN.md).
+   Press the same button to stop a long preview. Open **Menu → Simulator** for
+   [sensor timelines, CSV replay, wheel travel and driving experiments](SIMULATOR.md).
 4. Switch between **Blocks** and **Python** inside Brick Studio. Python highlights syntax, suggests indentation and marks spacing problems without rewriting the lesson. **Save code** writes a
    UTF-8 `.py` lesson. **Open code** opens it on another device. **Check**
    builds the EV3 file and lists any problems.
@@ -160,7 +160,7 @@ The build uses the current CTM Assessment bundle and records its archive digest.
 
 ```sh
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git dac0701d575b8ce743e164f933550137e07dafc8
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 8faa54cd0ee19797e88d3b149ef9fbb9916fa0c9
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt .
 npm --prefix studio ci --ignore-scripts
@@ -264,4 +264,5 @@ temperature sensors have a new value about every 300 ms, so 500 ms is a
 good interval for them. A temperature is saved with two decimals, for
 example in the column `p1_temperature_C`. See the [channel and timing
 reference](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/CAPTURE.md).
-Hardware timing and transfer reliability still need classroom bench testing.
+Recordings of three temperature sensors and of an infrared sensor worked on a
+real EV3. Exact timing and transfer reliability still need classroom bench testing.

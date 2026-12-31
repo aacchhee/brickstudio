@@ -14,6 +14,8 @@ A student can start with blocks on an Android tablet, convert the lesson to Pyth
 
 Save Python lesson files as UTF-8 and keep them within 40,000 characters. A file saved from a program put aside can include all its blocks and tabs. The editor accepts up to 5,242,880 characters for this format. If a draft is too large to export as Python, **Save code** saves a Brick Studio file ending in `-studio.py`. Use **Open code** to recover the draft and shorten it before exporting to other Python editors. Windows and Android refuse oversized files and invalid UTF-8 before replacing the editor text. If a file is refused, keep the original and use a separate copy to change its encoding or shorten it.
 
+Open **Menu → Simulator** to [try a moving obstacle, inspect wheel travel, replay a CSV or drive on a field](classroom/SIMULATOR.md). Save a named scenario separately from the lesson.
+
 ### Work across languages
 
 Choose **English**, **Norsk bokmål**, **Русский** or **Deutsch** in the toolbar or the compact Menu. The choice stays on the device. The left categories, block labels, menus, examples menu, simulation controls, warnings and app prompts change language. The program, variable names, student text, comments and Python keywords stay as written. File and permission dialogs use the operating system language. Python's own message can appear in English below an uncommon problem.
@@ -158,9 +160,9 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 
 The remote block under **Sensors** asks about one button of the infrared remote: red up, red down, blue up, blue down or the beacon at the top. The second menu is **pressed** or **released**, as in the block for the EV3 buttons. A button also counts as pressed while a second one is held, so the red side can steer one motor and the blue side another. Put the block into **when** to start a stack each time a button is pressed or released. The two other menus are the port of the infrared sensor and the channel of the remote. In Python this is `robot.remote_is('red up', 'pressed', 4, 1)`. Leave out the rest for pressed, port 4 and channel 1. `robot.remote(4, 1)` still gives the sensor's own number from 0 to 11. In a simulation, open **Sensor inputs** and choose the port to press a button. This block has not been tried with a real remote yet.
 
-The two beacon blocks give the **direction** and the **distance** to a remote whose beacon is on. They have the same channel menu, so the robot can tell up to four remotes apart. In Python this is `robot.beacon_heading(4, 1)` and `robot.beacon_distance(4, 1)`. Without a beacon on that channel the direction is 0 and the distance −1. A simulation starts that way until you set the values under **Sensor inputs**. The infrared sensor needs about a second to change between nearness, buttons and beacon, so a loop that reads more than one of them on the same sensor is slow.
+The two beacon blocks give the **direction** and the **distance** to a remote whose beacon is on. They have the same channel menu, so the robot can tell up to four remotes apart. In Python this is `robot.beacon_heading(4, 1)` and `robot.beacon_distance(4, 1)`. Without a beacon on that channel the direction is 0 and the distance −1. A beacon works up to about 2 m. Farther away, and with the beacon behind the sensor, the distance is 100, and the direction then means nothing. A simulation starts that way until you set the values under **Sensor inputs**. The infrared sensor needs about a second to change between nearness, buttons and beacon, so a loop that reads more than one of them on the same sensor is slow.
 
-**NXT sensors** plug into the EV3 and use the same blocks. Touch, reflected and ambient light, and distance take the NXT or the EV3 sensor. The NXT light sensor sees no colors, and its percentages differ from the EV3 sensor, so choose the limit again after a swap. The NXT ultrasonic sensor counts whole centimetres. Both show 255 cm when no echo comes back. The **temperature** block is for the NXT temperature sensor and gives degrees Celsius with decimals, `robot.temperature(1)` in Python. The EV3 gets a new distance or temperature from an NXT sensor about three times per second. These sensors are tested offline and still need a try on a real EV3. The [library](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/SENSORS.md#nxt-sensors) has the details.
+**NXT sensors** plug into the EV3 and use the same blocks. Touch, reflected and ambient light, and distance take the NXT or the EV3 sensor. The NXT light sensor sees no colors, and its percentages differ from the EV3 sensor, so choose the limit again after a swap. The NXT ultrasonic sensor counts whole centimetres. Both show 255 cm when no echo comes back. The **temperature** block is for the NXT temperature sensor and gives degrees Celsius with decimals, `robot.temperature(1)` in Python. The EV3 gets a new distance or temperature from an NXT sensor about three times per second. The NXT light, ultrasonic and temperature sensors gave sensible readings on [a real EV3](#tested-on-a-real-ev3). The [library](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/SENSORS.md#nxt-sensors) has the details.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
@@ -283,6 +285,8 @@ On 26 December 2026 these programs were sent from the website to one EV3 with th
 
 On 28 December 2026, BOBB3E played notes and drove on both Android and Windows previews. Windows found the paired EV3 and Stop silenced a delayed note. Reconnecting after Disconnect was intermittent. On Android the infrared sensor stopped the drive when a card came close, Stop silenced a delayed note, empty port D triggered a warning and the CSV showed the changing infrared reading. Repeat the checks on the release builds.
 
+On 31 December 2026 the NXT light, ultrasonic and temperature sensors were read on a real EV3. Reflected light gave 20 on black and 50 on white. Distances were reasonable up to about 200 cm and then went to 255, as with nothing in front. Without a proper wall the distance jumps between values. Two NXT ultrasonic sensors at once stayed steady and correct side by side, at 90° and back to back. Three NXT temperature sensors showed the same temperature and rose when held in a hand. **Record data** saved all three, and the downloaded CSV shows the one in the hand getting warmer. The infrared sensor told two beacons on channels 1 and 2 apart at the same time, up to about 2 m. The [log of tests](https://github.com/aacchhee/ev3-libs/blob/main/BENCH.md#log-of-tests-on-a-real-ev3) has the numbers. Three ultrasonic sensors in a closed box and the buttons of the remote still need a try.
+
 If the gyro angle changes while the robot stands still, unplug the gyro sensor and plug it in again without moving the robot.
 
 ### Symbols on the blocks
@@ -349,7 +353,7 @@ Install Quarto 1.9.35 for the shared [guide build](classroom/README.md). The [ap
 
 ```powershell
 git init .deps/ev3-models
-git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git dac0701d575b8ce743e164f933550137e07dafc8
+git -C .deps/ev3-models fetch --depth 1 https://github.com/aacchhee/ev3-models.git 8faa54cd0ee19797e88d3b149ef9fbb9916fa0c9
 git -C .deps/ev3-models checkout --detach FETCH_HEAD
 python -m pip install -r requirements.txt -e ".[windows]"
 npm.cmd --prefix studio ci --ignore-scripts
