@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-libs
-          ref: 017a945777ddcaf56a85b60de2f9459083adf0d4
+          ref: 6da89e76705711dd95ef8835b51f799e95d5a9bc
           path: .deps/ev3-libs
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-libs
-          ref: 017a945777ddcaf56a85b60de2f9459083adf0d4
+          ref: 6da89e76705711dd95ef8835b51f799e95d5a9bc
           path: .deps/ev3-libs
           persist-credentials: false
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

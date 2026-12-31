@@ -51,7 +51,7 @@ MISTAKES = [
     ("robot.wait('1')", (1, "NumberText")), ("x == 3", (1, "NoEffect")), ("x = input()", (1, "Input")),
     ("robot.move('up', 1, 'seconds')", (1, "Option")), ("x = [[1, 2], [3]]", (1, "RowLength")),
     ("class Car:\n    pass\nc = Car()", (1, "Absent")),
-    ("x = [1]\ny = x", (2, "ListCopy")), ("x = [1]\nx = x.append(2)", (2, "ListInPlace")),
+    ("x = [1]\ny = x\ny.append(2)", (2, "ListCopy")), ("x = [1]\nx = x.append(2)", (2, "ListInPlace")),
     ("x = [(2, 1)]\nx.sort()", (2, "SortKey")), ("x = ['b', 'a']\nx.sort()", (2, "SortText")),
     ("x = 12\ny = x[0:1]", (2, "TextPart")), ("x = 'abc'\ny = x.upper()", (2, "TextMethod")),
     ("x = None\ny = None + 1", (2, "NoneValue")), ("x = 1,5", (1, "DecimalComma")), ("x = 5\nx()", (2, "NotFunction")),
