@@ -65,6 +65,8 @@ function compilerWorker() {
   function putAside() {
     // The count belongs to the window still starting. Its latest try may succeed.
     if (current.secondary) return false;
+    // Once is enough until a start succeeds. If the copy still fails, the lesson is not the reason.
+    try { if (sessionStorage.getItem('put-aside')) return false; } catch { /* Not available. */ }
     try {
       const lesson=localStorage.getItem('lesson-v1');
       if (!lesson) return false;
@@ -72,9 +74,12 @@ function compilerWorker() {
       while (localStorage.getItem('lesson-aside-'+number)!==null) number++;
       localStorage.setItem('lesson-aside-'+number,lesson);
       localStorage.removeItem('lesson-v1');
-      return true;
     } catch { return false; }
+    try { sessionStorage.setItem('put-aside','1'); } catch { /* Not available. */ }
+    return true;
   }
+  // A later publication of the same files sits in the store, yet it is the installed copy.
+  const isInstalled=()=>current.id===updates.local.id;
   async function recover(tooSlow) {
     if (started || recovering) return;
     recovering=true;
@@ -82,7 +87,7 @@ function compilerWorker() {
     worker?.terminate();
     const again=current && (await updates.fail(current,tooSlow) ||
       // The installed copy failed and its compiler works. That leaves the saved lesson.
-      !tooSlow && !current.slot && answered && putAside());
+      !tooSlow && isInstalled() && answered && putAside());
     if (again) location.reload();
     else explain();
   }
@@ -101,7 +106,7 @@ function compilerWorker() {
     // Look for a newer version whatever becomes of this copy.
     const looked=updates.check(current);
     // Five starts in a row did not end well. A lesson can also make the installed copy hang.
-    if (!current.slot && current.starts && current.starts%5===0) putAside();
+    if (isInstalled() && current.starts && current.starts%5===0) putAside();
     const read=name=>updates.bytes(current,name);
     const text=name=>new TextDecoder().decode(read(name));
     const files={};
@@ -185,6 +190,7 @@ function compilerWorker() {
         if (recovering || started) return;
         started=true;
         clearTimeout(timeout);
+        try { sessionStorage.removeItem('put-aside'); } catch { /* Not available. */ }
         document.documentElement.dataset.engine='wasm';
         // The copy has proved itself after five quiet seconds, and not before the update check
         // has ended. A copy that hangs earlier is counted, so it cannot keep a repaired one out.

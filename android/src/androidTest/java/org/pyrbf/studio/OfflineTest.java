@@ -692,6 +692,21 @@ public final class OfflineTest {
         }
     }
 
+    @Test public void backLeavesTheScenariosAndTheSimulatorBeforeTheApp() throws Exception {
+        try (var app = fresh()) {
+            eval(app, "$('openLab').click(); $('simModes').querySelector('[data-mode=field]').click()");
+            until(app, "SimLab.opened() && !!document.querySelector('#fieldView .sf-mat')");
+            eval(app, "$('saves').click()");
+            until(app, "$('scenes').open");
+            app.onActivity(StudioActivity::onBackPressed);
+            until(app, "!$('scenes').open");
+            assertEquals("true", eval(app, "SimLab.opened()"));
+            app.onActivity(StudioActivity::onBackPressed);
+            until(app, "!SimLab.opened() && " + READY);
+            app.onActivity(activity -> assertFalse(activity.isFinishing()));
+        }
+    }
+
     @Test public void editorUsesEmbeddedPythonOffline() throws Exception {
         try (var app = fresh()) {
             eval(app, "document.getElementById('scale').click();document.getElementById('larger').click()");

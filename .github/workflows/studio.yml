@@ -210,7 +210,6 @@ jobs:
         if: always()
         run: '"$ANDROID_HOME/platform-tools/adb" -e emu kill || true'
   packages:
-    if: github.event_name == 'workflow_dispatch'
     needs: [desktop, android]
     permissions:
       contents: read
@@ -252,7 +251,7 @@ jobs:
       - run: node studio/test-delivery.cjs android
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [desktop, android]
+    needs: [desktop, android, packages]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

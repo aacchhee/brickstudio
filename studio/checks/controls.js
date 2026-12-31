@@ -55,6 +55,31 @@
     }
     (id==='piano'?Piano:DrivePanel).close();
   }
+  // Drive once on the field, with the packaged compiler and the packaged drawing code.
+  async function drivingField() {
+    const wasShown=document.querySelector('aside').classList.contains('shown');
+    const until=async(ok,label)=>{
+      for (let i=0; i<200 && !ok(); i++) await pause(50);
+      check(ok(),label);
+    };
+    editor.load((await send('convert',{source:"robot.drive(0, 1, 'seconds', 40)"})).program);
+    $('openLab').click();
+    check(SimLab.opened(),'simulator closed');
+    $('simModes').querySelector('[data-mode=field]').click();
+    const robot=()=>document.querySelector('#fieldView .sf-mat [data-object="-1"]');
+    await until(robot,'no robot on the field');
+    lastResult=null;
+    $('labRun').click();
+    await until(()=>lastResult && !busy,'no run on the field');
+    const {field}=lastResult, first=field?.[0][1], last=field?.at(-1)[1];
+    check(field?.length>1 && Math.hypot(last.x-first.x,last.y-first.y)>50,'robot did not drive');
+    check(robot().getBoundingClientRect().width>10,'robot not visible');
+    stopReplay();
+    $('simModes').querySelector('[data-mode=constant]').click();
+    $('backToCode').click();
+    check(!SimLab.opened(),'simulator still open');
+    showPanel(wasShown);
+  }
   async function run() {
     // The same dry run gates activation of a downloaded compiler.
     await studioCore.verifyRunner();
@@ -93,6 +118,7 @@
       const result=await send('simulate',{source:fromBlocks,inputs:{touch1:[[0,0],[1,1]]}});
       check(size>0 && result.events,'lesson');
     }
+    await drivingField();
     editor.restore(before);
     return 'passed';
   }
