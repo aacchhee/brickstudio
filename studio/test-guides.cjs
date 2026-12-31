@@ -379,9 +379,9 @@ async function checkReports(book) {
     const visible=await note.innerText();
     assert.match(visible,/45544[\s\S]+95652[\s\S]+32526[\s\S]+64179[\s\S]+56145[\s\S]+55978/);
     const headings=await note.locator('h3').allTextContents();
-    assert.equal(new Set(headings).size,5);
+    assert.equal(new Set(headings).size,6);
     if (lang==='en') {
-      assert.deepEqual(headings,['Motors and sensors','Frame','Wheels','Scoop and weights','Batteries']);
+      assert.deepEqual(headings,['Motors and sensors','Frame','Wheels','Scoop and weights','Options','Batteries']);
       assert.equal(await note.locator('h3 + p').first().innerText(),'1 large motor (95658) and 1 ultrasonic sensor (95652)');
     }
     assert.equal(await note.locator('details[open]').count(),0);
@@ -890,15 +890,17 @@ module.exports=async book=>{
   const publicIds=inventory.map(item=>item.id).filter(id=>!models[id]?.variantOf);
   assert.equal(await portraits.count(),publicIds.filter(cardPicture).length);
   assert.equal(await book.locator('#cards [data-id=domabot] img').count(),0);
-  // Decoding every full-size cover at once can exhaust the browser's image cache.
+  // The decoded covers together can exhaust the browser's image cache. Decode a copy of each and let it go.
   const pictures=await portraits.evaluateAll(async pics=>{
-    for (let i=0;i<pics.length;i+=6) {
-      await Promise.all(pics.slice(i,i+6).map(img=>{
-        img.loading='eager';
-        return img.decode();
-      }));
+    const sizes=[];
+    for (const img of pics) {
+      const copy=new Image(), id=img.closest('button').dataset.id;
+      copy.src=img.src;
+      await copy.decode().catch(error=>{ throw Error(id+' cover: '+error.message); });
+      sizes.push([id,img.getAttribute('src'),copy.naturalWidth,copy.naturalHeight]);
+      copy.src='';
     }
-    return pics.map(img=>[img.closest('button').dataset.id,img.getAttribute('src'),img.naturalWidth,img.naturalHeight]);
+    return sizes;
   });
   for(const [id,file,w,h] of pictures){
     // A card shows the version that has come furthest, which can have drawings of its own.

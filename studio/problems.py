@@ -18,7 +18,7 @@ from .notes import written
 from .reader import BUILTINS, LIBRARIES, MODULES, Refusal
 
 MAX_PROBLEMS = 20
-FOLLOWING = ("Unknown", "Unset", "ListUse", "NeedCall", "NotFunction", "For", "NoReturn", "TextPart")
+FOLLOWING = ("Unknown", "Unset", "ListUse", "NeedCall", "NotFunction", "For", "NoReturn", "TextPart", "ShapeMixed")
 METHODS = [op for op, spec in BLOCKS.items()
            if op not in OPS and op != "return" and spec["group"] != "Variables" and spec["kind"] not in ("hat", "loop", "branch")]
 HEADERS = ("if", "elif", "else", "while", "for", "def", "with")
@@ -54,6 +54,10 @@ ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"The list has 0 items", "EmptyList"),
     (r"The list has (?P<count>\d+) items", "ListItem"),
     (r"not in the list", "NotInList"),
+    (r"List is full", "ListFull"),
+    (r"The sizes of the arrays do not fit", "ArraySizes"),
+    (r"This matrix has no inverse", "NoInverse"),
+    (r"Give each row the same number", "RowLength"),
     (r"Only numbers can be sorted", "SortText"),
     (r"Simulation step limit|Too many active stacks|Too many nested calls", "Endless"),
     (r"Too many inputs for (?P<name>\w+)|(?P<name2>\w+) needs \w+$|Check the (?P<name3>\w+) inputs|"
@@ -154,8 +158,10 @@ def meant(error):
     if code == "Method":
         right = OTHER_NAMES.get(name) or closest(name, METHODS)
     elif code == "NoFunction" and "." in name:
-        module, word = name.split(".", 1)
-        right = closest(word, LIBRARIES[module])
+        module, _, word = name.rpartition(".")     # numpy.linalg.inv
+        library, _, part = module.partition(".")
+        start = part and part + "."
+        right = closest(word, [f[len(start):] for f in LIBRARIES[library] if f.startswith(start)])
         right = right and f"{module}.{right}"
     elif code == "Import":
         right = closest(name, [m for m in MODULES if m != "studio"])

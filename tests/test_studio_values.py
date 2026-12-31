@@ -120,7 +120,8 @@ def built():
                                                               body=[step("stop", "this stack")])])]]
     for op, spec in OPERATIONS.items():
         if op in ("and", "or", "not", "choose", "args", "power", "decimals", "occurs", "copies", "result", "variable", "random",
-                  "timer") or spec.get("family") or spec["kind"] not in ("value", "bool") and op not in (
+                  "timer", "atan2", "pairs") or {"@table", "@array"} & {v for v in spec["args"].values() if isinstance(
+                      v, str)} or spec.get("family") or spec["kind"] not in ("value", "bool") and op not in (
                       "append", "insert", "replace"):
             continue
         for key in spec["args"]:
