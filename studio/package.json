@@ -3,7 +3,8 @@
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "build": "node stage.cjs",
-    "test": "node test-ui.cjs && node test-own.cjs && node test-piano.cjs && node test-drive.cjs && node test-ai.cjs"
+    "test": "npm run test:editor && node test-guides.cjs",
+    "test:editor": "node test-ui.cjs && node test-own.cjs && node test-piano.cjs && node test-drive.cjs && node test-ai.cjs"
   },
   "dependencies": {
     "blockly": "12.3.1",

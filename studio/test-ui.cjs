@@ -69,7 +69,7 @@ let browser, page, file;
   assert.deepEqual(await page.locator('[data-robot]:disabled').evaluateAll(buttons=>buttons.map(b=>b.id).sort()),
     ['direct','stopRecording','stopRobot','upload']);
   await page.click('#play');
-  assert.ok(await page.isVisible('#pair'));
+  await page.locator('#pair').waitFor();
   await page.click('#pair [value=cancel]');
   await done();
   assert.ok(await page.evaluate(()=>document.querySelector('header').scrollWidth<=innerWidth));
@@ -79,11 +79,6 @@ let browser, page, file;
   await click('compile');
   assert.match(await status(),/84 bytes/);
   await page.screenshot({path:'desktop.png'});
-  const book = await context.newPage();
-  try {
-    await book.goto(pathToFileURL(path.resolve('dist/editor/build.html')).href);
-    await require('./test-guides.cjs')(book);
-  } finally { await book.close(); }
   await require('./test-review.cjs')({page, click, methods});
   const dimensions = () => page.evaluate(() => {
     const rect = s => document.querySelector(s).getBoundingClientRect();
