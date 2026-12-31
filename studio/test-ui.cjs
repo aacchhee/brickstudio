@@ -712,6 +712,27 @@ let browser, page, file;
   assert.match(lights.words.join(' | '),/IR beacon distance · port 4 · channel 3.*IR beacon direction · port 4 · channel 1/);
   assert.match(lights.old,/robot\.beacon_distance\(4, 1\) > robot\.beacon_heading\(4, 1\)/);
   assert.deepEqual(lights.others,[0,4,4]);
+  // The NXT sensors have their own names in the port view, and a temperature keeps its decimals.
+  const nxt = await page.evaluate(async () => {
+    const source = "warm = robot.temperature(1)\n";
+    editor.load((await send('convert',{source})).program);
+    const back = (await send('convert',{program:editor.read()})).source, words = editor.outline().map(row => row.words);
+    $('port').value = '1';
+    fields();
+    const input = [...$('sensorFields').children].map(row => row.querySelector('input'))
+      .find(field => field?.min === '-55');
+    const start = input.value;
+    input.value = '21.5';
+    input.oninput();
+    const valid = input.checkValidity(), {variables} = await send('simulate',{program:editor.read(),inputs,seconds:1});
+    delete inputs.temperature1;
+    return {back:back === source,words,start,valid,variables,
+      names:[2,5,6].map(id => [t(deviceKey(id)),portSymbol[deviceKey(id)] in Symbols.THINGS])};
+  });
+  assert.ok(nxt.back);
+  assert.match(nxt.words.join(' '),/temperature on port 1 \(°C\)/);
+  assert.deepEqual([nxt.start,nxt.valid,nxt.variables],['20',true,{warm:21.5}]);
+  assert.deepEqual(nxt.names,[['an NXT light sensor',true],['an ultrasonic sensor',true],['an NXT temperature sensor',true]]);
   // Searching and adding up a list, and int(), from blocks to Python and back.
   const lists = await page.evaluate(async () => {
     const node = (op,...args) => ({op,args}), value = node('find',9,'s');
@@ -789,7 +810,7 @@ let browser, page, file;
   for (const id of ['nb','ru','de','en']) {
     await language(id);
     const operations = await sweep();
-    assert.equal(operations,122,id+' operation count');
+    assert.equal(operations,123,id+' operation count');
     count += operations;
   }
   // A Python file cannot preserve a loose stack. Even the starter tab must survive New.

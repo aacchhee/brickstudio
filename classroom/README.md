@@ -259,6 +259,9 @@ motors. It can finish without a Bluetooth connection. There is no live
 graph or computer control loop. For longer recordings, check free space
 and choose a slower interval if needed. Use the actual elapsed milliseconds,
 including gaps. For example, a 50 ms request permits up to 240 readings
-in 12 seconds. Sensor updates can be slower. See the [channel and timing
-reference](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/CAPTURE.md).
+in 12 seconds. Sensor updates can be slower. The NXT ultrasonic and
+temperature sensors have a new value about every 300 ms, so 500 ms is a
+good interval for them. A temperature is saved with two decimals, for
+example in the column `p1_temperature_C`. See the [channel and timing
+reference](https://github.com/aacchhee/ev3-libs/blob/2dbeaf8b08476a06803472b42b202217b682e007/CAPTURE.md).
 Hardware timing and transfer reliability still need classroom bench testing.

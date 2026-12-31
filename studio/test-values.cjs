@@ -117,7 +117,7 @@ async function symbolKey(page) {
     renderConnection();
     return {offline,online,match,ir,count};
   });
-  assert.deepEqual(result,{offline:{overflow:false,count:31},online:{overflow:false,count:31},
+  assert.deepEqual(result,{offline:{overflow:false,count:32},online:{overflow:false,count:32},
     match:true,ir:'infrared',count:7});
 }
 

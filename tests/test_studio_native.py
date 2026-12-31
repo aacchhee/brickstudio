@@ -218,6 +218,13 @@ class Rules(unittest.TestCase):
         self.assertEqual(out["variables"], dict(a=5, b=7, c=300, d=20, e=-5, f=60, g=20, h=8, i=-1))
         json.dumps(out)
 
+    def test_three_temperature_sensors(self):
+        source = "warm = max(robot.temperature(1), robot.temperature(2))\ngap = warm - robot.temperature(3)"
+        out = self.run_lesson(source, {"temperature1": 21.0625, "temperature2": 36.5})
+        self.assertEqual(out["variables"], dict(warm=36.5, gap=16.5))  # A port nobody set has 20 °C.
+        self.assertEqual(respond(dict(method="convert", program=respond(
+            dict(method="convert", source=source))["program"]))["source"].strip(), source)
+
 
 if __name__ == "__main__":
     unittest.main()

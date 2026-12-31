@@ -91,11 +91,11 @@ from my_lesson import lesson
 print(lesson.simulate({"touch1": [[0, 0], [0.2, 1]]}, seconds=3))
 ```
 
-A lesson that reads only once at startup will see the initial value. Use a wait or an event to observe the change. Each input accepts a number or time-ordered pairs of seconds and value. Use `touch1`, `angle2`, `gyro_rate2`, `reflection3`, `ambient3`, `color3`, `distance4` (millimetres) or `button0`. Substitute the actual numbered sensor port. Missing values start at zero.
+A lesson that reads only once at startup will see the initial value. Use a wait or an event to observe the change. Each input accepts a number or time-ordered pairs of seconds and value. Use `touch1`, `angle2`, `gyro_rate2`, `reflection3`, `ambient3`, `color3`, `distance4` (millimetres), `temperature1` (°C) or `button0`. Substitute the actual numbered sensor port. Missing values start at zero, a temperature at 20.
 
 ## Block coverage and boundaries
 
-The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 122 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
+The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://uploads-ssl.webflow.com/5d45ab770ae4a12ae3df8293/5fb986e6e5e1d8c99373670d_EV3%20Classroom%20Coding%20Blocks%20Visual%20Overview.pdf). The [catalogue](studio/catalog.py) is the definitive list of 123 operations, including convenience blocks. Twelve of them, such as `robot.move` and `robot.wait_touch`, stay out of the menu because a newer block does the same. Python still knows them, and they still open as blocks. Studio uses its own labels, image symbols and tone presets. It does not include LEGO's media library or import Classroom project archives.
 
 | Palette | In the menu | Offline behavior |
 | --- | ---: | --- |
@@ -105,7 +105,7 @@ The reference is the 2020 [EV3 Classroom Coding Blocks Visual Overview](https://
 | Sound | 7 | Four local effect presets, timed and continuous tones, note names, stop and volume |
 | Events | 12 | Start, sensor and timer edges, conditions, messages and recording markers with `robot.mark(code)` |
 | Control | 9 | Wait, repeats, forever, until or while, branches and stopping stacks |
-| Sensors | 24 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote buttons and beacon, touch, distance, gyro, buttons and timer |
+| Sensors | 25 | Color, raw color, reflection and calibration, ambient, infrared nearness, remote buttons and beacon, touch, distance, NXT temperature, gyro, buttons and timer |
 | Operators | 17 | Arithmetic, comparisons, logic, random, strings, rounding, maths and the larger or smaller of two values |
 | Variables | 14 | Variables and one-based list operations, with search, sum, largest and smallest |
 | My Blocks | Your own | Make a block with named inputs, use it anywhere and give a value back |
@@ -146,7 +146,7 @@ Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else
 
 These do not run on the EV3 and are explained in the Problems bar: `class`, sets, lists inside tables or dictionaries, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
 
-Every row of a table has the same length. The keys of a dictionary are all numbers or all text, and so are its values. A list, a table, a dictionary or an array holds up to 1,000 values. A row that is taken out of a table is a copy on the EV3. Where that would give another result than Python, the Problems bar asks for `list(m[0])`. Slices such as `M[:, 0]`, random arrays and eigenvalues have no counterpart on the EV3 and are explained there, too. The [compiler design](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/DESIGN.md#tables-dictionaries-and-arrays) lists everything. Tables and arrays have not been timed on a real EV3 yet.
+Every row of a table has the same length. The keys of a dictionary are all numbers or all text, and so are its values. A list, a table, a dictionary or an array holds up to 1,000 values. A row that is taken out of a table is a copy on the EV3. Where that would give another result than Python, the Problems bar asks for `list(m[0])`. Slices such as `M[:, 0]`, random arrays and eigenvalues have no counterpart on the EV3 and are explained there, too. The [compiler design](https://github.com/aacchhee/ev3-libs/blob/2dbeaf8b08476a06803472b42b202217b682e007/DESIGN.md#tables-dictionaries-and-arrays) lists everything. Tables and arrays have not been timed on a real EV3 yet.
 
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
 
@@ -155,6 +155,8 @@ A few results differ from Python on a computer. Numbers have about seven digits.
 The remote block under **Sensors** asks about one button of the infrared remote: red up, red down, blue up, blue down or the beacon at the top. The second menu is **pressed** or **released**, as in the block for the EV3 buttons. A button also counts as pressed while a second one is held, so the red side can steer one motor and the blue side another. Put the block into **when** to start a stack each time a button is pressed or released. The two other menus are the port of the infrared sensor and the channel of the remote. In Python this is `robot.remote_is('red up', 'pressed', 4, 1)`. Leave out the rest for pressed, port 4 and channel 1. `robot.remote(4, 1)` still gives the sensor's own number from 0 to 11. In a simulation, open **Sensor inputs** and choose the port to press a button. This block has not been tried with a real remote yet.
 
 The two beacon blocks give the **direction** and the **distance** to a remote whose beacon is on. They have the same channel menu, so the robot can tell up to four remotes apart. In Python this is `robot.beacon_heading(4, 1)` and `robot.beacon_distance(4, 1)`. Without a beacon on that channel the direction is 0 and the distance −1. A simulation starts that way until you set the values under **Sensor inputs**. The infrared sensor needs about a second to change between nearness, buttons and beacon, so a loop that reads more than one of them on the same sensor is slow.
+
+**NXT sensors** plug into the EV3 and use the same blocks. Touch, reflected and ambient light, and distance take the NXT or the EV3 sensor. The NXT light sensor sees no colors, and its percentages differ from the EV3 sensor, so choose the limit again after a swap. The NXT ultrasonic sensor counts whole centimetres. Both show 255 cm when no echo comes back. The **temperature** block is for the NXT temperature sensor and gives degrees Celsius with decimals, `robot.temperature(1)` in Python. The EV3 gets a new distance or temperature from an NXT sensor about three times per second. These sensors are tested offline and still need a try on a real EV3. The [library](https://github.com/aacchhee/ev3-libs/blob/2dbeaf8b08476a06803472b42b202217b682e007/SENSORS.md#nxt-sensors) has the details.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
@@ -244,7 +246,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/2dbeaf8b08476a06803472b42b202217b682e007/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -357,7 +359,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/2dbeaf8b08476a06803472b42b202217b682e007/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/2dbeaf8b08476a06803472b42b202217b682e007/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/2dbeaf8b08476a06803472b42b202217b682e007/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 

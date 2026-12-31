@@ -62,6 +62,13 @@ class CaptureTests(TestCase):
         self.assertNotIn(start, lesson)
         self.assertNotIn(end, lesson)
 
+    def test_three_temperature_sensors_together(self):
+        from base64 import b64decode
+        config = dict(CONFIG, period=500, channels={port: "temperature" for port in "123"})
+        plan = respond(dict(method="compile", source="robot.wait(12)", capture=dict(config, only=True), prepare=True))["compiled"]
+        self.assertIn(b"elapsed_ms,p1_temperature_C,p2_temperature_C,p3_temperature_C\n", b64decode(plan["image"]))
+        self.assertEqual({port: list(kinds) for port, kinds in plan["devices"].items()}, {"1": [6], "2": [6], "3": [6]})
+
     def test_mismatch_before_upload(self):
         fs = fake_brick(bytes(16))
         reply = respond(dict(method="play", source="robot.wait(12)", capture=CONFIG), fs)

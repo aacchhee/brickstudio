@@ -281,3 +281,16 @@ class PortCheck(unittest.TestCase):
             self.assertFalse(json.loads(request_json(run, link))["running"])
             self.assertEqual(json.loads(request_json(run, link))["mismatch"]["port"], "4")
             start.assert_called_once()
+
+    def test_nxt_sensors_pass_the_port_check(self):
+        def check(line, kind):
+            link = MemoryChannel(bytes([126,0])*4 + bytes([kind,0]) + bytes([126,0])*3)
+            return json.loads(request_json(json.dumps(dict(method="play", source="value = "+line)), link))
+
+        with patch("studio.api._run", return_value=False):
+            for line, kinds, wrong in (("robot.distance(1, 'cm')", (30, 5), 2), ("robot.reflection(1)", (29, 2), 5),
+                                       ("robot.ambient(1)", (29, 2), 16), ("robot.temperature(1)", (6,), 5),
+                                       ("robot.color(1)", (29,), 2)):
+                for kind in kinds:
+                    self.assertIn("running", check(line, kind), (line, kind))
+                self.assertEqual(check(line, wrong)["mismatch"], dict(port="1", allowed=list(kinds), found=wrong))
