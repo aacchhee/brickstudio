@@ -328,7 +328,7 @@ Each start is noted before any code of the copy runs. The note goes away five se
 | Error | Tried once more without asking, then refused until its files change | The same | Tried once more. Then the lesson is put aside. Then a message with **Try again** |
 | Another window is still starting | Waits. This window opens the active or installed copy | Opens and is not counted | Opens and is not counted |
 | No room for the close receipt | Waits | Opens if the shorter note fits, otherwise waits | Opens |
-| No room for the note | Waits | Opens. If that start does not end well, the installed copy is next | Opens |
+| No room for the note | Waits | Opens. If that start does not end well, the installed copy is next. It is counted once there is room again | Opens |
 | No store, or no answer in 6 seconds | Waits | Waits | Opens |
 | Record damaged or unreadable | Removed or ignored. Later versions get in | Removed or ignored. Later versions get in | |
 | Newer publication | Is replaced | Stays until the new copy has proved itself | Stays |
@@ -339,7 +339,7 @@ If the window lock service fails or times out, the installed copy opens without 
 
 After repeated failures the app remembers the files of the last 20 failed copies. A new publication with those files stays out. A corrected copy can enter. A responsive window records an early close on pagehide. A forced shutdown without that signal looks like a crash.
 
-Nothing in a stored lesson keeps the editor from opening. A program with an unknown block, field or choice, or damaged text, is put aside unchanged under a key of its own, `lesson-aside-1` and so on. The other programs open as before. A notice offers it as a file. Once a copy runs that can read it, the notice offers to open it again. **Open code** also takes such a file. Without room to put it aside, the lesson stays in its place and nothing replaces it.
+Nothing in a stored lesson keeps the editor from opening. A program with an unknown block, field or choice, or damaged text, is put aside unchanged under a key of its own, `lesson-aside-1` and so on. The other programs open as before. A notice offers it as a file. Once a copy runs that can read it, the notice offers to open it again. **Open code** also takes such a file. Without room to put it aside, the lesson stays in its place and nothing replaces it. The app puts one lesson aside until a start succeeds. If the installed copy then fails again, the lesson is not the cause and the message appears.
 
 Leave `localStorage` alone until the database has answered. A page on a local file that uses it earlier can get a storage that is not connected to the device, and then nothing it writes is kept.
 

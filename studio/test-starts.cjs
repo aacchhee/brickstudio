@@ -250,6 +250,20 @@ async function checkRules(browser) {
       assert.deepEqual(await begin(),['active',2,0]);
       assert.deepEqual(await records(page),{active:2,starts:1,rejected:1});
     },
+    async 'after a start without room the installed copy counts and then gives way'() {
+      await proved(2);
+      await page.evaluate(()=>localStorage.setItem('start-unfinished','1'));
+      assert.deepEqual(await begin(),installed());
+      assert.deepEqual(await records(page),{active:2,starts:1});
+      assert.equal(await page.evaluate(()=>localStorage.getItem('start-unfinished')),null);
+      assert.equal(await fail(),true);
+      assert.deepEqual(await begin(),['active',2,0]);
+      // Without room for the count either, the installed copy still opens.
+      await page.evaluate(()=>localStorage.setItem('start-unfinished','1'));
+      assert.deepEqual(await begin('full'),installed());
+      assert.equal(await accept(),true);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('start-unfinished')),null);
+    },
     async 'the installed copy is never dropped'() {
       for (let starts=0;starts<12;starts++) assert.deepEqual(await begin(),installed(starts));
     },
@@ -723,6 +737,18 @@ async function checkStarts(only=[]) {
     await offer(revision,options);
     await page.evaluate(async()=>studioUpdates.accept(await studioUpdates.select()));
   }
+  // An installed copy with a change in one of its files.
+  function alter(name,part,from,to) {
+    const target=path.join(folder,name), data={...seed.data}, manifest=structuredClone(seed.manifest);
+    const text=Buffer.from(data[part],'base64').toString(), changed=Buffer.from(text.replace(from,to));
+    assert.notEqual(changed.toString(),text);
+    data[part]=changed.toString('base64');
+    manifest.files[part]=[hash(changed),changed.length];
+    fs.mkdirSync(target);
+    for (const file of ['index.html','shell.js','updates.js','engine.js']) fs.copyFileSync(path.join(app,file),path.join(target,file));
+    fs.writeFileSync(path.join(target,'seed.js'),'window.studioSeed='+JSON.stringify({manifest,data})+';');
+    return pathToFileURL(path.join(target,'index.html')).href;
+  }
   async function hang(fault,url=file) {
     const about=page.waitForEvent('console',{predicate:message=>message.text()==='hanging editor',timeout:90000});
     await page.goto(at(url,fault),{waitUntil:'commit'});
@@ -936,19 +962,36 @@ async function checkStarts(only=[]) {
       assert.equal(await page.evaluate(()=>localStorage.getItem('lesson-aside-1')),text);
       assert.match(await page.textContent('#kept'),/can’t open my_lesson\.py/);
     },
+    async 'a lesson that hangs is put aside also after the same files were published again'() {
+      const text=JSON.stringify({python:false,code:'',blocks:{endless:true}});
+      feed.manifest={...structuredClone(seed.manifest),revision:base+3};
+      await page.evaluate(()=>studioUpdates.refresh(studioUpdates.local));
+      feed.manifest='offline';
+      await page.evaluate(async text=>{
+        const copy=await studioUpdates.select();
+        await studioUpdates.accept(copy);
+        const id=studioUpdates.local.id;
+        await store(put=>put({seed:id,id,slot:'active',starts:5},'trial'));
+        localStorage.setItem('lesson-v1',text);
+      },text);
+      assert.deepEqual(await records(page),{active:3,starts:5});
+      // The editor tries once whether it can read the lesson now.
+      await hang('endless');
+      await launch('endless');
+      assert.equal(await page.evaluate(()=>localStorage.getItem('lesson-aside-1')),text);
+    },
+    async 'an installed copy that cannot start says so and puts one lesson aside'() {
+      const broken=alter('broken','editor.js','  window.studioCore?.ready();\n',"  persist(); throw Error('late');\n");
+      await page.goto(broken);
+      await message();
+      assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('lesson-aside'))),['lesson-aside-1']);
+    },
     async 'a lesson that stops an older editor is put aside by the app'() {
       // This installed copy does not look first whether it can read a lesson.
-      const older=path.join(folder,'older'), data={...seed.data}, manifest=structuredClone(seed.manifest);
-      const blocks=Buffer.from(Buffer.from(data['blocks.js'],'base64').toString().replace('function reads(data) {','$& return true;'));
-      assert.notEqual(blocks.length,manifest.files['blocks.js'][1]);
-      data['blocks.js']=blocks.toString('base64');
-      manifest.files['blocks.js']=[hash(blocks),blocks.length];
-      fs.mkdirSync(older);
-      for (const name of ['index.html','shell.js','updates.js','engine.js']) fs.copyFileSync(path.join(app,name),path.join(older,name));
-      fs.writeFileSync(path.join(older,'seed.js'),'window.studioSeed='+JSON.stringify({manifest,data})+';');
+      const older=alter('older','blocks.js','function reads(data) {','$& return true;');
       const text=JSON.stringify({python:false,code:'',blocks:{blocks:{languageVersion:0,blocks:[{type:'ev_future',id:'a'}]}}});
       await page.evaluate(text=>localStorage.setItem('lesson-v1',text),text);
-      await launch('',page,pathToFileURL(path.join(older,'index.html')).href);
+      await launch('',page,older);
       assert.equal(await page.evaluate(()=>localStorage.getItem('lesson-aside-1')),text);
       assert.equal(await page.isVisible('#kept'),true);
     }
@@ -960,6 +1003,7 @@ async function checkStarts(only=[]) {
     await page.evaluate(async lesson=>{
       await store((put,found,bundles)=>bundles.clear());
       localStorage.clear();
+      sessionStorage.clear();
       localStorage.setItem('lesson-v1',JSON.stringify({python:true,code:lesson,blocks:{}}));
     },lesson);
   }
@@ -1112,6 +1156,26 @@ async function checkLessons(browser,only=[]) {
       // With the open program put aside, another one shows.
       await begin({'lesson-v1':lesson(unknown,{tabs:{current:1,list:[list[0],{name:'open.py',dirty:true}]}})});
       assert.deepEqual((await editorShows()).slice(0,3),['first.py',true,'robot.wait(1)']);
+    },
+    async 'a number that is too large and a name in another spelling open again'() {
+      // A number field refuses what a saved lesson cannot hold.
+      assert.deepEqual(await page.evaluate(blocks=>{
+        editor.restore(blocks);
+        const field=editor.workspace.getBlocksByType('ev_motor_at')[0].getInputTargetBlock('A1').getField('VALUE');
+        return ['1e400','9'.repeat(310),'7'].map(text=>{ field.setValue(field.getValueFromEditorText_(text)); return field.getValue(); });
+      },change(data=>{ motor(data).inputs.A1.shadow.fields.VALUE=5; })),[5,5,7]);
+      const spelled=await page.evaluate(async()=>{
+        editor.load((await send('convert',{source:'länge = 5\nrobot.wait(länge)'})).program);
+        return JSON.parse(JSON.stringify(editor.snapshot()));
+      });
+      const older=JSON.parse(JSON.stringify(spelled).replaceAll('länge','la\u0308nge'));
+      assert.notDeepEqual(older,spelled);
+      for (const [data,types] of [[older,/ev_set/],[change(data=>{ motor(data).inputs.A1.shadow.fields.VALUE=null; }),/ev_motor/]]) {
+        await begin({'lesson-v1':lesson(data)});
+        assert.deepEqual(await aside(),{});
+        assert.match((await editorShows())[3],types);
+        assert.equal(await page.evaluate(()=>editor.reads(JSON.parse(JSON.stringify(editor.snapshot())))),true);
+      }
     },
     async 'a damaged background tab or a future format keeps every character'() {
       const tabs={current:0,list:[{name:'a.py'},{name:'b.py',state:{python:true,code:'robot.wait(5)',blocks:null}}]};

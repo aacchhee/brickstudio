@@ -55,6 +55,11 @@ function createEditor(commands, groups) {
       getValueFromEditorText_(text) {
         return text.replaceAll(',','.').replaceAll('−','-');
       }
+      // A number too large for the computer becomes infinite, and a saved lesson cannot hold that.
+      doClassValidation_(value) {
+        const number = super.doClassValidation_(value);
+        return Number.isFinite(number) ? number : null;
+      }
       showEditor_(...how) {
         askingFor(this,() => super.showEditor_(...how));
       }
@@ -456,13 +461,16 @@ function createEditor(commands, groups) {
         only(data.blocks,['languageVersion','blocks']);
         if ((data.blocks.languageVersion ?? 0)!==0 || !Array.isArray(data.blocks.blocks)) return false;
       }
+      // Earlier versions stored a number that was too large as null. It opens with its first value.
+      const isNumber = ({type}) => type==='lit_number' || Symbols.isNumber(type);
       const keys = new Set(['type','id','x','y','collapsed','deletable','movable','editable','enabled',
         'disabledReasons','inline','data','extraState','icons','fields','inputs','next']);
       everyBlock(data,block => {
         if (!Object.keys(block).every(key => keys.has(key))) throw Error('Unknown block data');
         // All lesson fields are scalar. Blockly would silently turn [5] into 5.
         for (const value of Object.values(block.fields || {}))
-          if (!['string','number','boolean'].includes(typeof value)) throw Error('Unknown field value');
+          if (!['string','number','boolean'].includes(typeof value) && !(value===null && isNumber(block)))
+            throw Error('Unknown field value');
         if (block.icons) {
           only(block.icons,['comment']);
           if ('comment' in block.icons) comment(block.icons.comment,['pinned']);
@@ -493,9 +501,13 @@ function createEditor(commands, groups) {
         const own = b.saveExtraState?.() || {};
         if (!Object.keys(extraState || {}).every(key => key in own)) whole = false;
         for (const [name,value] of Object.entries(fields || {})) {
-          const now = b.getFieldValue(name);
+          const now = b.getFieldValue(name), field = b.getField(name);
+          if (field && value===null && isNumber(block)) continue;
+          // Earlier versions kept a name as the keyboard wrote it. The field now has one spelling for it.
+          if (field instanceof B.registry.getClass(B.registry.Type.FIELD,'field_name') &&
+              typeof value==='string' && now===value.normalize('NFKC')) continue;
           const numeric=typeof now==='number' && typeof value==='string' && value.trim() && now===Number(value);
-          if (!b.getField(name) || value==null || (String(now)!==String(value) && !numeric)) whole = false;
+          if (!field || value==null || (String(now)!==String(value) && !numeric)) whole = false;
         }
       });
       return whole;

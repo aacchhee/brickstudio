@@ -245,9 +245,10 @@ window.studioUpdates = (() => {
     }
     if (!db) return local;
     try {
-      // A short note from a full store still counts when space has returned.
-      if (localStorage.getItem('start-unfinished')) return local;
-      let record=await select(['pending','active'],true);
+      // A short note from a full store still counts when space has returned. The installed
+      // copy is next, and its start counts like any other, so that it can end this state.
+      const noted=localStorage.getItem('start-unfinished');
+      let record=await select(noted ? [] : ['pending','active'],true);
       if (record.starts) {
         // The last start did not end well. Look for a repaired version before this copy runs again.
         await Promise.race([check(record),sleep(record.starts>1 ? 60000 : 10000)]);
@@ -263,8 +264,11 @@ window.studioUpdates = (() => {
         }
         await change(s=>s.put({seed:seedId,id:record.id,slot:record.slot,starts:record.starts+1,
           previousFault:record.fault,ticket},'trial'),PATIENCE);
+        // The store counts again, so the note has done its work.
+        if (noted) localStorage.removeItem('start-unfinished');
         return record;
       } catch { ticket=null; }
+      if (noted) return local;
       // Then a new copy waits. One that has worked before still opens, with a smaller note
       // elsewhere. If this start does not end well either, the installed copy is next.
       record=await select(['active']);
