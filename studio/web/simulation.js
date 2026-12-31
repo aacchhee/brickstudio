@@ -45,6 +45,13 @@ function simText(en,nb,ru,de) {
 let session;
 function stopReplay() {
   if (!session) return;
+  if (session.ended()) {
+    // The result stays until the next run. Only its replay controls go.
+    session=null;
+    $('transport').hidden=true;
+    SimLab.clear();
+    return;
+  }
   session.pause();
   session=null;
   runState(false,'offline');
@@ -65,7 +72,7 @@ function replay(result,readings,markers) {
   $('transport').hidden=caption.hidden=false;
   bar.max=seconds||1;
   bar.disabled=!seconds;
-  bar.setAttribute('aria-label',t('simulate'));
+  bar.setAttribute('aria-label',simText('Time in the run','Tid i kjøringen','Время запуска','Zeit im Lauf'));
   $('events').scrollTop=0;
   function pause() {
     cancelAnimationFrame(clockFrame);
@@ -138,7 +145,7 @@ function replay(result,readings,markers) {
     pause();
     show(time);
   }
-  session={pause,seek,refresh:()=>show(now)};
+  session={pause,seek,ended:()=>!playing && now>=seconds,refresh:()=>show(now)};
   play.onclick=()=>playing ? seek(now) : resume(now>=seconds?0:now);
   $('simRestart').onclick=()=>resume(0);
   $('simPrev').onclick=()=>seek(cursor.step(now,-1));

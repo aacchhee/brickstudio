@@ -38,6 +38,7 @@ class Preview(Simulator):
         self.wheels = ("B", "C", 1)
         self.frames = [[0, field.snapshot()]] if field else []
         self.changes = []
+        self.latest = {}
         self.outputs = []
         self.observed = {}
         self.missing = set()
@@ -47,8 +48,16 @@ class Preview(Simulator):
         self.advancing = False
 
     def record(self, *change):
-        if len(self.changes) < TRACE_LIMIT:
-            self.changes.append([self.now, *change])
+        row = [self.now, *change]
+        # Only the last state of an instant can be seen. A long calculation must
+        # not use up the replay of the drive that follows.
+        key = change[0], str(change[1])
+        place = self.latest.get(key)
+        if place is not None and self.changes[place][0] == self.now:
+            self.changes[place] = row
+        elif len(self.changes) < TRACE_LIMIT:
+            self.latest[key] = len(self.changes)
+            self.changes.append(row)
         else:
             self.truncated = True
 
@@ -170,15 +179,18 @@ class Observer(Machine):
     """Keep execution order, short circuit evaluation and task scheduling in Machine."""
 
     def __init__(self, program, device):
-        super().__init__(program, device, seed=0)
+        super().__init__(program, device)
         self.previous = {}
         self.locations = {}
         self.first_operand = None
 
     def value(self, v, env):
         result = super().value(v, env)
-        if self.first_operand is not None and v is self.first_operand:
-            self.first_result = bool(result)
+        if self.first_operand is not None:
+            if v is self.first_operand:
+                self.first_result = bool(result)
+            elif isinstance(v, dict) and v["op"] in ("and", "or") and v["args"][0] is self.first_operand:
+                self.both_result = bool(result)
         return result
 
     def decision(self, block, result, parts=None):
@@ -193,19 +205,24 @@ class Observer(Machine):
 
     def evaluate(self, v, env, depth):
         block = self.at
-        test = block and block["op"] in ("if", "if_else", "until", "drive_until", "motor_until")
+        test = block and block["op"] in ("if", "if_else", "until", "wait_until", "drive_until", "motor_until")
         test = test and v is block["args"][int(block["op"] == "motor_until")]
         parts = None
-        if test and isinstance(v, dict) and v["op"] in ("and", "or") and not self.calls(v):
+        # "while a and b" is stored as "until not (a and b)". Show the sides as written.
+        both = v
+        while test and isinstance(both, dict) and both["op"] == "not":
+            both = both["args"][0]
+        if test and isinstance(both, dict) and both["op"] in ("and", "or") and not self.calls(v):
             # Machine.value is synchronous here. Observe the first operand once.
             # A skipped sensor must never be read just to explain a decision.
-            self.first_operand = v["args"][0]
+            self.first_operand = both["args"][0]
             try:
                 result = yield from super().evaluate(v, env, depth)
             finally:
                 self.first_operand = None
-            skipped = self.first_result == (v["op"] == "or")
-            parts = [self.first_result, None if skipped else bool(result)]
+            skipped = self.first_result == (both["op"] == "or")
+            # Without a skipped side the second one decided.
+            parts = [self.first_result, None if skipped else self.both_result]
         else:
             result = yield from super().evaluate(v, env, depth)
         if test:
@@ -214,7 +231,8 @@ class Observer(Machine):
 
     def condition(self, b, env, depth=0):
         result = yield from super().condition(b, env, depth)
-        self.decision(b, result)
+        if b["op"] != "wait_until":     # evaluate() has recorded this one with both sides
+            self.decision(b, result)
         return result
 
     def effect(self, op, a, env):

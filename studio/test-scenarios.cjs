@@ -77,6 +77,21 @@ async function check(browser) {
   assert.equal((await values()).distance4.length,4);
   await label('Remove reading').tap();
   await load(initial);
+  // A finger that scrolls over the graph adds nothing. A finger on a reading drags it.
+  const touch=await page.context().newCDPSession(page);
+  const swipe=async(x,y,dx,dy)=>{
+    await touch.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for (let i=1;i<=6;i++) await touch.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+dx*i/6,y:y+dy*i/6}]});
+    await touch.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  };
+  const chart=await page.locator('.si-edit').boundingBox();
+  await swipe(chart.x+110,chart.y+110,0,-90);
+  assert.deepEqual(await values(),initial.series);
+  const handle=await page.locator('.si-dot').nth(1).boundingBox();
+  await swipe(handle.x+handle.width/2,handle.y+handle.height/2,40,-30);
+  assert.equal((await values()).distance4.length,3);
+  assert.ok((await values()).distance4[1][0]>1 && (await values()).distance4[1][1]>50);
+  await load(initial);
   // Match pointer coordinates to the actual display scale on a zoomed tablet.
   await page.evaluate(()=>document.getElementById('readings').style.zoom='1.5');
   await page.waitForFunction(()=>Object.values(JXG.boards)[0].canvasWidth===document.getElementById('sensorChart').clientWidth);

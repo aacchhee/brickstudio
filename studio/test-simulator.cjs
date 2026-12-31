@@ -152,6 +152,39 @@ async function check(browser) {
   await click('moreSim');
   assert.equal(await text('simName'),'touch.py');
   assert.equal(methods.filter(m=>m==='simulate').length,5);
+
+  // A loop shows its test as the student wrote it, in both views.
+  await view('constant');
+  const lesson=async source=>{ await page.evaluate(async source=>fill(await send('convert',{source})),source); await ready(); };
+  await lesson("x = 0\nwhile x < 3:\n    robot.beep(440, 0.4)\n    x += 1\nrobot.write('Score 7', 3)");
+  for (const tab of ['blocks','python']) {
+    await click('backToCode');
+    await click(tab);
+    await click('moreSim');
+    await click('labRun');
+    await click('simPlay');
+    await page.locator('#timeline').fill('0.2');
+    assert.match(await text('simLive'),/✓ true/,tab);
+    await page.locator('#timeline').fill('1.2');
+    assert.match(await text('simLive'),/× false/,tab);
+  }
+  // A finished result stays when the drawer closes or the program changes.
+  await click('backToCode');
+  const shown=()=>page.evaluate(()=>[$('screen').getAttribute('aria-label'),panel.querySelector('.badge').textContent]);
+  const finished=await shown();
+  assert.match(finished[0],/Score 7/);
+  await click('compile');
+  await page.evaluate(()=>{ $('code').value+='\n'; $('code').oninput(); });
+  assert.deepEqual(await shown(),finished);
+  // A value typed beside the program is used, also after an experiment on the field.
+  await click('moreSim');
+  await view('field');
+  await click('backToCode');
+  await lesson("robot.write(robot.distance(4, 'cm'), 1)");
+  await page.evaluate(()=>{ $('port').value='4'; showPanel(true); fields(); $('fixedInputs').open=true; });
+  await page.locator('#sensorFields label').filter({hasText:'Distance'}).locator('input').fill('70');
+  await click('simulate');
+  assert.match(JSON.stringify(await page.evaluate(()=>lastResult.display)),/"7(\.0)?"/);
   assert.deepEqual(errors,[]);
   console.log('Offline simulator, execution, replay, wheel stand, scenarios and field passed.');
 }

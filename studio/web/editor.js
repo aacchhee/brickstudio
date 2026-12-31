@@ -473,7 +473,7 @@ function fields() {
     if (key === 'temperature') input.step = 'any';
     // No beacon is in sight until the student sets a distance. A room has 20 °C.
     input.value = inputs[k] ?? (key.startsWith('beacon_distance') ? -1 : key === 'temperature' ? 20 : 0);
-    input.oninput = () => { inputs[k] = Number(input.value); SimLab.changed(); };
+    input.oninput = () => { inputs[k] = Number(input.value); SimLab.typed(); };
     label.append(title,input);
     const row=document.createElement('div');
     row.append(label,SimLab.seriesButton(k));
@@ -580,6 +580,7 @@ async function start() {
   }
   files = installFiles({programs, open:programs.indexOf(saved), capture, persist, renamed:name => { $('simName').textContent=name; status(name); }, show(state) {
     show(state);
+    SimLab.close();
     welcome();
     status(files.name);
   }});
@@ -945,7 +946,6 @@ async function start() {
   setRuntime('loaded');
   $('compile').disabled = $('simulate').disabled = $('play').disabled = false;
   function welcome() {
-    SimLab.close();
     display({angles:{A:0,B:0,C:0,D:0},led:'off',display:{'18,46':['Brick Studio','large'],'18,72':[t('ready'),'normal']},
              seconds:0,events:[],variables:{},lists:{}});
     lastResult = null;

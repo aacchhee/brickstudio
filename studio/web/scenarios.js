@@ -709,20 +709,36 @@ const SimInputs = (() => {
       return host;
     }
     host.classList.add('si-edit');
-    host.onpointerdown=e=>{
-      if (drag || e.button!==0) return;
-      const p=coordinates(e);
+    const near=p=>{
       const distances=view.dots.map(dot=>{
         const [,x,y]=dot.coords.scrCoords;
         return Math.hypot(p.x-x,p.y-y);
       });
       const nearest=Math.min(...distances);
-      if (nearest<=23) point=distances.indexOf(nearest);
-      else {
-        const before=rows.length;
-        insert(rows,round(p.seconds,2),clamp(Math.round(p.value),...limits[kind]));
-        if (before===rows.length) return;
-      }
+      return nearest<=23 ? distances.indexOf(nearest) : -1;
+    };
+    const place=p=>{
+      const before=rows.length;
+      insert(rows,round(p.seconds,2),clamp(Math.round(p.value),...limits[kind]));
+      return before!==rows.length;
+    };
+    // A finger can scroll the page over the graph. Only a finger on a reading drags it.
+    let tap=null;
+    host.addEventListener('touchstart',e=>{
+      if (e.touches.length===1 && near(coordinates(e.touches[0]))>=0) e.preventDefault();
+    },{passive:false});
+    host.onpointercancel=()=>{ tap=null; };
+    host.onpointerup=e=>{
+      const p=tap?.id===e.pointerId && coordinates(e);
+      if (p && Math.hypot(p.x-tap.x,p.y-tap.y)<9 && place(p)) draw();
+      tap=null;
+    };
+    host.onpointerdown=e=>{
+      if (drag || e.button!==0) return;
+      const p=coordinates(e), found=near(p);
+      if (found>=0) point=found;
+      else if (e.pointerType==='touch') { tap={id:e.pointerId,x:p.x,y:p.y}; return; }
+      else if (!place(p)) return;
       host.setPointerCapture(e.pointerId);
       drag={id:e.pointerId,dt:rows[point][0]-p.seconds,dv:rows[point][1]-p.value};
       draw();

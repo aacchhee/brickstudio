@@ -26,6 +26,11 @@ const SimLab=(()=>{
       WheelStand.draw(undefined,fieldConfig);
     }
   }
+  // A value typed beside the program is the one the student expects to be used.
+  function typed() {
+    if (!opened() && mode!=='constant') select('constant');
+    else changed();
+  }
   function localize() {
     $('openLab').textContent=title();
     $('moreSim').textContent='⤢  '+title()+(mode==='constant'?'':' · '+modes()[mode]);
@@ -33,6 +38,7 @@ const SimLab=(()=>{
     $('backToCode').textContent='← '+t('guideEditor');
     $('labRun').textContent='▷ '+t('simulate');
     $('simLimit').ariaLabel=t('limit');
+    $('simLimit').nextSibling.data=' '+t('second');
     $('simSpeed').ariaLabel=t('speed');
     $('simRestart').title=$('simRestart').ariaLabel=simText('Restart','Start på nytt','Сначала','Neustart');
     $('simPrev').title=$('simPrev').ariaLabel=simText('Previous change','Forrige endring','Назад','Vorige Änderung');
@@ -174,11 +180,18 @@ const SimLab=(()=>{
     }
     for (const port of result.missingMotors || []) add(simText('No motor on','Ingen motor på',
       'Нет мотора на','Kein Motor an')+' '+port,'no');
-    for (const key of missing) add(simText('No matching sensor · default','Mangler sensor · standardverdi',
-      'Нет датчика · по умолчанию','Kein passender Sensor · Vorgabe')+' '+SimInputs.describe(key,sensors[key]),'no');
-    for (const [at,,path,yes,op,line,parts] of tests) {
-      const block=!python && editor.blockAt(path);
-      const words=block ? editor.say(block) : sourceLines?.[line-1]?.trim() || pack().blocks[op]?.split('%')[0] || op;
+    for (const key of missing) add((result.field?.length && /^(ambient|rgb|temperature|remote|beacon)/.test(key) ?
+      simText('Not simulated on the field · default','Ikke simulert på banen · standardverdi',
+        'На поле не моделируется · по умолчанию','Auf dem Feld nicht simuliert · Vorgabe') :
+      simText('No matching sensor · default','Mangler sensor · standardverdi',
+        'Нет датчика · по умолчанию','Kein passender Sensor · Vorgabe'))+' '+SimInputs.describe(key,sensors[key]),'no');
+    for (const [at,,path,met,op,line,parts] of tests) {
+      const block=!python && editor.blockAt(path), code=sourceLines?.[line-1]?.trim();
+      // The virtual EV3 repeats until the opposite is true. Show the test as the student wrote it.
+      const repeats=['until','wait_until'].includes(op) &&
+        (block ? block.getFieldValue('MODE')==='while' : /^while\b/.test(code));
+      const yes=repeats ? !met : met;
+      const words=block ? editor.say(block) : code || pack().blocks[op]?.split('%')[0] || op;
       const sides=parts?'\n'+parts.map((part,i)=>(i?'② ':'① ')+(part===null?'—':choice(String(part)))).join('   '):'';
       add((yes?'✓ ':'× ')+choice(String(yes))+' · '+at.toFixed(2)+' '+t('second')+'\n'+words+sides,yes?'yes':'no');
     }
@@ -230,7 +243,8 @@ const SimLab=(()=>{
     update();
   }
   const message=text=>{ $('scenes').querySelector('output').textContent=text; };
-  const attempt=fn=>async()=>{ try { await fn(); } catch { message(t('local')); } };
+  // Our own messages explain the setup. Anything else came from the storage.
+  const attempt=fn=>async()=>{ try { await fn(); } catch (e) { message(e?.constructor===Error ? e.message : t('local')); } };
   async function list() {
     const names=await storage(s=>s.getAllKeys()),box=$('sceneList');
     box.replaceChildren();
@@ -295,6 +309,7 @@ const SimLab=(()=>{
         'На этом устройстве · без кода','Auf diesem Gerät · ohne Code'));
       await list();
     });
+    $('sceneName').onkeydown=e=>{ if (e.key==='Enter') $('saveScene').click(); };
     $('saveScene').onclick=attempt(async()=>{
       const name=$('sceneName').value.trim();
       if (!name) return $('sceneName').focus();
@@ -317,6 +332,6 @@ const SimLab=(()=>{
     button.onclick=()=>{ open(); select('series'); SimInputs.choose(key,inputs[key]); };
     return button;
   }
-  return {setup,localize,seriesButton,opened,close,request,render,changed,clear,
+  return {setup,localize,seriesButton,opened,close,request,render,changed,typed,clear,
     markers:()=>mode==='series'?SimInputs.markers():[]};
 })();

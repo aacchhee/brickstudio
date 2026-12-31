@@ -20,7 +20,7 @@
 .si .si-label b { display:block; font-size:16px; font-weight:680; margin-top:1px }
 .si .si-chart { width:100%; height:184px; margin-bottom:9px }
 .si .si-chart .jxgbox { width:100%; height:100%; background:#f6f9fc; border-radius:12px; border:none; pointer-events:none }
-.si .si-edit { touch-action:none; cursor:crosshair }
+.si .si-edit { touch-action:pan-y; cursor:crosshair }
 .si .si-dot.picked { stroke:white; fill:var(--accent); filter:drop-shadow(0 1px 2px #362e9044) }
 .si .si-number { font-weight:650; paint-order:stroke; stroke:#f6f9fc; stroke-width:3px; stroke-linejoin:round }
 .si .si-points b { font-size:13px; color:#455672 }

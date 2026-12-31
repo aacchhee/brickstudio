@@ -70,6 +70,26 @@ class PreviewTests(unittest.TestCase):
         self.assertFalse(run("robot.drive(0, 1, 'seconds', 20)")["programStop"])
         self.assertTrue(run("robot.start_tank(30, 30)\nrobot.wait(.1)\nrobot.stop_moving()")["programStop"])
 
+    def test_loops_show_both_sides_of_a_test(self):
+        source = "while robot.distance(4) > 5 and not robot.pressed(1):\n    robot.wait(0.1)"
+        far = run(source, distance4=[[0, 180], [1, 40]])
+        pressed = run(source, distance4=180, touch1=[[0, 0], [1, 1]])
+        for result, parts in [(far, [False, None]), (pressed, [True, False])]:
+            tests = [row for row in result["changes"] if row[1] == "test"]
+            self.assertEqual([row[-1] for row in tests], [[True, True], parts])
+            self.assertEqual({row[4] for row in tests}, {"until"})
+        wait = run("robot.wait_until(robot.pressed(1) or robot.timer() > 1)")
+        self.assertEqual([row[-1] for row in wait["changes"] if row[1] == "test"], [[False, False], [False, True]])
+
+    def test_random_numbers_vary(self):
+        source = "x = random.randint(1, 1000000)"
+        self.assertGreater(len({run("import random\n" + source)["variables"]["x"] for _ in range(5)}), 1)
+
+    def test_long_calculation_keeps_the_drive(self):
+        result = run("x = 0\nfor i in range(9000):\n    x += 1\nrobot.drive(0, 1, 'seconds', 30)\nx = 5")
+        self.assertFalse(result["truncated"])
+        self.assertEqual([row[0] for row in result["changes"] if row[1:3] == ["variable", "x"]], [0, 1])
+
     def test_wheels_and_stacks(self):
         source = """with robot.start():
     robot.wheels('A','D','turned')

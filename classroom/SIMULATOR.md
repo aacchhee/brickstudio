@@ -7,7 +7,7 @@ Open **Menu → Simulator** or choose **Simulator** on the virtual brick. You ca
 1. Choose **Readings & CSV → Try an example → Stop below 5 cm**.
 2. Choose **Simulate**, pause, then step to the next change. At 1 second the sensor reads 5 cm. The test is still false and the wheels turn.
 3. Step again. At 2 seconds the reading is 4 cm. The test becomes true and the program stops the motors.
-4. Return to **Editor**. Change `<` to `<=` and simulate again. Now the test is true at 1 second.
+4. Return to **Editor** and open **Python**. Change `<` to `<=` and simulate again. Now the test is true at 1 second.
 
 Try the same experiment with a starting value of 4 cm. The robot can finish without moving. Keep all readings at or above 5 cm with the original test and the simulator will reach its time limit.
 
@@ -42,7 +42,7 @@ Start with the program's wheels setting. Try swapping left and right or flipping
 
 Choose **Driving field**, then **Stop below 5 cm**. The straight track starts 60 cm from a wall. With the example settings the virtual robot stops after 2.26 seconds at speed 50 and 4.52 seconds at speed 25. In **Readings & CSV** the original 4 cm reading always arrives after 2 seconds, even at half speed.
 
-Drag the robot, walls and coloured strips. You can also select an object and change the numbers or use the arrow keys on the field. Adjust the starting angle, zoom in or reset the layout. Each run begins at the chosen starting position. **Follow the line** steers along the edge of a black strip using reflected light. **Turn left** shows a curve and the path travelled.
+Drag the robot, walls and coloured strips. You can also select an object and change the numbers or use the arrow keys on the field. Adjust the starting angle, or zoom in. Choose another layout and then the first one again to put everything back. Each run begins at the chosen starting position. **Follow the line** steers along the edge of a black strip using reflected light. **Turn left** shows a curve and the path travelled.
 
 Open **Wheels and sensors** to set wheel size, spacing, front, ports and sensor offsets. Check the selected sensors against the lesson. The standard field uses touch on 1, gyro on 2, colour on 3 and ultrasonic on 4. A missing input uses the simulator default and shows a warning. A default zero can satisfy a distance test immediately.
 
@@ -73,7 +73,7 @@ The importer reads the recorder's numeric columns and `elapsed_ms` timestamps, k
 
 ## What to check on a real robot
 
-The [virtual device](../studio/preview.py) follows the shared execution clock. The [field](../studio/field.py) integrates two ideal wheel speeds on a 140 × 72 cm mat. The body is circular, the walls are rectangles and the wheels can still turn against a wall. A front bumper detects contact. A single forward ray estimates range. Colour comes from a point on the floor and reflection uses the selected surface percentage. Gyro angle is relative to the start. Infrared response and tracked wheel dimensions are estimates.
+The [virtual device](../studio/preview.py) follows the shared execution clock. The [field](../studio/field.py) integrates two ideal wheel speeds on a 140 × 72 cm mat. The body is circular, the walls are rectangles and the wheels can still turn against a wall. A front bumper detects contact. A single forward ray estimates range. The edge of the mat acts as a wall, so the ultrasonic sensor sees it too. A robot that drives into a wall in a curve stops turning as well. With some robots, such as **Flipper Sumo Core** and the passive scoop, the sensor sits so far back that the body meets the wall before the reading drops below 5 cm. Try a larger distance there. Ambient light, RGB values, the remote and beacons are not simulated on the field yet. Colour comes from a point on the floor and reflection uses the selected surface percentage. Gyro angle is relative to the start. Infrared response and tracked wheel dimensions are estimates.
 
 The guide models supply wiring profiles and some dimensions. The guide pictures show fixed construction views. JSXGraph draws the timelines and driving field. Its SVG renderer keeps the front, wheels, sensors and path visible while rotating and dragging offline. The simulator uses the editor's steering arrow. It does not load CAD files during a lesson.
 

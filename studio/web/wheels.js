@@ -135,7 +135,7 @@ const WheelStand=(()=>{
     $('roadArrow').setAttribute('d',max ? Symbols.draw.turn(turn,back) : 'M6 6H14V14H6Z');
     const motion=!max?t('stop'):spin?
       simText('Spin','Snurr','Разворот','Drehung'):choice(back?'backward':'forward');
-    const front=simText('Front','Front','Вперёд','Vorne')+' '+(sign===1?'+':'−');
+    const front=simText('Front','Front','Перед','Vorne')+' '+(sign===1?'+':'−');
     $('heading').textContent='▲ '+front+'  ·  '+motion+(turn?' '+choice(left>right?'right':'left'):'');
     $('flipRig').textContent=simText('Flip front','Snu fronten','Сменить перед','Front drehen');
   }
