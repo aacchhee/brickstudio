@@ -15,8 +15,9 @@ const ids=new Set(Object.values(index.pictures).map(([id])=>id));
 (async()=>{
   // All pictures take about 1 GB. A private window has room for less on some computers, so use a profile on the disk.
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'studio-guides-'));
+  // The window has its real size. With an emulated one, clicks near its lower edge do not reach the reader.
   const context=await chromium.launchPersistentContext(profile,{channel:'chromium',
-    viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+    viewport:null,args:['--window-size=500,900']});
   try {
     const page=await context.newPage(), errors=[], images=[];
     let online=true, offer=info, change, bad=false, held, missed=0;
@@ -53,7 +54,7 @@ const ids=new Set(Object.values(index.pictures).map(([id])=>id));
       await page.waitForSelector('#book[data-ready=true]');
       const reader=page.frameLocator('#book iframe');
       await reader.locator('[data-id=discovery]').first().dispatchEvent('click');
-      if (await reader.locator('#startBuild').isVisible()) await reader.locator('#startBuild').click();
+      await reader.locator('#startBuild').click();
       await reader.locator('#drawings img').first().waitFor({state:'attached'});
       await page.waitForFunction(()=>document.querySelector('#book iframe')!==null);
       const frame=page.frames().find(f=>f.url().includes('reader.html'));
@@ -151,7 +152,7 @@ const ids=new Set(Object.values(index.pictures).map(([id])=>id));
     const updated=page.frames().find(f=>f.url().includes('reader.html'));
     assert.equal(await updated.locator('head').getAttribute('data-offline-update'),'yes');
     await updated.locator('[data-id=discovery]').first().dispatchEvent('click');
-    if (await updated.locator('#startBuild').isVisible()) await updated.locator('#startBuild').click();
+    await updated.locator('#startBuild').click();
     await updated.waitForFunction(()=>[...document.querySelectorAll('#drawings img')].some(i=>i.naturalWidth>0));
     assert.equal(missed,0);
     console.log('New reader verified offline without downloading any pictures again.');
