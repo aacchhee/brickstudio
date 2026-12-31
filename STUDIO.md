@@ -124,14 +124,15 @@ Both views serialize to the same lesson. A block of your own is a function: `def
 | Choices | `if`, `elif`, `else`, `and`, `or`, `not`, `0 < x < 5`, `a if test else b`, `in`, `any` and `all`, `is None`, `assert` |
 | Loops | `while` with any condition, `for` over `range`, lists, text in quotation marks, `enumerate`, `zip` and `reversed`, `break`, `continue`, `else` after a loop |
 | Functions | `def` with inputs, standard values, named inputs, local names, `global`, and `return` with one or several values or a list. A function takes the same inputs as its My Block. |
-| Lists | `[1, 2]`, `x[0]`, `x[-1]`, `x[1:3]`, `[2 * n for n in x if n > 3]`, `append`, `insert`, `pop`, `remove`, `sort`, `reverse`, `extend`, `index`, `count`, `len`, `sorted` |
-| Tables | `[[1, 2], [3, 4]]`, `m[i][j]`, `append`, `extend`, `pop`, `for x, y in m`, `[[0] * 3 for i in range(4)]` |
-| Dictionaries | `{"red": 1}`, `d[key]`, `in`, `get(key)`, `get(key, 0)`, `pop`, `del`, `for key, value in d.items()`, `keys`, `values`, `update`. The values can also be lists: `g["a"].append(3)`, `for key, items in g.items()` |
+| Lists | `[1, 2]`, `x[0]`, `x[-1]`, `x[1:3]`, `[2 * n for n in x if n > 3]`, `append`, `insert`, `pop`, `remove`, `sort`, `reverse`, `extend`, `index`, `count`, `len`, `sorted`, `sort(key=len)` |
+| Tables | `[[1, 2], [3, 4]]`, `m[i][j]`, `append`, `extend`, `pop`, `for x, y in m`, `[[0] * 3 for i in range(4)]`, `sorted(m, key=lambda r: r[0])` |
+| Dictionaries | `{"red": 1}`, `d[key]`, `in`, `get(key)`, `get(key, 0)`, `pop`, `del`, `for key, value in d.items()`, `keys`, `values`, `update`. The values can also be lists: `g["a"].append(3)`, `for key, items in g.items()`. Sorted by value: `sorted(d.items(), key=lambda e: e[1])` |
 | Sets | `{1, 2}`, `set()`, `add`, `remove`, `discard`, `update`, `in`, `\|`, `&`, `-`, `<=`, `{x % 3 for x in a}` |
+| Pairs | `(2, 3)` in a set or as a key: `seen.add((x, y))`, `(x, y) in seen`, `came[(x, y)] = 5`, `for x, y in seen`, `path.append((x, y))` |
 | Queues | `deque` from `collections`: `append` with `pop` as a stack, `append` with `popleft` as a queue |
 | Smallest and largest | `min(names, key=len)`, `max(d, key=d.get)`, `min(x, key=lambda a: abs(a - 5))` |
 | A small numpy | `np.array`, `zeros`, `ones`, `eye`, `+ - * / **`, `@`, `.T`, `np.linalg.solve`, `np.linalg.inv`, `sum`, `mean`, `min`, `max` |
-| Text | `"a" + b`, `str()`, f-strings with formats such as `{x:.1f}` and `{x:02d}`, `s[1]`, `s[1:3]`, `len(s)`, `for c in s`, `s.split()`, `s.split(",")` |
+| Text | `"a" + b`, `str()`, f-strings with formats such as `{x:.1f}` and `{x:02d}`, `s[1]`, `s[1:3]`, `len(s)`, `for c in s`, `s.split()`, `s.split(",")`, `"a" in s`, `int("12")`, `float("1.5")` |
 | Output and time | `print` writes on the EV3 screen, which scrolls. `time.sleep` waits. |
 | Whole files | `import` of `collections`, `math`, `numpy`, `random` and `time`, `@classroom`, a `main()` function and `if __name__ == "__main__":` |
 
@@ -147,9 +148,9 @@ In calculations yes counts as 1 and no as 0, as in Python. **change by** adds te
 
 Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else b`, number formats, a `return` in the middle of a function, sorting a list or counting in it, tables, looking something up in a dictionary, dictionaries of lists, single letters of a text, `None`, `assert`, bit operators, `math.gcd`, `math.atan2` and numpy. They run in the simulation and on the EV3. The Blocks view cannot show them, so the lesson stays in Python.
 
-These do not run on the EV3 and are explained in the Problems bar: `class`, lists inside tables, sets or tables inside dictionaries, `try`, `input`, files, functions that call themselves, `"a" in text`, turning text into a number, `sorted` with `key`, and other modules.
+These do not run on the EV3 and are explained in the Problems bar: `class`, lists inside tables, sets or tables inside dictionaries, `try`, `input`, files, functions that call themselves, sorting text by its letters, three values in a set or as a key, and other modules.
 
-Every row of a table has the same length. The keys of a dictionary are all numbers or all text, and so are its values. All lists in one dictionary hold up to 1,000 values together. Sets keep the order in which the values came, where Python has no fixed order. Searching a large set or dictionary takes longer, because the EV3 looks at one value after the other. A list, a table, a dictionary or an array holds up to 1,000 values. A row that is taken out of a table is a copy on the EV3. Where that would give another result than Python, the Problems bar asks for `list(m[0])`. Slices such as `M[:, 0]`, random arrays and eigenvalues have no counterpart on the EV3 and are explained there, too. The [compiler design](https://github.com/aacchhee/ev3-libs/blob/4aa5d130bd4b0b2e7fb2d5b4c26d074304a76abb/DESIGN.md#tables-dictionaries-and-arrays) lists everything. Tables and arrays have not been timed on a real EV3 yet.
+Every row of a table has the same length. The keys of a dictionary are all numbers, all text or all pairs, and its values are all numbers or all text. A pair in a set or a key has two whole numbers from −2047 to 2047, or two texts. All lists in one dictionary hold up to 1,000 values together. Sets keep the order in which the values came, where Python has no fixed order. Searching a large set or dictionary takes longer, because the EV3 looks at one value after the other. A list, a table, a dictionary or an array holds up to 1,000 values. A row that is taken out of a table is a copy on the EV3. Where that would give another result than Python, the Problems bar asks for `list(m[0])`. Slices such as `M[:, 0]`, random arrays and eigenvalues have no counterpart on the EV3 and are explained there, too. The [compiler design](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/DESIGN.md#tables-dictionaries-and-arrays) lists everything. Tables and arrays have not been timed on a real EV3 yet.
 
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
 
@@ -159,7 +160,7 @@ The remote block under **Sensors** asks about one button of the infrared remote:
 
 The two beacon blocks give the **direction** and the **distance** to a remote whose beacon is on. They have the same channel menu, so the robot can tell up to four remotes apart. In Python this is `robot.beacon_heading(4, 1)` and `robot.beacon_distance(4, 1)`. Without a beacon on that channel the direction is 0 and the distance −1. A simulation starts that way until you set the values under **Sensor inputs**. The infrared sensor needs about a second to change between nearness, buttons and beacon, so a loop that reads more than one of them on the same sensor is slow.
 
-**NXT sensors** plug into the EV3 and use the same blocks. Touch, reflected and ambient light, and distance take the NXT or the EV3 sensor. The NXT light sensor sees no colors, and its percentages differ from the EV3 sensor, so choose the limit again after a swap. The NXT ultrasonic sensor counts whole centimetres. Both show 255 cm when no echo comes back. The **temperature** block is for the NXT temperature sensor and gives degrees Celsius with decimals, `robot.temperature(1)` in Python. The EV3 gets a new distance or temperature from an NXT sensor about three times per second. These sensors are tested offline and still need a try on a real EV3. The [library](https://github.com/aacchhee/ev3-libs/blob/4aa5d130bd4b0b2e7fb2d5b4c26d074304a76abb/SENSORS.md#nxt-sensors) has the details.
+**NXT sensors** plug into the EV3 and use the same blocks. Touch, reflected and ambient light, and distance take the NXT or the EV3 sensor. The NXT light sensor sees no colors, and its percentages differ from the EV3 sensor, so choose the limit again after a swap. The NXT ultrasonic sensor counts whole centimetres. Both show 255 cm when no echo comes back. The **temperature** block is for the NXT temperature sensor and gives degrees Celsius with decimals, `robot.temperature(1)` in Python. The EV3 gets a new distance or temperature from an NXT sensor about three times per second. These sensors are tested offline and still need a try on a real EV3. The [library](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/SENSORS.md#nxt-sensors) has the details.
 
 Choose a sensor port from **1–4**. You can also drag a variable into the port socket to use the same port in several blocks.
 
@@ -249,7 +250,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/4aa5d130bd4b0b2e7fb2d5b4c26d074304a76abb/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -362,7 +363,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/4aa5d130bd4b0b2e7fb2d5b4c26d074304a76abb/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/4aa5d130bd4b0b2e7fb2d5b4c26d074304a76abb/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/4aa5d130bd4b0b2e7fb2d5b4c26d074304a76abb/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 
