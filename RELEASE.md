@@ -4,6 +4,10 @@ Write EV3 programs in blocks or Python, in English, Norwegian Bokmål, German or
 
 ## What’s new
 
+- Open **Menu → Simulator** to try a program before you use the robot. Place the robot on a driving field with lines and walls, let sensor values change over time, or replay a CSV recording. Step through the run and see which block is active. A real robot can turn, brake and measure a little differently.
+- Read NXT touch, light, ultrasonic and temperature sensors with the EV3. The new **temperature** block gives degrees Celsius.
+- Use more of Python on the EV3: tables, dictionaries, sets, queues, pairs, text formats and a small numpy. The Problems bar explains what the EV3 cannot run.
+- Choose in the wheels block which end of the robot is the **front**, and choose the channel of an infrared beacon.
 - Test any infrared remote button for **pressed** or **released** on channels 1–4. Choose **while** or **until** on the repeat block. The EV3 allows extra time for the infrared sensor to change modes.
 - Search a list, add its values, find the largest or smallest value, or drop decimals. If a block edit would rewrite your Python layout, you can cancel before saving.
 - Notes and rests start at 120 BPM. Use **Set tempo** to change the speed of the music.
