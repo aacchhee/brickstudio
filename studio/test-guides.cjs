@@ -379,9 +379,9 @@ async function checkReports(book) {
     const visible=await note.innerText();
     assert.match(visible,/45544[\s\S]+95652[\s\S]+32526[\s\S]+64179[\s\S]+56145[\s\S]+55978/);
     const headings=await note.locator('h3').allTextContents();
-    assert.equal(new Set(headings).size,5);
+    assert.equal(new Set(headings).size,6);
     if (lang==='en') {
-      assert.deepEqual(headings,['Motors and sensors','Frame','Wheels','Scoop and weights','Batteries']);
+      assert.deepEqual(headings,['Motors and sensors','Frame','Wheels','Scoop and weights','Options','Batteries']);
       assert.equal(await note.locator('h3 + p').first().innerText(),'1 large motor (95658) and 1 ultrasonic sensor (95652)');
     }
     assert.equal(await note.locator('details[open]').count(),0);

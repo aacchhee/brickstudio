@@ -1,6 +1,6 @@
 # Offline test suites
 
-- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/1c0321e050e6b6e3788c050568910749d64e8953/tests) checks
+- [EV3 Library](https://github.com/aacchhee/ev3-libs/tree/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/tests) checks
   commands, device protocols, the inspector, logic, loop limits, motion,
   programs, readings, rehearsal, robot behavior, runtime and upload.
 - [EV3 Models](https://github.com/aacchhee/ev3-models/tree/main/tests) checks
@@ -66,7 +66,7 @@ connecting to a brick. The installed WebView checks also exercise the
 piano, direction and speed, menus and example lessons at larger text sizes.
 
 Shared simulator and wire fixtures live in
-[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/1c0321e050e6b6e3788c050568910749d64e8953/ev3libs/testing.py).
+[ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/ev3libs/testing.py).
 A push runs the Python tests and `node classroom/test-quick.cjs`. It checks that the
 editor starts and simulates, and that every guide opens and pages through with its words
 and pictures. **Run workflow** in [the website workflow](.github/workflows/classroom.yml)

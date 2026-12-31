@@ -146,7 +146,7 @@ Some of these have no block: `print`, `break`, `continue`, `**`, `a if test else
 
 These do not run on the EV3 and are explained in the Problems bar: `class`, sets, lists inside tables or dictionaries, `None` as a value, `try`, `input`, files, functions that call themselves, taking text apart, turning text into a number, and other modules.
 
-Every row of a table has the same length. The keys of a dictionary are all numbers or all text, and so are its values. A list, a table, a dictionary or an array holds up to 1,000 values. A row that is taken out of a table is a copy on the EV3. Where that would give another result than Python, the Problems bar asks for `list(m[0])`. Slices such as `M[:, 0]`, random arrays and eigenvalues have no counterpart on the EV3 and are explained there, too. The [compiler design](https://github.com/aacchhee/ev3-libs/blob/1c0321e050e6b6e3788c050568910749d64e8953/DESIGN.md#tables-dictionaries-and-arrays) lists everything. Tables and arrays have not been timed on a real EV3 yet.
+Every row of a table has the same length. The keys of a dictionary are all numbers or all text, and so are its values. A list, a table, a dictionary or an array holds up to 1,000 values. A row that is taken out of a table is a copy on the EV3. Where that would give another result than Python, the Problems bar asks for `list(m[0])`. Slices such as `M[:, 0]`, random arrays and eigenvalues have no counterpart on the EV3 and are explained there, too. The [compiler design](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/DESIGN.md#tables-dictionaries-and-arrays) lists everything. Tables and arrays have not been timed on a real EV3 yet.
 
 A few results differ from Python on a computer. Numbers have about seven digits. Whole decimals print without `.0`. `True` and `False` are 1 and 0. The name in a `for` loop that runs zero rounds gets a value anyway.
 
@@ -244,7 +244,7 @@ The simulator adds 20 ms to each round of a loop that watches a sensor or the ti
 
 The separate [Python library](README.md) keeps its limit of 100 rounds for `@brick_lesson`. A simple lesson can command at most 100 drives in total.
 
-Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/1c0321e050e6b6e3788c050568910749d64e8953/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
+Two [brick limits](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/DESIGN.md) can stop a simple lesson even when a preview succeeds. Measured drives have a 10 s deadline, and runtime integer expressions must stay between −32,767 and 32,767.
 
 ### How larger lessons run on the EV3
 
@@ -357,7 +357,7 @@ python -m studio.windows
 
 Run `gradle -p android testDebugUnitTest assembleDebug` with the Android build tools installed after staging. Do not run a connected Android test task on a classroom device. CI creates an isolated Android emulator and checks that it is virtual before launching the instrumented test. CI launches the Windows executable twice with `--offline-check` and a disposable WebView2 profile to check that the lesson survives a restart. Regenerate VS Code signatures after catalogue changes with `python -m studio.typegen`.
 
-Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/1c0321e050e6b6e3788c050568910749d64e8953/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/1c0321e050e6b6e3788c050568910749d64e8953/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/1c0321e050e6b6e3788c050568910749d64e8953/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
+Review [conversion](studio/language.py), [simulation](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/ev3libs/machine.py), [compilation](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/ev3libs/compiler.py), [transport](https://github.com/aacchhee/ev3-libs/blob/b63ff6251257da5a3ef3f209c31f69ceadae8e5e/ev3libs/transport.py), [Android host](android/src/main/java/org/pyrbf/studio/StudioActivity.java) and [Windows host](studio/windows.py). The Bluetooth adapter depends on pinned ev3_dc internals. Its offline tests use memory frames, including failed read-back and rejected motion. Real pairing, transfer, playback, device compatibility and assistive technology testing are still open.
 
 ## Packaging and Android signing
 
