@@ -810,7 +810,7 @@ let browser, page, file;
   for (const id of ['nb','ru','de','en']) {
     await language(id);
     const operations = await sweep();
-    assert.equal(operations,122,id+' operation count');
+    assert.equal(operations,123,id+' operation count');
     count += operations;
   }
   // A Python file cannot preserve a loose stack. Even the starter tab must survive New.
