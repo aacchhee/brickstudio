@@ -121,7 +121,7 @@ def built():
     for op, spec in OPERATIONS.items():
         if op in ("and", "or", "not", "choose", "args", "power", "decimals", "occurs", "copies", "result", "variable", "random",
                   "timer", "atan2", "pairs", "nothing", "is_none", "bits", "gcd", "power_mod", "letter",
-                  "part", "members", "groups") or {"@table", "@array"} & {v for v in spec["args"].values() if isinstance(
+                  "part", "members", "groups", "to_number", "inside", "pair", "pair_of", "unpair") or {"@table", "@array"} & {v for v in spec["args"].values() if isinstance(
                       v, str)} or spec.get("family") or spec["kind"] not in ("value", "bool") and op not in (
                       "append", "insert", "replace"):
             continue

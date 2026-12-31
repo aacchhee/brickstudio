@@ -18,7 +18,8 @@ from .notes import written
 from .reader import BUILTINS, LIBRARIES, MODULES, Refusal
 
 MAX_PROBLEMS = 20
-FOLLOWING = ("Unknown", "Unset", "ListUse", "NeedCall", "NotFunction", "For", "NoReturn", "TextPart", "ShapeMixed")
+FOLLOWING = ("Unknown", "Unset", "ListUse", "NeedCall", "NotFunction", "For", "NoReturn", "TextPart", "ShapeMixed",
+             "PairMixed")
 METHODS = [op for op, spec in BLOCKS.items()
            if op not in OPS and op != "return" and spec["group"] != "Variables" and spec["kind"] not in ("hat", "loop", "branch")]
 HEADERS = ("if", "elif", "else", "while", "for", "def", "with")
@@ -53,6 +54,10 @@ ROBOT = [(re.compile(pattern), code) for pattern, code in (
     (r"Assertion failed(?:: (?P<name>(?s:.+)))?$", "Assert"),
     (r"None is not a number", "NoneValue"),
     (r"Use text here", "NotText"),
+    (r"The text '(?P<name>(?s:.*))' is not a number", "NumberInText"),
+    (r"Use whole numbers from (?P<low>\S+) to (?P<high>\S+) in a pair", "PairRange"),
+    (r"The two texts of a pair are too long", "PairLong"),
+    (r"Use two numbers or two texts in a pair|A pair has two values", "PairItems"),
     (r"(?P<op>\w+) is not on the virtual brick", "Virtual"),
     (r"The list has 0 items", "EmptyList"),
     (r"The list has (?P<count>\d+) items", "ListItem"),

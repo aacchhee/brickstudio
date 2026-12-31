@@ -66,5 +66,6 @@ WRITTEN = {"leave": "return", "choose": "if … else", "power": "**", "decimals"
            "sort": "sort()", "copies": "*", "print": "print()", "atan2": "atan2()", "pairs": "str()",
            "nothing": "None", "is_none": "None", "bits": "& | ^", "gcd": "math.gcd()", "power_mod": "pow()", "fail": "assert",
            "letter": "text[0]", "part": "text[1:3]", "members": "{1, 2}", "groups": "{'a': [1, 2]}",
+           "to_number": "int()", "inside": "in", **dict.fromkeys("pair pair_of unpair".split(), "(2, 3)"),
            **dict.fromkeys("cell columns put row set_row add_row delete_row".split(), "table[0][1]"),
            **dict.fromkeys("combine spread copy_array matmul dot transpose full identity solve".split(), "numpy")}

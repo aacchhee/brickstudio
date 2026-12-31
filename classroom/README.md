@@ -263,5 +263,5 @@ in 12 seconds. Sensor updates can be slower. The NXT ultrasonic and
 temperature sensors have a new value about every 300 ms, so 500 ms is a
 good interval for them. A temperature is saved with two decimals, for
 example in the column `p1_temperature_C`. See the [channel and timing
-reference](https://github.com/aacchhee/ev3-libs/blob/4aa5d130bd4b0b2e7fb2d5b4c26d074304a76abb/CAPTURE.md).
+reference](https://github.com/aacchhee/ev3-libs/blob/017a945777ddcaf56a85b60de2f9459083adf0d4/CAPTURE.md).
 Hardware timing and transfer reliability still need classroom bench testing.
