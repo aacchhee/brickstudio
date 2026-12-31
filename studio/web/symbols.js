@@ -12,7 +12,7 @@ const Symbols = (() => {
     light:'<path d="M1.5 17.2H18.5" stroke-width="3.2"/><path d="M3 2.6L9.6 13.4L16 4M16.9 8.4L16.2 3.4L11.6 5.6" stroke-width="2.4"/>',
     ambient:'<circle cx="10" cy="10" r="4" fill="white"/><path d="M10 1.4V3M10 17V18.6M1.4 10H3M17 10H18.6M3.9 3.9L5 5M15 15L16.1 16.1M3.9 16.1L5 15M15 5L16.1 3.9" stroke-width="2.4"/>',
     distance:'<path d="M2 3V17M18 3V17" stroke-width="2.8"/><path d="M5.4 10H14.6M8 7L5.2 10L8 13M12 7L14.8 10L12 13" stroke-width="2.4"/>',
-    temperature:'<path d="M10 3V12" stroke-width="7.4"/><circle cx="10" cy="14.4" r="4.9" fill="white" stroke="none"/><path d="M10 6.4V14.4" stroke="#007e90" stroke-width="2"/><circle cx="10" cy="14.4" r="2.5" fill="#007e90" stroke="none"/>',
+    temperature:'<path d="M10 4.6V12" stroke-width="7.4"/><circle cx="10" cy="14.4" r="4.9" fill="white" stroke="none"/><path d="M10 6.4V14.4" stroke="#007e90" stroke-width="2"/><circle cx="10" cy="14.4" r="2.5" fill="#007e90" stroke="none"/>',
     gyro:'<path d="M17.6 16.6H2.6L13.6 3" stroke-width="2.7"/><path d="M12.6 16.2A10 10 0 0 0 9.4 9" stroke-width="2.4"/>',
     infrared:'<rect x="1.4" y="4.4" width="17.2" height="11.2" rx="3" fill="white" stroke="none"/><path d="M6.4 10H6.41M13.6 10H13.61" stroke="#007e90" stroke-width="5"/>',
     beacon:'<circle cx="10" cy="10" r="3" fill="white" stroke="none"/><path d="M5.6 5.4A6.4 6.4 0 0 0 5.6 14.6M14.4 5.4A6.4 6.4 0 0 1 14.4 14.6M2.6 2.8A10.6 10.6 0 0 0 2.6 17.2M17.4 2.8A10.6 10.6 0 0 1 17.4 17.2" stroke-width="2.2"/>',
