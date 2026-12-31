@@ -20,13 +20,15 @@
   and Stop reuse a verified socket, a dropped first Run is never retried,
   and switching, disconnecting and closing release the socket. The upgrade check verifies rejection of
   the v0.2.1 certificate and saves a lesson across a same-signer update with
-  a disposable test key. Signed builds download the uploaded APK, compare
+  a disposable test key. Signed builds must carry the permanent certificate. They download the uploaded APK, compare
   every byte and verify its signature. While the earlier preview is available,
   a signed rehearsal also installs the unmodified download over that preview
   on the emulator and checks that Nearby devices permission survives.
   Windows marks the ZIP and its single executable as Internet downloads and runs
   the extracted app as a fresh standard user in a path with spaces and Norwegian
-  letters. A second launch checks that the saved Python lesson reopens. The packaged WebView2 check exercises local files,
+  letters. A second launch checks that the saved Python lesson reopens.
+  Both packaged editors drive once on the field of the simulator, and Back on Android closes the
+  scenarios and the simulator before the app. The packaged WebView2 check exercises local files,
   simulation, guides, port mismatch and Stop. Missing WebView2 is simulated.
   Windows tests cover the paired brick list, identical names, keyboard entry,
   a fragmented first Run over one connection, a stale probe and recovery
@@ -51,7 +53,7 @@ Run `npm --prefix studio run test:editor` for the editor and `node studio/test-g
 Four guide checks run side by side. Add `--third` for a third of the guides, or part of a name such as `catalogue` for one check.
 
 Run `node studio/test-values.cjs` for number, name and text entry, pointer drops near either edge of true and false, the connected and offline symbol key, and Android keyboard composition in Python.
-The manual app workflow downloads both distributions, extracts the installed editor with `tools/check-packages.py` and runs `studio/test-delivery.cjs` in Chromium with a simulated OS bridge. It checks offline reopen and a hanging update. A signed build from main also checks the public feed with the earlier signed preview while that download is available.
+The app workflow downloads both distributions, also before a release, extracts the installed editor with `tools/check-packages.py` and runs `studio/test-delivery.cjs` in Chromium with a simulated OS bridge. It checks offline reopen and a hanging update. A signed build from main also checks the public feed with the earlier signed preview while that download is available.
 
 Run `node studio/test-starts.cjs` for startup recovery and saved lessons.
 Run `node studio/test-updates.cjs` for offline launches, downgrade refusal, incremental
