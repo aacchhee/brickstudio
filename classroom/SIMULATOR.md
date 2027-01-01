@@ -60,7 +60,7 @@ Default black and white are 8% and 78% reflected light. Add a strip, choose the 
 
 A virtual sensor samples a point under its lens as the robot moves. To study a real transition or noisy readings use a CSV recording. For a line-following controller that steers off course, use a field so its new position affects the next reading.
 
-The [JSXGraph extension](https://github.com/aacchhee/jsxgraph-quarto/blob/feature/robot-field/docs/robot-field.md) reads the same JSON in a Quarto or CTM exercise. The per-model [simulation dictionaries](https://github.com/aacchhee/ev3-models/blob/61e1cef5dc2ffecdd1f19b623fea3dfccebcb381/SIMULATION.md) live beside the models. The build reads them once from the pinned catalogue. Choosing a model works offline. Changes to model geometry and wiring need a fresh review before the pin is updated.
+The [JSXGraph extension](https://github.com/aacchhee/jsxgraph-quarto/blob/feature/robot-field/docs/robot-field.md) reads the same JSON in a Quarto or CTM exercise. The per-model [simulation dictionaries](https://github.com/aacchhee/ev3-models/blob/a9b7b7115a48dd0aaeb024c79f2eeedec81ddb64/SIMULATION.md) live beside the models. The build reads them once from the pinned catalogue. Choosing a model works offline. Changes to model geometry and wiring need a fresh review before the pin is updated.
 
 ## Replay a recording
 

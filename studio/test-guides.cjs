@@ -84,7 +84,7 @@ async function checkCompactGuide(book) {
   await toggle.click();
   await book.locator('#lang').selectOption('ru');
   assert.ok(await ports.isVisible());
-  await steps.selectOption(String(await buildingSteps(book)-2));
+  await steps.selectOption(String(await steps.locator('option').count()-2));
   assert.equal(await ports.isVisible(),false);
   await book.locator('#stepNext').click();
   assert.ok(await ports.isVisible());
@@ -225,7 +225,8 @@ async function checkCompactGuide(book) {
       assert.equal(await book.locator('iframe,video').count(),0);
       assert.ok(await toggle.isVisible());
       assert.equal(await ports.isVisible(),false);
-      for (const [step,open] of [[8,false],[9,false],[10,true]]) {
+      const last=await steps.locator('option').count();
+      for (const [step,open] of [[8,false],[9,false],[last,true]]) {
         await steps.selectOption(String(step-1));
         assert.equal(await ports.isVisible(),open,language+' SuGO step '+step);
       }
@@ -401,8 +402,8 @@ async function checkReports(book) {
   await book.locator('#stepPrev').click();
   assert.equal(await note.isVisible(),true);
   await book.locator('#startBuild').click();
-  const built=await buildingSteps(book);
-  for (const [step,open] of [[38,false],[built-1,false],[built,true]]) {
+  const last=await book.locator('#stepNumber option').count();
+  for (const [step,open] of [[38,false],[last-1,false],[last,true]]) {
     await book.locator('#stepNumber').selectOption(String(step-1));
     assert.equal(await book.locator('#ports').isVisible(),open,'SamBot step '+step);
   }
@@ -565,11 +566,11 @@ async function checkBatterySteps(book,some) {
     await book.locator('#startBuild').click();
     await steps.selectOption(String(built-1));
     assert.equal(await steps.evaluate(list=>list.selectedOptions[0].text),'Step '+built+' / '+built,id);
-    assert.ok(await book.locator('#ports').isVisible(),id);
+    assert.equal(await book.locator('#ports').isVisible(),service===0,id);
     for (let i=1;i<=service;i++) {
       await book.locator('#stepNext').click();
       assert.equal(await steps.evaluate(list=>list.selectedOptions[0].text),'Step '+numbers[i-1]+' · '+i+'/'+service,id);
-      assert.equal(await book.locator('#ports').isVisible(),false,id);
+      assert.equal(await book.locator('#ports').isVisible(),i===service,id);
       if (await book.locator('#frameHint').isVisible())
         assert.doesNotMatch(await book.locator('#frameHint').textContent(),/Fit the pieces/,id);
     }
@@ -624,7 +625,7 @@ async function checkStepPage(book) {
   await book.emulateMedia({media:null});
   await book.evaluate(()=>dispatchEvent(new Event('afterprint')));
   assert.equal(await sheet.count(),0);
-  await steps.selectOption({index:await buildingSteps(book)-1});
+  await steps.selectOption({index:await steps.locator('option').count()-1});
   await book.evaluate(()=>dispatchEvent(new Event('beforeprint')));
   assert.equal(await sheet.locator('.printPorts').count(),1);
   await book.evaluate(()=>{ dispatchEvent(new Event('afterprint')); window.printed=0; window.print=()=>window.printed++; });
