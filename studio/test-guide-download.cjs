@@ -9,9 +9,9 @@ const file=pathToFileURL(path.join(root,'native-editor/index.html')).href;
 const base='https://aacchhee.github.io/brickstudio/';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const all=JSON.parse(fs.readFileSync(path.join(feed,'guides.json')));
-// The covers and one robot are enough. All pictures take about 1 GB.
+// The covers and one robot, or with --all every picture, about 1 GB.
 const index=JSON.parse(fs.readFileSync(path.join(feed,all.id+'.json')));
-index.pictures=Object.fromEntries(Object.entries(index.pictures).filter(([name])=>/cover|\/cad\/|discovery/.test(name)));
+if (!process.argv.includes('--all')) index.pictures=Object.fromEntries(Object.entries(index.pictures).filter(([name])=>/cover|\/cad\/|discovery/.test(name)));
 const listing=Buffer.from(JSON.stringify(index)), info={...all,id:hash(listing),size:listing.length};
 const ids=new Set(Object.values(index.pictures).map(([id])=>id));
 
@@ -67,7 +67,7 @@ const ids=new Set(Object.values(index.pictures).map(([id])=>id));
       await page.waitForFunction(()=>!document.querySelector('#guideDownloads progress').hidden ||
         !$('removeGuides').hidden,null,{timeout:30000});
       await page.waitForFunction(()=>$('removeGuides').hidden===false &&
-        document.querySelector('#guideDownloads progress').hidden,null,{timeout:60000});
+        document.querySelector('#guideDownloads progress').hidden,null,{timeout:300000});
       assert.equal(await page.evaluate(async()=>(await guideStore.saved())?.id),id,
         await page.locator('#guideDownloads').innerText());
     }

@@ -1,0 +1,57 @@
+name: Put the previous website version back
+
+# One button, without building or testing. Pressing it again goes back one more version.
+# The next publication from main replaces it, so repair or undo the fault there too.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: classroom-pages
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  previous:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Get the version that was online before this one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # The page links to its own source. Each publication names its revision.
+          online=$(curl -fsSL "https://$GITHUB_REPOSITORY_OWNER.github.io/${GITHUB_REPOSITORY#*/}/?now=$GITHUB_RUN_ID" | grep -oE 'tree/[0-9a-f]{40}' | head -1 | cut -c6-)
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/publish.yml/runs?status=success&per_page=50" |
+            jq -r '.workflow_runs[] | "\(.id) \(.display_title | capture("(?<r>[0-9a-f]{40})").r)"' > runs.txt
+          read -r run revision < <(awk -v online="$online" '$2 == online {seen = 1; next} seen {print; exit}' runs.txt)
+          echo "From $online back to $revision" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name github-pages
+          mkdir site
+          tar -xf artifact.tar -C site
+          rm artifact.tar
+      - name: Let the apps take it too
+        shell: python
+        run: |
+          # The apps only take a version with a later time than their own.
+          import json, time
+          from pathlib import Path
+          for name in ('manifest.json', 'guides.json'):
+              path = Path('site/app-v1') / name
+              path.write_text(json.dumps({**json.loads(path.read_text()), 'revision': int(time.time())}))
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

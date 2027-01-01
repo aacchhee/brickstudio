@@ -17,17 +17,15 @@ const python = process.env.STUDIO_PYTHON || process.env.PYTHON || [
 const packs = Object.fromEntries(['en', 'nb', 'de', 'ru'].map(lang => [
   lang, YAML.parse(fs.readFileSync(path.join(__dirname, 'locales', lang + '.yml'), 'utf8'))
 ]));
-// Each screen and each language once, not every pair of them.
-const android = {platform:'android'}, windows = {platform:'windows'};
-const cases = [
-  [{...android, layout:'phone', viewport:{width:390, height:844}, deviceScaleFactor:2.75}, 'en'],
-  [{...android, layout:'phone', viewport:{width:390, height:844}, deviceScaleFactor:2.75}, 'ru'],
-  [{...android, layout:'tablet', viewport:{width:800, height:1000}, deviceScaleFactor:2}, 'de'],
-  ...[[1, 'en'], [1.5, 'nb'], [2, 'de']].map(([deviceScaleFactor, lang]) => [{
-    ...windows, layout:deviceScaleFactor * 100 + '% DPI', deviceScaleFactor,
-    viewport:{width:1440 / deviceScaleFactor, height:960 / deviceScaleFactor}
-  }, lang])
-].map(([profile, lang]) => ({profile, lang, name:profile.platform + ' ' + profile.layout + ' ' + lang}));
+const windows = scale => ({platform:'windows', layout:scale * 100 + '% DPI', deviceScaleFactor:scale,
+  viewport:{width:1440 / scale, height:960 / scale}});
+const phone = {platform:'android', layout:'phone', viewport:{width:390, height:844}, deviceScaleFactor:2.75};
+const tablet = {platform:'android', layout:'tablet', viewport:{width:800, height:1000}, deviceScaleFactor:2};
+// Each screen and each language at least once. With --all every pair of them.
+const pairs = process.argv.includes('--all') ?
+  [phone, tablet, windows(1), windows(1.5), windows(2)].flatMap(profile => Object.keys(packs).map(lang => [profile, lang])) :
+  [[phone, 'en'], [phone, 'ru'], [tablet, 'de'], [windows(1), 'en'], [windows(1.5), 'nb'], [windows(2), 'de']];
+const cases = pairs.map(([profile, lang]) => ({profile, lang, name:profile.platform + ' ' + profile.layout + ' ' + lang}));
 const recordingData = 'elapsed_ms,p1_pressed\n0,0\n50,1\n';
 const recording = 'R261228100000.csv';
 
