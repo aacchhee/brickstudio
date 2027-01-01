@@ -233,10 +233,11 @@ let known;
 function meaning() {
   try { return JSON.stringify(editor.read(true))+editor.loose().length; } catch { return ''; }
 }
+// A new program or an example opens in Python or blocks, whichever was in use.
 function fill({program,source}) {
   editor.load(program);
   $('code').value = source;
-  switchTo(false);
+  switchTo(python);
 }
 // Keep the open lesson and its tab names in one atomic localStorage value.
 // A stale window can still export its program, but cannot silently replace
