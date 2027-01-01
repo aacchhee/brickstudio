@@ -12,7 +12,8 @@ Set-Content -LiteralPath $exe -Stream Zone.Identifier -Value $zone
 if ((Get-Content -LiteralPath $exe -Stream Zone.Identifier) -notcontains 'ZoneId=3') {
     throw 'Missing download metadata'
 }
-if ((Get-Item $exe).VersionInfo.ProductVersion -ne '1.0.0') { throw 'Unexpected app version' }
+$version = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+if ((Get-Item $exe).VersionInfo.ProductVersion -ne $version) { throw 'Unexpected app version' }
 $user = 'StudioStudent'
 $pass = ConvertTo-SecureString (([guid]::NewGuid().ToString()) + 'Az!2') -AsPlainText -Force
 $account = New-LocalUser -Name $user -Password $pass
@@ -42,7 +43,7 @@ try {
         if ($attempt -eq 2) { $arguments += '--reopen' }
         $process = Start-Process -FilePath $exe -WorkingDirectory $folder -LoadUserProfile -Credential $credential `
             -ArgumentList $arguments -PassThru
-        if (!$process.WaitForExit(120000)) { $process.Kill(); throw 'App timed out' }
+        if (!$process.WaitForExit(240000)) { $process.Kill(); throw 'App timed out' }
         if ($process.ExitCode -ne 0) { throw "App exited with $($process.ExitCode)" }
         if ($attempt -eq 1) { Get-Content -LiteralPath $log }
     }

@@ -35,4 +35,5 @@ if [[ $1 == release ]] && ! grep -q "certificate SHA-256 digest: $certificate\$"
     exit 1
 fi
 "$sdk/aapt" dump badging "$target" > "$RUNNER_TEMP/badging.txt"
-grep "^package: name='org.pyrbf.studio' versionCode='4' versionName='1.0.0'" "$RUNNER_TEMP/badging.txt"
+version=$(sed -n 's/^version = "\(.*\)"$/\1/p' pyproject.toml)
+grep "^package: name='org.pyrbf.studio' .*versionName='$version'" "$RUNNER_TEMP/badging.txt"

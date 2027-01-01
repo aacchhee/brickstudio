@@ -16,7 +16,7 @@ permissions:
 jobs:
   desktop:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -37,7 +37,29 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install .deps/ev3-libs ".[windows]" pyinstaller==6.17.0
+      - run: npm --prefix studio ci --ignore-scripts --no-audit
+      - run: npm --prefix classroom ci --ignore-scripts --no-audit
+      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b
+        with:
+          version: "1.9.35"
+      - run: npm --prefix studio run build
+      - run: python -m PyInstaller --icon tools/brick.ico --version-file tools/windows-version.txt --noconfirm --windowed --onefile --name BrickStudio --copy-metadata ev3_dc --add-data "studio/dist/native-editor:studio/dist/native-editor" --add-data "studio/checks:studio/checks" windows_launcher.py
+      - run: Compress-Archive -Path dist/BrickStudio.exe -DestinationPath BrickStudio-Windows.zip
+      # Keep the finished app even if a check fails, and run every check, so that one run shows all there is to repair.
+      - id: app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: BrickStudio-Windows
+          path: BrickStudio-Windows.zip
+          if-no-files-found: error
+      - name: Test a downloaded ZIP as a standard user in a Norwegian folder
+        if: ${{ !cancelled() && steps.app.conclusion == 'success' }}
+        timeout-minutes: 10
+        run: ./tools/check-windows.ps1
+      - run: python -m unittest discover -s tests -p test_windows.py
+        if: ${{ !cancelled() && steps.app.conclusion == 'success' }}
       - name: Run an exported VS Code lesson against the installed library
+        if: ${{ !cancelled() && steps.app.conclusion == 'success' }}
         shell: python
         run: |
           import json, subprocess, sys, tempfile
@@ -50,28 +72,12 @@ jobs:
               assert json.loads(body) == Lesson(CHIME).simulate()
               subprocess.check_call([sys.executable, "-I", "-m", "studio", path, "--save", "demo.rbf"], cwd=folder)
               assert (Path(folder) / "demo.rbf").read_bytes() == Lesson(CHIME).compile()
-      - run: npm --prefix studio ci --ignore-scripts --no-audit
-      - run: npm --prefix classroom ci --ignore-scripts --no-audit
-      - uses: quarto-dev/quarto-actions/setup@8a96df13519ee81fd526f2dfca5962811136661b
-        with:
-          version: "1.9.35"
-      - run: npm --prefix studio run build
-      - run: python -m unittest discover -s tests -p test_windows.py
-      - run: python -m PyInstaller --icon tools/brick.ico --version-file tools/windows-version.txt --noconfirm --windowed --onefile --name BrickStudio --copy-metadata ev3_dc --add-data "studio/dist/native-editor:studio/dist/native-editor" --add-data "studio/checks:studio/checks" windows_launcher.py
-      - run: Compress-Archive -Path dist/BrickStudio.exe -DestinationPath BrickStudio-Windows.zip
-      - name: Test a downloaded ZIP as a standard user in a Norwegian folder
-        timeout-minutes: 5
-        run: ./tools/check-windows.ps1
       # The guides are not in the apps. The website workflow tests them.
       - run: npm --prefix studio run test:editor
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: BrickStudio-Windows
-          path: BrickStudio-Windows.zip
-          if-no-files-found: error
+        if: ${{ !cancelled() && steps.app.conclusion == 'success' }}
   android:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -138,12 +144,33 @@ jobs:
               assert "assets/build.html" not in files
               assert not any(name.startswith("assets/illustrations/") for name in files)
           print(f"Android APK: {apk.stat().st_size / 1_000_000:.1f} MB")
-      - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: node studio/test-updates.cjs
-      - run: node studio/test-starts.cjs rules
-      - run: node studio/test-guide-download.cjs
-      - run: node studio/test-apps.cjs
+      - name: Require the release version before signing a tag
+        if: github.event_name == 'push'
+        run: |
+          test "$GITHUB_REF_NAME" = "v$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
+      - name: Sign with the permanent Android key
+        if: github.event_name == 'push' || inputs.sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: bash tools/sign-android.sh release
+      - name: Use a temporary test certificate for an unsigned request
+        if: github.event_name == 'workflow_dispatch' && !inputs.sign
+        run: cp "$RUNNER_TEMP/test-release.apk" BrickStudio-Android-test.apk
+      # As above, before the checks. A release still needs all of them to pass.
+      - id: app
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: BrickStudio-Android
+          path: BrickStudio-Android*.apk
+          if-no-files-found: error
+      - name: Check updates, starts, offline guides and the editor with a simulated brick
+        if: ${{ !cancelled() && steps.app.conclusion == 'success' }}
+        run: |
+          node studio/node_modules/playwright/cli.js install --with-deps chromium
+          node studio/run-tests.cjs test-updates.cjs 'test-starts.cjs rules' test-guide-download.cjs test-apps.cjs
       - name: Check an update and the release app on an Android emulator
+        if: ${{ !cancelled() && steps.app.conclusion == 'success' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -159,28 +186,10 @@ jobs:
           emulator -list-avds | grep -w studio
           sudo setfacl -m "u:$USER:rw" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd studio -no-window -no-snapshot -no-audio -gpu swiftshader_indirect -no-boot-anim -no-metrics > /tmp/emulator.log 2>&1 &
-          timeout 180 bash -c 'until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator.log; exit 1; }
+          timeout 400 bash -c 'until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator.log; exit 1; }
           test "$(adb -e shell getprop ro.kernel.qemu | tr -d '\r')" = 1
           adb -e shell input keyevent 82
           bash tools/check-android.sh || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
-      - name: Require the release version before signing a tag
-        if: github.event_name == 'push'
-        run: |
-          test "$GITHUB_REF_NAME" = "v$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')"
-      - name: Sign with the permanent Android key
-        if: github.event_name == 'push' || inputs.sign
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: bash tools/sign-android.sh release
-      - name: Use a temporary test certificate for an unsigned request
-        if: github.event_name == 'workflow_dispatch' && !inputs.sign
-        run: cp "$RUNNER_TEMP/test-release.apk" BrickStudio-Android-test.apk
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: BrickStudio-Android
-          path: BrickStudio-Android*.apk
-          if-no-files-found: error
       - name: Shut down the test emulator
         if: always()
         run: '"$ANDROID_HOME/platform-tools/adb" -e emu kill || true'

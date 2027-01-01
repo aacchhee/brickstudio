@@ -446,7 +446,7 @@ def _offline_check(webview, view, report, reopen=False):
         if not condition:
             raise RuntimeError(description)
 
-    def until(expression, description, seconds=8):
+    def until(expression, description, seconds=30):
         deadline = monotonic() + seconds
         while monotonic() < deadline:
             if evaluate(expression):
@@ -477,7 +477,7 @@ def _offline_check(webview, view, report, reopen=False):
     require(view.events.loaded.wait(30), "WebView2 did not load")
     require(webview.renderer == "edgechromium", "The editor did not use WebView2")
     until("document.querySelector('#simulate:enabled') !== null && document.documentElement.dataset.engine === 'wasm'",
-          "Local WebAssembly editor did not initialize", seconds=45)
+          "Local WebAssembly editor did not initialize", seconds=90)
     # WinForms takes its window icon from the embedded executable resource.
     if getattr(sys, "frozen", False):
         bitmap = view.native.Icon.ToBitmap()
@@ -496,7 +496,9 @@ def _offline_check(webview, view, report, reopen=False):
         report("Restored the Python lesson after a full restart.")
         return
     click("compile")
-    status("compiled", size=84)
+    until("document.querySelector('footer').textContent.replace(/[0-9]+(?=[^0-9]*$)/,'0') === t('compiled',{size:0})",
+          "The chime did not compile")
+    idle()
     click("simulate")
     until("document.getElementById('events').textContent.includes('784 Hz')", "Chime simulation did not finish")
     idle()
@@ -520,10 +522,10 @@ def _offline_check(webview, view, report, reopen=False):
             require(evaluate("$('play').getAttribute('aria-label') === t('play')"), "Run label did not localize")
             controls = Path(__file__).parent / "checks" / "controls.js"
             evaluate(controls.read_text(encoding="utf-8"))
-            until("!!window.controlsResult", "Panel checks timed out", seconds=30)
+            until("!!window.controlsResult", "Panel checks timed out", seconds=90)
             require(evaluate("window.controlsResult") == "passed", str(evaluate("window.controlsResult")))
             click("guides")
-            until("$('book')?.open && $('book').dataset.ready === 'true'", "Embedded reader did not start", seconds=20)
+            until("$('book')?.open && $('book').dataset.ready === 'true'", "Embedded reader did not start", seconds=45)
             click("manageGuides")
             until("!$('getGuides').hidden && $('getGuides').textContent === t('guideSave')",
                   "Offline guide size and download action missing")

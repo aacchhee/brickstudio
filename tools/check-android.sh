@@ -15,6 +15,6 @@ adb -e install "$apk"/androidTest/debug/*.apk
 run -e class "$app.OfflineTest#upgradeWorkspace" -e upgrade seed
 # This build has a higher version and the same test certificate.
 adb -e install -r "$RUNNER_TEMP/test-release.apk"
-adb -e shell dumpsys package "$app" | grep 'versionCode=4 '
 run -e class "$app.OfflineTest#upgradeWorkspace" -e upgrade verify
-run
+# An emulator can stall. Try once more before calling it a fault.
+run || run

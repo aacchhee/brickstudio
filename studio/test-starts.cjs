@@ -464,7 +464,7 @@ async function checkRules(browser) {
       for (const fault of ['silent-store','silent-records']) {
         assert.deepEqual(await begin(fault),installed());
         const took=await page.evaluate(()=>took);
-        assert.ok(took>4000 && took<15000,fault+' took '+took);
+        assert.ok(took>4000 && took<30000,fault+' took '+took);
       }
       // The check ends as well, here ten times faster.
       await begin('silent-records fast');

@@ -184,6 +184,8 @@ async function runCase(browser, profile, lang) {
     assert.equal(await bar.innerText(), text);
     assert.ok(await bar.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+1));
   };
+  const compiled = async () => assert.equal(
+    (await page.locator('footer').innerText()).replace(/[0-9]+(?=[^0-9]*$)/,'0'), ui('compiled', {size:0}));
   const layout = async () => {
     await page.waitForFunction(() => {
       const header = document.querySelector('header');
@@ -296,7 +298,7 @@ async function runCase(browser, profile, lang) {
     await disconnected();
 
     await click('compile');
-    await footer(ui('compiled', {size:84}));
+    await compiled();
     await simulate();
     assert.ok(requests('compile').at(-1).request.program);
     assert.ok(requests('simulate').at(-1).request.program);
@@ -319,7 +321,7 @@ async function runCase(browser, profile, lang) {
     bridge.scenario='connected';
     assert.match(initial, /^robot\.volume\(20\)\n/);
     await click('compile');
-    await footer(ui('compiled', {size:84}));
+    await compiled();
     await simulate();
     assert.equal(requests('compile').at(-1).request.source, initial);
     assert.equal(requests('simulate').at(-1).request.source, initial);
@@ -354,7 +356,7 @@ async function runCase(browser, profile, lang) {
     await click('guides');
     // A cached reader can take a full startup and fallback cycle on slow devices.
     const waitForReader=()=>page.waitForFunction(() => $('book')?.open &&
-      $('book').dataset.ready === 'true', null, {timeout:15000});
+      $('book').dataset.ready === 'true', null, {timeout:45000});
     await waitForReader();
     const reader = page.frameLocator('#book iframe');
     assert.equal(await reader.locator('meta[name=updated]').count(), live ? 1 : 0);

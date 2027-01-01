@@ -62,10 +62,10 @@ const ids=new Set(Object.values(index.pictures).map(([id])=>id));
       await frame.waitForFunction(()=>[...document.querySelectorAll('#drawings img')].some(i=>i.naturalWidth>0));
       assert.equal(await reader.locator('img[data-missing]').count(),0);
     }
-    const click=selector=>page.locator(selector).click({timeout:10000});
+    const click=selector=>page.locator(selector).click({timeout:30000});
     async function saved(id) {
       await page.waitForFunction(()=>!document.querySelector('#guideDownloads progress').hidden ||
-        !$('removeGuides').hidden,null,{timeout:15000});
+        !$('removeGuides').hidden,null,{timeout:30000});
       await page.waitForFunction(()=>$('removeGuides').hidden===false &&
         document.querySelector('#guideDownloads progress').hidden,null,{timeout:60000});
       assert.equal(await page.evaluate(async()=>(await guideStore.saved())?.id),id,

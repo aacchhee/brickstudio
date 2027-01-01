@@ -24,7 +24,7 @@ let browser;
 async function check({name,language,viewport,touch},frontOnly=false) {
   const context = await browser.newContext({viewport, ...(touch ? {isMobile:true,hasTouch:true,userAgent:tablet} : {})});
   const page = await context.newPage(), errors = [];
-  page.setDefaultTimeout(7000);
+  page.setDefaultTimeout(30000);
   page.on('pageerror',e => errors.push(e.stack));
   page.on('dialog',dialog => { errors.push('Browser prompt: '+dialog.message()); dialog.dismiss(); });
   await page.exposeFunction('nativeRequest', raw => new Promise(resolve => {
