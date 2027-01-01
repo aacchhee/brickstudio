@@ -1,8 +1,9 @@
 name: Brick Studio website and Python tests
+run-name: ${{ github.event_name == 'schedule' && (github.event.schedule == '23 1 * * 2,5' && 'Medium tests' || 'Large tests') || '' }}
 
-# A push gets the short check with a third of the guides. Main gets it with every guide in the publishing workflow.
-# Run workflow starts the medium tests: the editor, the website and a third of the guides.
-# All tests run only when somebody chooses full there. An app release does not need them.
+# A push gets the short check, with a third of the guides. The publishing workflow opens every guide.
+# The others run at night, or with Run workflow: medium twice a week, the three large ones on the 3rd and the 17th.
+# None of them holds back a website update or an app.
 on:
   push:
     branches-ignore: [main]
@@ -10,25 +11,62 @@ on:
   workflow_dispatch:
     inputs:
       tests:
-        description: Medium is enough for a change to the editor or the library. Full is rarely needed.
+        description: Medium suits a larger change to the editor or the library.
         type: choice
-        options: [medium, full]
+        options: [medium, website, languages, apps, all large]
         default: medium
+  schedule:
+    - cron: "23 1 * * 2,5"
+    - cron: "37 2 3,17 * *"
 
 permissions:
+  actions: read
   contents: read
 
 # A newer push to a branch replaces the check of the older one.
 concurrency:
-  group: tests-${{ github.event_name }}-${{ github.ref }}
+  group: tests-${{ github.event_name }}-${{ inputs.tests || github.event.schedule }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  offline-browser:
-    # A branch of this repository has its check from the push already.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
+  plan:
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 5
+    outputs:
+      tests: ${{ steps.plan.outputs.tests }}
+    steps:
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NIGHT: ${{ github.event.schedule }}
+          TESTS: ${{ inputs.tests || 'short' }}
+          TITLE: ${{ github.event.schedule == '23 1 * * 2,5' && 'Medium tests' || 'Large tests' }}
+        run: |
+          set -euo pipefail
+          if test -n "$NIGHT"; then
+            TESTS=$(test "$TITLE" = 'Medium tests' && echo medium || echo 'all large')
+            # The libraries and guides are pinned here, so the same commit gives the same result.
+            earlier=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/classroom.yml/runs?event=schedule&head_sha=$GITHUB_SHA" |
+              jq --arg title "$TITLE" --argjson run "$GITHUB_RUN_ID" \
+                '[.workflow_runs[] | select(.id != $run and .display_title == $title and .status == "completed" and .conclusion != "cancelled")] | length')
+            if test "$earlier" -gt 0; then
+              echo 'Nothing changed since the last night.' >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          fi
+          if test "$TESTS" = 'all large'; then tests='["website","languages","apps"]'; else tests="[\"$TESTS\"]"; fi
+          echo "tests=$tests" >> "$GITHUB_OUTPUT"
+  offline-browser:
+    needs: plan
+    # A branch of this repository has its check from the push already.
+    if: needs.plan.outputs.tests && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        tests: ${{ fromJSON(needs.plan.outputs.tests) }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -61,30 +99,42 @@ jobs:
       - run: python -m pip install .deps/ev3-libs .
       - run: python -m pip check
       - run: python -m unittest discover -s tests
-      - run: python -O -m unittest discover -s tests -v
-        if: inputs.tests == 'full'
       - run: npm --prefix studio ci --ignore-scripts --no-audit
       - run: npm --prefix classroom ci --ignore-scripts --no-audit
       - run: npm --prefix studio run build
       - run: python classroom/build.py
-      - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: node classroom/test-quick.cjs --third
-        if: inputs.tests != 'full'
-      - run: npm --prefix studio run test:editor
-        if: github.event_name == 'workflow_dispatch'
-      - run: node classroom/test.cjs
-        if: github.event_name == 'workflow_dispatch'
-      - run: node studio/test-guides.cjs --third
-        if: inputs.tests == 'medium'
-      - run: node classroom/test-quick.cjs
-        if: inputs.tests == 'full'
-      - run: node studio/test-guides.cjs
-        if: inputs.tests == 'full'
-      - run: node studio/test-updates.cjs
-        if: inputs.tests == 'full'
-      - run: node studio/test-starts.cjs
-        if: inputs.tests == 'full'
-      - run: node --test report/test.mjs
-        if: inputs.tests == 'full'
-      - run: node report/test-form.cjs
-        if: inputs.tests == 'full'
+      - id: browser
+        run: node studio/node_modules/playwright/cli.js install --with-deps chromium
+      # Each test runs, also after one that failed.
+      - name: Short check
+        if: matrix.tests == 'short'
+        run: node studio/run-tests.cjs '../classroom/test-quick.cjs --third'
+      - name: Editor
+        if: matrix.tests == 'medium' || matrix.tests == 'website'
+        run: npm --prefix studio run test:editor
+      - name: Website and reports
+        if: ${{ !cancelled() && steps.browser.conclusion == 'success' && (matrix.tests == 'medium' || matrix.tests == 'website') }}
+        run: node studio/run-tests.cjs ../classroom/test.cjs ${{ matrix.tests == 'medium' && '"../classroom/test-quick.cjs --third"' || '../classroom/test-quick.cjs ../report/test.mjs ../report/test-form.cjs' }}
+      - name: Guides, every one in the website check and a third in the medium one
+        if: ${{ !cancelled() && steps.browser.conclusion == 'success' && (matrix.tests == 'medium' || matrix.tests == 'website') }}
+        run: node studio/test-guides.cjs ${{ matrix.tests == 'medium' && '--third' || '' }}
+      - name: Every screen of the apps in every language
+        if: matrix.tests == 'languages'
+        run: node studio/run-tests.cjs 'test-apps.cjs --all' 'test-values.cjs --all'
+      - name: App starts, updates and every guide picture offline
+        if: matrix.tests == 'apps'
+        run: node studio/run-tests.cjs test-starts.cjs test-updates.cjs 'test-guide-download.cjs --all'
+  notice:
+    needs: offline-browser
+    if: failure() && github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ github.event.schedule == '23 1 * * 2,5' && 'The medium tests' || 'The large tests' }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --assignee "$GITHUB_REPOSITORY_OWNER" --title "$TITLE failed this night" \
+            --body "The website and the apps stay as they are. [See what failed]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)."

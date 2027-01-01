@@ -1,4 +1,5 @@
 // Use actual Chromium pointer input over the installed editor and compiler.
+// English and the longest texts. With --all all four languages.
 const assert=require('node:assert/strict');
 const path=require('node:path');
 const {pathToFileURL}=require('node:url');
@@ -182,7 +183,7 @@ async function test(browser,touch) {
   await page.waitForFunction(()=>document.documentElement.dataset.engine==='wasm',null,{timeout:60000});
   for (const width of touch?[390,800]:[1200]) {
     await page.setViewportSize({width,height:800});
-    for(const lang of ['en','ru']) {
+    for(const lang of process.argv.includes('--all') ? ['en','nb','de','ru'] : ['en','ru']) {
       await page.evaluate(lang=>{
         $('language').value=lang;
         $('language').dispatchEvent(new Event('change'));

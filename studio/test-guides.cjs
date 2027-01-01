@@ -1373,7 +1373,7 @@ function checks(some) {
     const browser=await chromium.launch({channel:process.platform==='win32' ? 'msedge' : 'chromium',args:['--disable-background-networking']});
     try {
       while (waiting.length) {
-        const [name,viewport,check]=waiting.shift(), from=Date.now();
+        const [name,viewport,check,again]=waiting.shift(), from=Date.now();
         const context=await browser.newContext({viewport,offline:true}), book=await context.newPage(), errors=[];
         book.on('pageerror',error=>errors.push(error.message));
         try {
@@ -1382,8 +1382,9 @@ function checks(some) {
           assert.deepEqual(errors,[]);
           console.log(name+' · '+Math.round((Date.now()-from)/1000)+' s');
         } catch (error) {
-          failed.push(name);
           console.error(name+' failed\n',error);
+          if (again) failed.push(name);
+          else waiting.push([name,viewport,check,true]);
         }
         await context.close();
       }

@@ -43,7 +43,8 @@ node classroom/test.cjs
 
 Each push to `main` [builds, checks and publishes the website](https://github.com/aacchhee/brickstudio/actions/workflows/publish.yml).
 Other branches run a shorter check with a third of the guides and do not deploy. The medium
-and full tests run by hand in [Brick Studio website and Python tests](https://github.com/aacchhee/brickstudio/actions/workflows/classroom.yml).
+and large tests run on some nights or by hand in [Brick Studio website and Python tests](https://github.com/aacchhee/brickstudio/actions/workflows/classroom.yml).
+[Put the previous website version back](https://github.com/aacchhee/brickstudio/actions/workflows/previous.yml) undoes a publication.
 Use [Windows and Android apps](https://github.com/aacchhee/brickstudio/actions/workflows/studio.yml)
 to request a native build. A push of a `v*` release tag builds and tests both
 apps and attaches the packages to the GitHub release.

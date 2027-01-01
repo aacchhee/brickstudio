@@ -74,7 +74,8 @@ Shared simulator and wire fixtures live in
 A push runs the Python tests and `node classroom/test-quick.cjs`. It checks that the
 editor starts and simulates, and that every guide opens and pages through with its words
 and pictures. **Run workflow** in [the website workflow](.github/workflows/classroom.yml)
-starts all other tests, with Python in normal and optimized mode. The library
+starts the medium or the large tests, which also run on some nights. See [AGENTS.md](AGENTS.md#checks-and-publishing).
+`test-apps.cjs`, `test-values.cjs` and `test-guide-download.cjs` take `--all` for every language, screen or picture. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
 
 ## Python test file locations

@@ -1,5 +1,7 @@
 # Brick Studio development
 
+Generally choose efficient, pragmatic approaches over bombproof, overengineered ones.
+
 Prioritise a clear classroom workflow, reliable core models and offline operation. Check the editor, language switching and guide layout on desktop, tablet and phone. Keep English, Norwegian Bokmål, Russian and German in sync.
 
 - Build with the pinned library and model sources. Never edit staged copies. Rebuild guide data from the [LDraw and JSON sources](https://github.com/aacchhee/ev3-models/blob/main/STEP-PLANS.md). Keep step IDs stable when the displayed numbers change. Follow the model repository's AGENTS.md for admission and release decisions.
@@ -12,11 +14,13 @@ Prioritise a clear classroom workflow, reliable core models and offline operatio
 
 ## Checks and publishing
 
-There are three sizes of test. Use the smallest one that fits.
+A finished small feature should be online within 30 minutes. Only the short check stands between a branch and the website.
 
-- **Short**, on every push. The site builds, the Python tests pass, the editor starts and simulates, and a third of the guides open and page through (`node classroom/test-quick.cjs --third`). This is enough for small fixes, texts and guides. Each publication opens every guide.
-- **Medium**, by hand, for a larger change to the editor, the library, the compiler or the app start. It adds the editor tests, the website tests and the guide tests with a third of the guides, each day the next third. Open [Brick Studio website and Python tests](https://github.com/aacchhee/brickstudio/actions/workflows/classroom.yml) and choose **Run workflow**, or use `gh workflow run classroom.yml --ref BRANCH`. Run it once, when the change is ready.
-- **Full**, by hand, only when the owner asks for it or after a change to how the installed app starts. Choose **full** in the same place, or add `-f tests=full`. No change to the website, the editor or a guide needs it, and no app release.
+- **Short**, on every push, 5 minutes. The site builds, the Python tests pass, the editor starts and simulates, and a third of the guides open and page through. Each publication opens every guide.
+- **Medium**, in the night before Tuesday and Friday in Norway, and by hand after a larger change to the editor, the library or the compiler. It tests the editor, the website and a third of the guides.
+- **Large**, in the night before the 3rd and the 17th, and by hand when it helps: **website** with every guide and the report form, **languages** with every screen of the apps in all four, and **apps** with failing starts, updates and every guide picture offline.
+- Medium and large tests hold back nothing. They skip a night when nothing changed, and a failure opens one issue. By hand, open [Brick Studio website and Python tests](https://github.com/aacchhee/brickstudio/actions/workflows/classroom.yml) and choose **Run workflow**, or use `gh workflow run classroom.yml --ref BRANCH -f tests=languages`.
+- If a publication went wrong, run [Put the previous website version back](https://github.com/aacchhee/brickstudio/actions/workflows/previous.yml). It takes about 3 minutes. Then repair or undo the fault on main.
 - The app workflow tests what belongs to the apps: that both packages start, update, keep a lesson and talk to the brick. Do not add website or guide tests there. Fewer runs matter more than short runs. Keep time limits generous, compare with values read from the build and not with fixed sizes or counts, and let one run show every failure. `studio/run-tests.cjs` tries a failed test once more.
 - After a failed test repair the fault and run that one test again, on your own computer or in the cloud workspace. Do not start the whole set again.
 - Tests must not depend on the state of one robot, such as its mark or its number of steps. Read such values from the staged guides, so that a robot update does not break them.
