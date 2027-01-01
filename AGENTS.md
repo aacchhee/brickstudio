@@ -38,6 +38,10 @@ Check the built reader against the intended model revision, on phone and desktop
 
 Use AGPL-3.0-or-later for original app code. Keep the deployed source link pinned to the served revision. Retain GPL-3.0-or-later notices for the library and driver. Our original robot drawings use CC BY-SA 4.0. Keep source-specific licences on adaptations.
 
+## Briefs for long assignments
+
+Save the full text of a long assignment as `checkpoints/<task>/BRIEF.md` in the project's private GitHub repository. Start the work with a short prompt that names the repository and the brief. Read the brief in full first, keep `PROGRESS.md` beside it and resume from both. To change a running assignment, change the brief. Independent reviewers get a neutral brief of their own.
+
 ## Regular GitHub checkpoints
 
 Every worker must push a recoverable checkpoint for each substantial task. Start with the base revision and scope. Push the first useful changes immediately, then at each milestone and **at least every 10 minutes while unsaved work accumulates**, whichever comes first. Push before long builds, renders, reviews, waits or handoffs and as soon as costly results arrive. Skip empty commits. Never wait for a shutdown request.
