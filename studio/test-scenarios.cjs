@@ -8,7 +8,7 @@ process.chdir(__dirname);
 async function check(browser) {
   const page=await browser.newPage({viewport:{width:760,height:750},hasTouch:true});
   const errors=[];
-  page.setDefaultTimeout(4000);
+  page.setDefaultTimeout(30000);
   page.on('pageerror',error=>errors.push(error.message));
   page.on('request',request=>errors.push(request.url()));
   await page.context().setOffline(true);

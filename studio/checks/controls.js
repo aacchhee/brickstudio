@@ -27,9 +27,9 @@
       e.target.closest('button')?.dataset.midi || e.target.tagName];};
     document.addEventListener('pointerdown',track,true);
     window.testPoint=[x,y];
-    for (let i=0; i<120 && window.testPoint; i++) await pause(50);
+    for (let i=0; i<600 && window.testPoint; i++) await pause(50);
     check(!window.testPoint,'pointer timed out');
-    for (let i=0; i<20 && !hit; i++) await pause(50);
+    for (let i=0; i<100 && !hit; i++) await pause(50);
     document.removeEventListener('pointerdown',track,true);
     window.lastHit=JSON.stringify({x,y,hit});
     await pause(150);
@@ -46,11 +46,11 @@
     check(!box.hidden && box.scrollWidth<=box.clientWidth+1,id+' overflow '+[box.hidden,box.scrollWidth,box.clientWidth]);
     await choose(box.querySelector(selector));
     const chosen=id==='piano'?'E4':50;
-    for (let i=0; i<30 && body()[0].args[0]!==chosen; i++) await pause(50);
+    for (let i=0; i<200 && body()[0].args[0]!==chosen; i++) await pause(50);
     check(body()[0].args[0]===chosen,id+' selection '+window.lastHit);
     if (id==='drive') {
       await choose(box.querySelector('[data-pace="50"]'));
-      for (let i=0; i<30 && body()[0].args[3]!==50; i++) await pause(50);
+      for (let i=0; i<200 && body()[0].args[3]!==50; i++) await pause(50);
       check(body()[0].args[3]===50,'speed');
     }
     (id==='piano'?Piano:DrivePanel).close();
@@ -59,7 +59,7 @@
   async function drivingField() {
     const wasShown=document.querySelector('aside').classList.contains('shown');
     const until=async(ok,label)=>{
-      for (let i=0; i<200 && !ok(); i++) await pause(50);
+      for (let i=0; i<600 && !ok(); i++) await pause(50);
       check(ok(),label);
     };
     editor.load((await send('convert',{source:"robot.drive(0, 1, 'seconds', 40)"})).program);

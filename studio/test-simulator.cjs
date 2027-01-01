@@ -51,7 +51,7 @@ async function check(browser) {
     return new Promise(resolve=>{pending.push(resolve);proc.stdin.write(raw+'\n');});
   });
   await page.addInitScript(()=>{ window.pywebview={api:{request:window.nativeRequest}}; });
-  page.setDefaultTimeout(8500);
+  page.setDefaultTimeout(30000);
   await page.goto(pathToFileURL(path.resolve('dist/editor/index.html')).href);
   await page.waitForSelector('#simulate:enabled');
   const ready=()=>page.waitForFunction(()=>!busy);

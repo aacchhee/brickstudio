@@ -16,7 +16,7 @@ let browser, answer;
 (async () => {
   browser = await chromium.launch({channel:process.platform === 'win32' ? 'msedge' : 'chromium'});
   const page = await browser.newPage({viewport:{width:1250,height:800}});
-  page.setDefaultTimeout(7000);
+  page.setDefaultTimeout(30000);
   const errors = [];
   page.on('pageerror',e => errors.push(e.message));
   await page.route(/^https?:/,route => {

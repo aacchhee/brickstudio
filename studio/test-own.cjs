@@ -19,7 +19,7 @@ const shot = name => process.env.SHOTS && page.screenshot({path:path.join(proces
   const errors = [];
   let exported;
   page = await (await browser.newContext({viewport:{width:1250,height:800},deviceScaleFactor:process.env.SHOTS ? 2 : 1})).newPage();
-  page.setDefaultTimeout(7000);
+  page.setDefaultTimeout(30000);
   page.on('pageerror',e => { console.error(e); errors.push(e.message); });
   await page.exposeFunction('nativeRequest', raw => {
     const req = JSON.parse(raw);

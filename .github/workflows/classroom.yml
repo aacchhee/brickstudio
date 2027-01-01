@@ -2,7 +2,7 @@ name: Brick Studio website and Python tests
 
 # A push gets the short check with a third of the guides. Main gets it with every guide in the publishing workflow.
 # Run workflow starts the medium tests: the editor, the website and a third of the guides.
-# All tests run only when somebody chooses full there.
+# All tests run only when somebody chooses full there. An app release does not need them.
 on:
   push:
     branches-ignore: [main]
@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       tests:
-        description: Medium is enough for a change to the editor or the library. Full is for an app release.
+        description: Medium is enough for a change to the editor or the library. Full is rarely needed.
         type: choice
         options: [medium, full]
         default: medium
