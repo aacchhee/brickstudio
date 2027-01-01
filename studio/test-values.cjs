@@ -200,7 +200,7 @@ async function test(browser,touch) {
   await page.close();
 }
 (async()=>{
-  const browser=await chromium.launch({channel:'chromium'});
+  const browser=await chromium.launch({channel:process.platform==='win32'?'msedge':'chromium'});
   try { await Promise.all([true,false].map(touch=>test(browser,touch))); }
   finally { await browser.close(); }
 })().catch(error=>{console.error(error);process.exitCode=1;});
