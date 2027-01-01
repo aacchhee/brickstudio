@@ -1,36 +1,6 @@
 # Run the extracted distribution under a fresh standard account on the disposable CI host.
 $ErrorActionPreference = 'Stop'
 # Explorer can propagate the Internet zone from a downloaded ZIP to each file.
-# Probe the old loose DLL layout in two separate CLR processes for comparison.
-@'
-from pathlib import Path
-import shutil, subprocess, sys, tempfile
-import pythonnet
-
-entry = "Python.Runtime.Loader.Initialize"
-probe = """
-import sys
-from clr_loader import get_netfx
-runtime = get_netfx()
-runtime.get_assembly(sys.argv[1]).get_function(sys.argv[2])
-"""
-with tempfile.TemporaryDirectory() as folder:
-    dll = Path(folder) / "Python.Runtime.dll"
-    shutil.copyfile(Path(pythonnet.__file__).parent / "runtime" / dll.name, dll)
-    args = [sys.executable, "-c", probe, str(dll), entry]
-    subprocess.run(args, check=True)
-    print("Local Python.NET assembly resolved.")
-    Path(str(dll) + ":Zone.Identifier").write_bytes(b"[ZoneTransfer]\r\nZoneId=3\r\n")
-    marked = subprocess.run(args, capture_output=True, text=True)
-    if not marked.returncode:
-        print("This runner allows the downloaded assembly.")
-    elif "Failed to resolve " + entry in marked.stderr:
-        print("Reproduced the Python.NET loader error on the downloaded assembly.")
-    else:
-        raise RuntimeError(marked.stderr)
-'@ | python -
-if ($LASTEXITCODE -ne 0) { throw 'Python.NET comparison failed' }
-
 $folder = Join-Path $env:PUBLIC 'Bjørns øvelser ÆØÅ'
 $log = Join-Path $folder 'result.txt'
 $zone = "[ZoneTransfer]`r`nZoneId=3`r`n"

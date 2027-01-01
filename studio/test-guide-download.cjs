@@ -8,12 +8,14 @@ const root=path.join(__dirname,'dist'), feed=path.join(__dirname,'../build/app-v
 const file=pathToFileURL(path.join(root,'native-editor/index.html')).href;
 const base='https://aacchhee.github.io/brickstudio/';
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const info=JSON.parse(fs.readFileSync(path.join(feed,'guides.json')));
-const index=JSON.parse(fs.readFileSync(path.join(feed,info.id+'.json')));
+const all=JSON.parse(fs.readFileSync(path.join(feed,'guides.json')));
+// The covers and one robot are enough. All pictures take about 1 GB.
+const index=JSON.parse(fs.readFileSync(path.join(feed,all.id+'.json')));
+index.pictures=Object.fromEntries(Object.entries(index.pictures).filter(([name])=>/cover|\/cad\/|discovery/.test(name)));
+const listing=Buffer.from(JSON.stringify(index)), info={...all,id:hash(listing),size:listing.length};
 const ids=new Set(Object.values(index.pictures).map(([id])=>id));
 
 (async()=>{
-  // All pictures take about 1 GB. A private window has room for less on some computers, so use a profile on the disk.
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'studio-guides-'));
   // The window has its real size. With an emulated one, clicks near its lower edge do not reach the reader.
   const context=await chromium.launchPersistentContext(profile,{channel:'chromium',
@@ -33,8 +35,7 @@ const ids=new Set(Object.values(index.pictures).map(([id])=>id));
         headers:{...headers,'Last-Modified':new Date(Date.UTC(2090,0,1)).toUTCString()},
         body:change?.html || hosted});
       if (name==='app-v1/guides.json') return route.fulfill({headers,json:offer});
-      if (name==='app-v1/'+offer.id+'.json') return route.fulfill({headers,body:change?.index ||
-        fs.readFileSync(path.join(feed,info.id+'.json'))});
+      if (name==='app-v1/'+offer.id+'.json') return route.fulfill({headers,body:change?.index || listing});
       if (name.startsWith('editor/illustrations/')) {
         const key=name.slice(7);
         assert.ok(index.pictures[key],key);
@@ -66,7 +67,7 @@ const ids=new Set(Object.values(index.pictures).map(([id])=>id));
       await page.waitForFunction(()=>!document.querySelector('#guideDownloads progress').hidden ||
         !$('removeGuides').hidden,null,{timeout:15000});
       await page.waitForFunction(()=>$('removeGuides').hidden===false &&
-        document.querySelector('#guideDownloads progress').hidden,null,{timeout:240000});
+        document.querySelector('#guideDownloads progress').hidden,null,{timeout:60000});
       assert.equal(await page.evaluate(async()=>(await guideStore.saved())?.id),id,
         await page.locator('#guideDownloads').innerText());
     }

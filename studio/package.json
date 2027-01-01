@@ -4,7 +4,7 @@
   "scripts": {
     "build": "node stage.cjs",
     "test": "npm run test:editor && node test-guides.cjs",
-    "test:editor": "node test-ui.cjs && node test-own.cjs && node test-piano.cjs && node test-drive.cjs && node test-ai.cjs && node test-scenarios.cjs && node test-field.cjs && node test-simulator.cjs"
+    "test:editor": "node test-ui.cjs && node test-own.cjs && node test-piano.cjs && node test-values.cjs && node test-drive.cjs && node test-ai.cjs && node test-scenarios.cjs && node test-field.cjs && node test-simulator.cjs"
   },
   "dependencies": {
     "blockly": "12.3.1",

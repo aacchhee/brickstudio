@@ -7,7 +7,7 @@ const {setTimeout:sleep}=require('node:timers/promises');
 const {createHash}=require('node:crypto');
 const {pathToFileURL}=require('node:url');
 const origin='https://aacchhee.github.io/brickstudio/app-v1/';
-const app=process.env.STUDIO_EXTRACTED || path.join(__dirname,'dist/native-editor');
+const app=path.join(__dirname,'dist/native-editor');
 const file=pathToFileURL(path.join(app,'index.html')).href;
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const seed=JSON.parse(fs.readFileSync(path.join(app,'seed.js'),'utf8').slice('window.studioSeed='.length).replace(/;\s*$/,''));
@@ -27,8 +27,7 @@ function publisher() {
     if (name==='manifest.json') {
       if (feed.manifest==='offline') return route.abort();
       if (feed.manifest==='silent') return; // The connection stays open without an answer.
-      if (!feed.manifest) return route.fulfill({headers,status:404,body:process.env.STUDIO_OLD_FEED ?
-        fs.readFileSync(process.env.STUDIO_OLD_FEED) : 'Not Found'});
+      if (!feed.manifest) return route.fulfill({headers,status:404,body:'Not Found'});
       return route.fulfill({headers,json:feed.manifest});
     }
     if (!feed.parts.has(name)) return route.abort();

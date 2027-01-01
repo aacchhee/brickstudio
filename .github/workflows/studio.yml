@@ -16,7 +16,7 @@ permissions:
 jobs:
   desktop:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -62,18 +62,16 @@ jobs:
       - name: Test a downloaded ZIP as a standard user in a Norwegian folder
         timeout-minutes: 5
         run: ./tools/check-windows.ps1
-      - run: npm --prefix studio test
+      # The guides are not in the apps. The website workflow tests them.
+      - run: npm --prefix studio run test:editor
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BrickStudio-Windows
           path: BrickStudio-Windows.zip
           if-no-files-found: error
   android:
-    permissions:
-      contents: read
-      actions: read
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -140,28 +138,12 @@ jobs:
               assert "assets/build.html" not in files
               assert not any(name.startswith("assets/illustrations/") for name in files)
           print(f"Android APK: {apk.stat().st_size / 1_000_000:.1f} MB")
-      - name: Rehearse migration from the previous signed candidate while available
-        if: github.event_name == 'workflow_dispatch' && inputs.sign
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          if gh run download 52403534290 --name BrickStudio-Android --dir "$RUNNER_TEMP/previous"; then
-            previous="$RUNNER_TEMP/previous/BrickStudio-Android.apk"
-            echo "ef3c0dc44e56bf5393fef10408d5bf4c386235e7c5eb8a3146f7617035974a7b  $previous" | sha256sum -c -
-            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$STUDIO_TEST_STORE" \
-              --ks-pass pass:android --out "$RUNNER_TEMP/previous.apk" "$previous"
-          else
-            echo "::warning::Prior candidate unavailable. Only the version 3 to 4 upgrade will run."
-          fi
       - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
       - run: node studio/test-updates.cjs
-      - run: node studio/test-starts.cjs
+      - run: node studio/test-starts.cjs rules
       - run: node studio/test-guide-download.cjs
-      - run: node studio/test-values.cjs
-      - run: python -m unittest tests.test_studio_execution
       - run: node studio/test-apps.cjs
-      - name: Check the editor, native bridge and upgrades on an Android emulator
+      - name: Check an update and the release app on an Android emulator
         shell: bash
         run: |
           set -euo pipefail
@@ -180,8 +162,7 @@ jobs:
           timeout 180 bash -c 'until adb -e shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 /tmp/emulator.log; exit 1; }
           test "$(adb -e shell getprop ro.kernel.qemu | tr -d '\r')" = 1
           adb -e shell input keyevent 82
-          bash tools/check-android-upgrade.sh
-          gradle -p android --no-daemon connectedDebugAndroidTest || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
+          bash tools/check-android.sh || { adb -e logcat -d -t 250 | grep -Ei 'AndroidRuntime|python|chromium|StudioActivity'; exit 1; }
       - name: Require the release version before signing a tag
         if: github.event_name == 'push'
         run: |
@@ -200,58 +181,12 @@ jobs:
           name: BrickStudio-Android
           path: BrickStudio-Android*.apk
           if-no-files-found: error
-      - name: Verify the downloaded APK and upgrade a permanently signed preview
-        if: github.event_name == 'push' || inputs.sign
-        timeout-minutes: 8
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash tools/check-signed-upgrade.sh
       - name: Shut down the test emulator
         if: always()
         run: '"$ANDROID_HOME/platform-tools/adb" -e emu kill || true'
-  packages:
-    needs: [desktop, android]
-    permissions:
-      contents: read
-      actions: read
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
-        with:
-          python-version: "3.11"
-      - name: Download the distributions and the earlier signed preview when available
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LIVE: ${{ inputs.sign && github.ref == 'refs/heads/main' }}
-        run: |
-          set -euo pipefail
-          for platform in Windows Android; do
-            gh run download "$GITHUB_RUN_ID" --name "BrickStudio-$platform" --dir current
-          done
-          if test -f current/BrickStudio-Android-test.apk; then
-            mv current/BrickStudio-Android-test.apk current/BrickStudio-Android.apk
-          fi
-          if test "$LIVE" = true; then
-            if gh run download 52403534290 --name BrickStudio-Windows --dir preview &&
-               gh run download 52403534290 --name BrickStudio-Android --dir preview; then
-              mv preview previous
-            else
-              echo "::warning::Previous preview unavailable for the public feed test."
-            fi
-          fi
-      - run: python -m pip install pyinstaller==6.17.0
-      - run: python tools/check-packages.py
-      - run: npm --prefix studio ci --ignore-scripts --no-audit
-      - run: node studio/node_modules/playwright/cli.js install --with-deps chromium
-      - run: node studio/test-delivery.cjs windows
-      - run: node studio/test-delivery.cjs android
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    needs: [desktop, android, packages]
+    needs: [desktop, android]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

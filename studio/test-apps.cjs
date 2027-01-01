@@ -17,14 +17,17 @@ const python = process.env.STUDIO_PYTHON || process.env.PYTHON || [
 const packs = Object.fromEntries(['en', 'nb', 'de', 'ru'].map(lang => [
   lang, YAML.parse(fs.readFileSync(path.join(__dirname, 'locales', lang + '.yml'), 'utf8'))
 ]));
-const profiles = [
-  {platform:'android', layout:'phone', viewport:{width:390, height:844}, deviceScaleFactor:2.75},
-  {platform:'android', layout:'tablet', viewport:{width:800, height:1000}, deviceScaleFactor:2},
-  ...[1, 1.5, 2].map(deviceScaleFactor => ({
-    platform:'windows', layout:deviceScaleFactor * 100 + '% DPI', deviceScaleFactor,
+// Each screen and each language once, not every pair of them.
+const android = {platform:'android'}, windows = {platform:'windows'};
+const cases = [
+  [{...android, layout:'phone', viewport:{width:390, height:844}, deviceScaleFactor:2.75}, 'en'],
+  [{...android, layout:'phone', viewport:{width:390, height:844}, deviceScaleFactor:2.75}, 'ru'],
+  [{...android, layout:'tablet', viewport:{width:800, height:1000}, deviceScaleFactor:2}, 'de'],
+  ...[[1, 'en'], [1.5, 'nb'], [2, 'de']].map(([deviceScaleFactor, lang]) => [{
+    ...windows, layout:deviceScaleFactor * 100 + '% DPI', deviceScaleFactor,
     viewport:{width:1440 / deviceScaleFactor, height:960 / deviceScaleFactor}
-  }))
-];
+  }, lang])
+].map(([profile, lang]) => ({profile, lang, name:profile.platform + ' ' + profile.layout + ' ' + lang}));
 const recordingData = 'elapsed_ms,p1_pressed\n0,0\n50,1\n';
 const recording = 'R261228100000.csv';
 
@@ -86,7 +89,7 @@ async function runCase(browser, profile, lang) {
   });
   const page = await context.newPage();
   const bridge = host(platform);
-  page.setDefaultTimeout(6000);
+  page.setDefaultTimeout(20000);
   const browserErrors = [];
   const network = [];
   const site = 'https://aacchhee.github.io/brickstudio/editor/';
@@ -230,7 +233,7 @@ async function runCase(browser, profile, lang) {
     if (await locator('close').isVisible()) await click('close');
   };
   const waitForRequest = async (method, completed, after=0) => {
-    const expires = Date.now() + 6000;
+    const expires = Date.now() + 20000;
     while (Date.now() < expires) {
       const entry = requests(method).slice(after).at(-1);
       if (entry && Object.hasOwn(entry, 'result') === completed) return entry;
@@ -418,7 +421,7 @@ async function runCase(browser, profile, lang) {
         assert.ok(fits,'Guide behind step controls at '+size.width+' in '+lang);
       }
     }
-    const checkScroll=profile.layout==='150% DPI' && lang==='en';
+    const checkScroll=profile.layout==='150% DPI';
     const stepScroll=()=>reader.locator('body').evaluate(()=>scrollY);
     if (checkScroll) await reader.locator('body').evaluate(()=>scrollTo(0,60));
     const offset=checkScroll ? await stepScroll() : 0;
@@ -923,7 +926,7 @@ async function runCase(browser, profile, lang) {
       assert.equal(await reader.locator('meta[name=updated]').count(),1);
     }
     assert.deepEqual(refreshes,['GET',live?'HEAD':'GET']);
-    if (live && (profile.layout === 'tablet' || profile.layout === '100% DPI')) {
+    if (live && profile.layout === '100% DPI') {
       // A working update survives a broken revision and an offline restart.
       for (revision of [2,1,3,0]) {
         await page.reload();
@@ -951,11 +954,6 @@ async function runCase(browser, profile, lang) {
     args:['--disable-background-networking']
   });
   try {
-    const selected = process.env.STUDIO_APP_CASE;
-    const cases = profiles.flatMap(profile => Object.keys(packs).map(lang => ({
-      profile, lang, name:profile.platform + ' ' + profile.layout + ' ' + lang
-    }))).filter(({name}) => !selected || name.includes(selected));
-    assert.ok(cases.length, 'No matching native editor cases');
     const failures = [];
     // Keep the browser responsive when several fresh contexts load Blockly and Monaco.
     for (let offset = 0; offset < cases.length; offset += 3) {

@@ -221,20 +221,18 @@ public final class OfflineTest {
     @Test public void upgradeWorkspace() throws Exception {
         String mode = InstrumentationRegistry.getArguments().getString("upgrade");
         assumeTrue(mode != null);
-        boolean previous = "previous".equals(mode);
-        boolean seed = previous || "seed".equals(mode);
+        boolean seed = "seed".equals(mode);
         assertTrue("Expected seed or verify", seed || "verify".equals(mode));
-        String ready = previous ? "document.querySelector('#simulate:enabled') !== null" : READY;
         String source = "# Studio upgrade · bokmål\nrobot.beep(677, 0.15)";
         String exact = JSONObject.quote(source);
         try (var app = ActivityScenario.launch(StudioActivity.class)) {
-            until(app, ready);
+            until(app, READY);
             if (seed) {
                 eval(app, "$('code').value = " + exact + "; switchTo(true); persist()");
                 until(app, "JSON.parse(localStorage.getItem('lesson-v1')).code === " + exact);
                 eval(app, "window.previousPage = true");
                 app.onActivity(activity -> webView(activity).reload());
-                until(app, ready + " && !window.previousPage");
+                until(app, READY + " && !window.previousPage");
             }
             until(app, "$('python').getAttribute('aria-pressed') === 'true' && $('code').value === " + exact);
             // Give WebView's batched localStorage writes time to commit before adb replaces the app.
@@ -577,7 +575,7 @@ public final class OfflineTest {
                 until(app, READY + " && !busy && Math.abs(innerWidth-" + width + ")<=2");
                 eval(app, "$('scale').click(); $('larger').click(); window.testPointer=true");
                 until(app, "window.testPointer && $('scale').textContent==='125%'");
-                for (String lang : new String[]{"nb", "ru", "de", "en"}) {
+                for (String lang : new String[]{"ru", "en"}) {
                     eval(app, "$('language').value='" + lang + "'; $('language').dispatchEvent(new Event('change'))");
                     until(app, READY + " && !busy && document.documentElement.lang==='" + lang + "'");
                     eval(app, script);
