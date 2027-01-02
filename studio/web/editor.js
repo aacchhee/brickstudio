@@ -622,6 +622,11 @@ async function start() {
   window.addEventListener('message',event=>{
     if (window===parent || event.source!==parent || event.origin!==location.origin) return;
     if (event.data?.studioAI) return AI.settings();
+    const path=event.data?.studioProgram;
+    if (typeof path==='string') {
+      const fetchIt=()=>busy || stopping ? setTimeout(fetchIt,100) : openLinked(path);
+      return fetchIt();
+    }
     const id=event.data?.studioLanguage;
     if (typeof id!=='string' || !Object.hasOwn(Languages.names,id) || id===language) return;
     const apply=()=>{
@@ -733,8 +738,7 @@ async function start() {
     files.saved(name, loose);
     status(t(loose ? 'savedLoose' : raw ? 'original' : 'saved'));
   });
-  $('open').onclick = action(async () => {
-    const file = await send('open');
+  async function openFile(file) {
     if (foreignLesson(file.source)) throw Object.assign(Error(t('notPython')),{key:'notPython'});
     // A program that was put aside and saved as a file still has its blocks.
     let programs;
@@ -755,7 +759,17 @@ async function start() {
       switchTo(true);
     });
     status(t(issue ? issue.kind : 'opened'));
-  });
+  }
+  $('open').onclick = action(async () => openFile(await send('open')));
+  // A page on the same website can link to a robot program. A copy that is open already, with any
+  // changes the student made, comes to the front instead.
+  const openLinked = path => action(async () => {
+    const name = path.split('/').pop();
+    if (files.front(name)) return;
+    const reply = await fetch(path,{cache:'no-cache'}).catch(() => null);
+    if (!reply?.ok) throw Error(t('linkMissing',{name}));
+    await openFile({name,source:await reply.text()});
+  })();
   const simulate = action(async () => {
     if (await blocked(true) || actionStart!==stopCount) { SimLab.close(); return; }
     const lesson=active();

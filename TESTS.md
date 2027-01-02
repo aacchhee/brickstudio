@@ -73,7 +73,8 @@ Shared simulator and wire fixtures live in
 [ev3libs.testing](https://github.com/aacchhee/ev3-libs/blob/6da89e76705711dd95ef8835b51f799e95d5a9bc/ev3libs/testing.py).
 A push runs the Python tests and `node classroom/test-quick.cjs`. It checks that the
 editor starts and simulates, and that every guide opens and pages through with its words
-and pictures. **Run workflow** in [the website workflow](.github/workflows/classroom.yml)
+and pictures. `node classroom/test-recording.cjs` follows a link from a course page to a finished
+recording on a simulated EV3. **Run workflow** in [the website workflow](.github/workflows/classroom.yml)
 starts the medium or the large tests, which also run on some nights. See [AGENTS.md](AGENTS.md#checks-and-publishing).
 `test-apps.cjs`, `test-values.cjs` and `test-guide-download.cjs` take `--all` for every language, screen or picture. The library
 workflow also compares rebuilt sample programs with the checked-in bytecode.
