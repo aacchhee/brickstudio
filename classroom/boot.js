@@ -46,6 +46,21 @@ function showState({text,failed,ready,reload}) {
 document.getElementById('studioFrame').addEventListener('load',()=>setTimeout(()=>{
   if (!heard) showState({text:loading[current][1],failed:true,reload:loading[current][2]});
 },1500));
+// A page on this website can link to a robot program: ?program=/course/robot/car.py
+// The editor opens it once it is ready. The address is cleaned then, so a reload keeps the student's own text.
+let linked=null;
+try {
+  const program=new URL(entry.searchParams.get('program'),location.origin);
+  if (entry.searchParams.has('program') && program.origin===location.origin && /\.py$/.test(program.pathname))
+    linked=program.pathname;
+} catch {}
+function openLinked() {
+  if (!linked) return;
+  editorFrame.contentWindow.postMessage({studioProgram:linked},location.origin);
+  linked=null;
+  entry.searchParams.delete('program');
+  history.replaceState(history.state,'',entry);
+}
 const siteLanguage=document.getElementById('siteLanguage');
 // Paint the visible tab before updating a hidden editor or guide. Skip stale choices.
 function syncLanguage(frame) {
@@ -100,6 +115,7 @@ window.addEventListener('message',event=>{
   if (event.source===editorFrame.contentWindow && event.data?.studioState) {
     heard=true;
     showState(event.data.studioState);
+    if (event.data.studioState.ready) openLinked();
     return;
   }
   // The editor only reports its state. A language is chosen here or in the guides, never echoed back.

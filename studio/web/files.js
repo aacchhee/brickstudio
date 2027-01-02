@@ -196,6 +196,11 @@ function installFiles({programs, open, capture, persist, show, renamed}) {
   return {
     render, snapshot,
     get name() { return list[current].name; },
+    front(name) {
+      const i = list.findIndex(tab => tab.name === clean(name));
+      if (i >= 0 && i !== current) go(i);
+      return i >= 0;
+    },
     // Put a program in a tab of its own. An untouched single program gives up its place.
     add(name, fill, dirty=false) {
       name = clean(name) || 'my_lesson.py';

@@ -108,7 +108,7 @@ jobs:
       # Each test runs, also after one that failed.
       - name: Short check
         if: matrix.tests == 'short'
-        run: node studio/run-tests.cjs '../classroom/test-quick.cjs --third'
+        run: node studio/run-tests.cjs '../classroom/test-quick.cjs --third' ../classroom/test-recording.cjs
       - name: Editor
         if: matrix.tests == 'medium' || matrix.tests == 'website'
         run: npm --prefix studio run test:editor

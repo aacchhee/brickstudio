@@ -254,6 +254,34 @@ assigning it a role.
   download. The original stays on the brick. Recording files have a UTC
   start name and a matching completion file in PyRBF.
 
+A program can carry its own recording settings in its first comment lines.
+The dialog then opens with them filled in, in every version of Brick Studio.
+
+```python
+# record: 4 distance, B degrees, C degrees, 50 ms, 12 s, power_pct
+# names: run1, run2, run3
+# project: https://aacchhee.github.io/ev3-teaching/kjorelengde.html
+power_pct = 15
+```
+
+- `record` lists ports with their measurement, the interval, the time limit,
+  the variables and, if needed, `events`. The measurements are `touch`,
+  `reflection`, `ambient`, `color`, `rgb`, `distance`, `temperature`, `angle`,
+  `gyro_rate`, `proximity`, `degrees`, `speed` and `both`. Add a line such as
+  `# record (trial = 2): …` above it for settings that apply while the code
+  says `trial = 2`.
+- `names` suggests what each recording is called. Students can change it.
+- `project` names a page on the same website. The button **Send to project**
+  then keeps the recording in this browser for that page, so nobody saves and
+  opens a file. The page reads it from the IndexedDB database
+  `brick-studio-recordings`. **Save CSV** is still there, for other computers
+  and for the apps.
+
+Link to such a program with `?program=`, for example
+`https://aacchhee.github.io/brickstudio/?program=/ev3-teaching/robot/kjorelengde.py`.
+Only Python files on the same website open. If the program is open already, its
+tab comes to the front with the student's changes.
+
 The EV3 buffers readings in memory and writes the CSV after stopping the
 motors. It can finish without a Bluetooth connection. There is no live
 graph or computer control loop. For longer recordings, check free space
