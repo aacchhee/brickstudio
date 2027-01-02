@@ -80,7 +80,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           repository: aacchhee/ev3-models
-          ref: a9b7b7115a48dd0aaeb024c79f2eeedec81ddb64
+          ref: 326c5b4c88be7e15a7635b849ea22416390cc9d3
           path: .deps/ev3-models
           # The web build uses prepared pictures and robot records. Cone
           # mode also checks out root files such as work-in-progress.json.
