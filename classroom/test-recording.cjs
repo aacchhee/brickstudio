@@ -8,7 +8,7 @@ const types={'.js':'text/javascript','.mjs':'text/javascript','.html':'text/html
   '.json':'application/json','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png'};
 const program=origin=>`# Car away from the wall.
 # record (power = 20): C degrees
-# record: 4 distance, B degrees, 100 ms, 12 s, power, events
+# record: 4 distance, B degrees, 25 ms, 12 s, power, events
 # names: run1, run2
 # project: ${origin}/course/car.html
 power = 15
@@ -70,7 +70,7 @@ const server=http.createServer((req,res)=>{
     const ports=await app.evaluate(()=>Array.from($('channels').querySelectorAll('select'),menu=>menu.name));
     const seen=await plan();
     console.log('ports',ports.join(' '),JSON.stringify(seen));
-    assert.deepEqual(seen,{channels:{4:'distance',B:'degrees'},period:'100',seconds:'12',events:true,variables:['power']});
+    assert.deepEqual(seen,{channels:{4:'distance',B:'degrees'},period:'25',seconds:'12',events:true,variables:['power']});
     // Two recordings get the two names in turn and wait for the page.
     const rows=editor.locator('#savedRuns .dataHeading');
     assert.equal(await rows.count(),2);
